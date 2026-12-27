@@ -11,7 +11,6 @@ const DEFAULTS = {
   shortTokens: true,
   color: 'blue',
   koneSameTab: false,
-  blockUsers: true,
   blockNoTrace: false,
 };
 
@@ -34,7 +33,6 @@ test('저장된 값이 기본값보다 우선', () => {
     shortTokens: false,
     color: 'pink',
     koneSameTab: true,
-    blockUsers: false,
     blockNoTrace: true,
   };
   assert.deepEqual(settings.normalize(saved), saved);
@@ -72,8 +70,8 @@ test('예전 개발판이 저장한 키(decodeTitles, linkify, minLength 등)는
   assert.deepEqual(s, { ...DEFAULTS, enabled: false });
 });
 
-test('1.3.0까지 있던 메모 보이기(userMemo)는 꺼 두었어도 버린다', () => {
-  assert.deepEqual(settings.normalize({ userMemo: false }), DEFAULTS);
+test('1.3.0까지 있던 메모 보이기(userMemo)와 차단한 사용자 가리기(blockUsers)는 꺼 두었어도 버린다', () => {
+  assert.deepEqual(settings.normalize({ userMemo: false, blockUsers: false }), DEFAULTS);
 });
 
 test('설정과 관계없는 키(차단 목록)만 바뀌면 설정 변경으로 알리지 않는다', async () => {
