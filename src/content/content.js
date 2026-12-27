@@ -41,7 +41,7 @@
     },
   ]);
 
-  /** 사용자 차단이나 메모가 켜져 있을 때 바뀌는지 볼 곳 */
+  /** 사용자 차단과 메모 때문에 바뀌는지 볼 곳 */
   const USER_WATCH = [
     `${selectors.user.comment} ${selectors.user.userLink}`,
     selectors.user.postAuthor,
@@ -61,7 +61,7 @@
       opts: s.shortTokens ? a.opts : { ...a.opts, allowShort: false },
       display: { linkify: a.linkify, koneSameTab: s.koneSameTab, isolateClicks: !!a.isolateClicks, join: a.join || null },
     }));
-    watchUnion = [...areas.map((a) => a.selector), ...(s.blockUsers || s.userMemo ? USER_WATCH : [])].join(', ');
+    watchUnion = [...areas.map((a) => a.selector), ...USER_WATCH].join(', ');
   }
 
   /** 확장이 DOM을 바꾸는 동안에는 감시를 멈춰 자기 변경에 다시 반응하지 않게 한다. */
@@ -81,11 +81,9 @@
     if (!watchUnion) return;
     const t0 = performance.now();
     withoutObserver(() => {
-      if (current.blockUsers || current.userMemo) {
-        const found = users.findAll();
-        if (current.blockUsers) blocker.apply(found, blocked, current.blockNoTrace);
-        if (current.userMemo) memoView.apply(found, memoList);
-      }
+      const found = users.findAll();
+      blocker.apply(found, blocked, current.blockNoTrace);
+      memoView.apply(found, memoList);
       if (areas.length === 0) return;
       replacer.reconcile();
       for (const area of areas) {
@@ -135,7 +133,7 @@
   }
 
   function updateMenu() {
-    userMenu.update({ block: current.blockUsers, memo: current.userMemo, memoList });
+    userMenu.update(memoList);
   }
 
   function applySettings(next) {
