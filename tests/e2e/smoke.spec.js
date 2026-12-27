@@ -125,7 +125,7 @@ test('확장이 로드되고 확장 ID로 팝업이 열린다', async () => {
   await expect(page.locator('#enabled')).toBeChecked();
   // 자동 디코딩에는 설명 줄이 없다
   await expect(page.locator('.main-toggle .desc')).toHaveCount(0);
-  await expect(page.locator('.group-title')).toHaveText(['디코딩 범위', '디코딩 옵션', '풀린 링크', '디코딩 강조 색상', '사용자 메모', '사용자 차단']);
+  await expect(page.locator('.group-title')).toHaveText(['디코딩 범위', '디코딩 옵션', '디코딩 강조 색상', '사용자 메모', '사용자 차단']);
   // 디코딩 범위: 게시물 제목 → 게시물 본문 → 게시물 댓글 → 글 목록 순서이고, 댓글은 기본으로 켜져 있다
   await expect(page.locator('.list').first().locator('label.row .title')).toHaveText(['게시물 제목', '게시물 본문', '게시물 댓글', '글 목록']);
   await expect(page.locator('.list').first().locator('input[data-key]')).toHaveCount(4);
