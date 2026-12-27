@@ -10,6 +10,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect, chromium } = require('@playwright/test');
+const { articleId } = require('../../src/lib/article-list.js');
+const { uuid, encodeList } = require('../fixtures/article-list.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
@@ -1319,6 +1321,111 @@ test.describe('사용자 차단·메모', () => {
     } finally {
       await list.close();
     }
+  });
+});
+
+test.describe('글 목록의 작성자 ID', () => {
+  const LIST_API = 'https://api.kone.gg/v1/article/list';
+  /** 글: [번호, ID, 화면의 닉네임, 응답의 닉네임(다를 때만)] */
+  const PAGE_1 = [
+    [1, 'fake_user_01', '가짜닉네임1'],
+    [2, 'fake_other', '가짜닉네임1'], // 닉네임만 같은 다른 사람
+    [3, 'fake_user_02', '새닉네임2'], // 닉네임을 바꾼 사람
+    [4, 'fake_user_04', '가짜닉네임1', '다른닉네임'], // 응답과 화면이 달라 ID를 쓰지 않는 글
+  ];
+  const PAGE_2 = [[5, 'fake_user_01', '새닉네임1'], [6, 'fake_other', '가짜닉네임1']];
+  const body = (page) =>
+    Buffer.from(encodeList(page.map(([n, id, nick, sent]) => ({ uuid: uuid(n), author: { id, nick: sent ?? nick } }))));
+  /** @type {import('@playwright/test').Page} */
+  let popup;
+  /** @type {import('@playwright/test').Page} */
+  let list;
+  const row = (n) => list.locator(`a[href$="/${articleId(uuid(n))}"]`);
+  const covered = async (n, yes) => (yes ? expect(row(n)).toHaveAttribute('data-b64d-blocked', /.+/) : expect(row(n)).not.toHaveAttribute('data-b64d-blocked', /.*/));
+  const set = (items) => popup.evaluate((v) => chrome.storage.sync.set(v), items);
+  const stored = () => popup.evaluate(() => chrome.storage.sync.get(null));
+
+  /** 처음 화면의 응답은 HTML에 넣고 페이지 스크립트가 바로 지운다(SvelteKit처럼). 다음 화면은 fetch로 받는다. */
+  function html() {
+    const rows = (page) => JSON.stringify(page.map(([n, , nick]) => [articleId(uuid(n)), `글 ${n}`, nick]));
+    const data = JSON.stringify({ status: 200, body: body(PAGE_1).toString('base64') });
+    return listFixtureHtml().replace(
+      '</body>',
+      () => `<script type="application/json" data-sveltekit-fetched data-url="${LIST_API}" data-b64>${data}</script>
+<script>
+  document.querySelector('script[data-sveltekit-fetched]').remove();
+  const show = (rows) => { document.getElementById('list').innerHTML = rows.map((r) => row(...r)).join(''); };
+  show(${rows(PAGE_1)});
+  document.getElementById('next-new').onclick = async () => {
+    const call = new AbortController();
+    const response = await fetch('${LIST_API}', { signal: call.signal });
+    window.received = (await response.arrayBuffer()).byteLength;
+    call.abort(); // 코네는 응답을 읽자마자 요청을 중단한다
+    show(${rows(PAGE_2)});
+  };
+</script></body>`,
+    );
+  }
+
+  test.beforeEach(async () => {
+    popup = await context.newPage();
+    await popup.goto(`chrome-extension://${await getExtensionId()}/${MANIFEST.action.default_popup}`);
+    list = await context.newPage();
+    await list.route(LIST_URL, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html() }));
+    await list.route(LIST_API, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/sef', headers: { 'access-control-allow-origin': '*' }, body: body(PAGE_2) }),
+    );
+  });
+
+  test.afterEach(async () => {
+    await popup.evaluate(() => chrome.storage.sync.clear());
+    await list.close();
+    await popup.close();
+  });
+
+  test('ID로 차단하고 메모한 사용자를 닉네임이 바뀌어도 찾고, 닉네임만 같은 사람은 그대로 둔다', async () => {
+    await set({
+      'block:fake_user_01': { nick: '가짜닉네임1', at: 1 },
+      'block:fake_user_02': { nick: '옛닉네임2', at: 2 },
+      'memo:fake_other': { nick: '가짜닉네임1', text: '다른 사람', at: 3 },
+    });
+    await list.goto(LIST_URL);
+    await covered(1, true);
+    await covered(2, false);
+    await covered(3, true);
+    await covered(4, true); // ID를 쓰지 않으면 닉네임으로 찾는다
+    await expect(row(2).locator('[data-b64d-memo]').first()).toHaveAttribute('data-b64d-memo', '다른 사람');
+    await expect(row(1).locator('[data-b64d-memo]')).toHaveCount(0);
+
+    // 페이지를 넘겨 fetch로 받은 목록도 같고, 페이지는 응답을 그대로 받는다
+    await list.locator('#next-new').click();
+    await covered(5, true);
+    await covered(6, false);
+    expect(await list.evaluate(() => window.received)).toBe(body(PAGE_2).length);
+    await expect(list.evaluate(() => fetch('https://api.kone.gg/v1/none').then(() => 'ok', (e) => e.name))).resolves.toBe('TypeError');
+  });
+
+  test('글 목록에서 우클릭하면 ID로 차단하고 메모한다', async () => {
+    await list.goto(LIST_URL);
+    await expect(list.locator('html')).toHaveAttribute('data-b64d', 'on');
+    const menu = list.locator('.b64d-menu');
+    const author = (n) => row(n).locator('span.align-middle:visible');
+    // ID를 쓰지 못하는 글은 전처럼 닉네임으로 차단한다
+    await author(4).click({ button: 'right' });
+    await expect(menu.locator('[data-action="block"]')).toContainText('닉네임 차단');
+    await list.keyboard.press('Escape');
+
+    await author(2).click({ button: 'right' });
+    await menu.locator('[data-action="memo"]').click();
+    await menu.locator('.b64d-menu-input').fill('목록에서');
+    await list.keyboard.press('Enter');
+    await expect(author(2)).toHaveAttribute('data-b64d-memo', '목록에서');
+    await author(1).click({ button: 'right' });
+    await expect(menu.locator('[data-action="block"]')).toHaveText('사용자 차단');
+    await menu.locator('[data-action="block"]').click();
+    await covered(1, true);
+    await covered(2, false);
+    await expect(async () => expect(Object.keys(await stored()).sort()).toEqual(['block:fake_user_01', 'memo:fake_other'])).toPass();
   });
 });
 

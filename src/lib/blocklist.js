@@ -18,14 +18,13 @@
     };
   }
 
-  /** 글 목록의 작성자: ID가 없어서 닉네임으로만 판단한다. */
-  function isBlockedInList(index, nick) {
-    return index.nicks.has(nick);
-  }
-
-  /** ID를 아는 곳(댓글): ID로 판단한다. 닉네임은 닉네임으로 차단한 항목에만 쓴다(닉네임이 같은 다른 사람을 지키려고). */
-  function isBlockedUser(index, id, nick) {
-    return index.ids.has(id) || index.nickOnly.has(nick);
+  /**
+   * 차단한 사용자인지.
+   * - ID를 알면: ID로 판단한다. 닉네임은 닉네임으로 차단한 항목에만 쓴다(닉네임이 같은 다른 사람을 지키려고).
+   * - ID를 모르면(글 목록에서 응답을 읽지 못했을 때, null): 닉네임으로만 판단한다.
+   */
+  function isBlocked(index, id, nick) {
+    return id === null ? index.nicks.has(nick) : index.ids.has(id) || index.nickOnly.has(nick);
   }
 
   async function load() {
@@ -42,7 +41,7 @@
     return entries.onChange(() => load().then(cb));
   }
 
-  const blocklist = { parse, toIndex, isBlockedInList, isBlockedUser, load, add, remove: entries.remove, onChange };
+  const blocklist = { parse, toIndex, isBlocked, load, add, remove: entries.remove, onChange };
 
   if (isNode) module.exports = blocklist;
   else root.B64D = Object.assign(root.B64D || {}, { blocklist });
