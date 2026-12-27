@@ -17,6 +17,12 @@
   "content_scripts": [
     {
       "matches": ["https://kone.gg/*"],
+      "js": ["src/page/list-data.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://kone.gg/*"],
       "js": [
         "src/lib/browser-api.js",
         "src/lib/base64.js",
@@ -25,8 +31,10 @@
         "src/lib/blocklist.js",
         "src/lib/memos.js",
         "src/lib/link-check.js",
+        "src/lib/article-list.js",
         "src/content/selectors.js",
         "src/content/replacer.js",
+        "src/content/list-authors.js",
         "src/content/users.js",
         "src/content/blocker.js",
         "src/content/memo-view.js",

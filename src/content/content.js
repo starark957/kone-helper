@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
 
-  const { settings, selectors, base64, replacer, blocklist, memos, users, blocker, memoView, userMenu, linkStatus } = root.B64D;
+  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus } = root.B64D;
 
   /** 처리가 무거울 때(긴 글 등) 다음 처리까지 기다리는 시간 */
   const THROTTLE_MS = 200;
@@ -164,6 +164,7 @@
       blocked = blocklist.toIndex(list);
       memoList = memoEntries;
       applySettings(s);
+      listAuthors.start(scan); // 작성자 ID를 알게 되면 차단과 메모를 다시 맞춘다
       settings.onChange(applySettings);
       blocklist.onChange((next) => {
         blocked = blocklist.toIndex(next);
