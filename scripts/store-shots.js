@@ -14,11 +14,13 @@ const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'store', 'images');
 const PORT = 9333;
 
-/** 장면: 스크린샷 1280×800 3장, 작은 홍보 타일 440×280 1장 */
+/** 장면: 스크린샷 1280×800 5장, 작은 홍보 타일 440×280 1장 */
 const SHOTS = [
   { scene: 'post', file: 'screenshot-1-post.jpg', w: 1280, h: 800, click: '[data-b64d-clickable]', clickIndex: 2 },
   { scene: 'list', file: 'screenshot-2-list.jpg', w: 1280, h: 800 },
   { scene: 'dark', file: 'screenshot-3-dark.jpg', w: 1280, h: 800, dark: true, click: '.b64d-toggle', clickIndex: 0 },
+  { scene: 'links', file: 'screenshot-4-links.jpg', w: 1280, h: 800 },
+  { scene: 'users', file: 'screenshot-5-users.jpg', w: 1280, h: 800, rightClick: '#comment-9002 a' },
   { scene: 'tile', file: 'promo-small-440x280.jpg', w: 440, h: 280 },
 ];
 
@@ -127,6 +129,18 @@ ${stub}`,
         });
         if (!result.value) throw new Error(`${s.scene}: 누를 요소(${s.click})가 없습니다.`);
         await sleep(500); // 애니메이션
+      }
+      if (s.rightClick) {
+        const { result } = await page.send('Runtime.evaluate', {
+          expression: `(() => { const el = document.querySelector(${JSON.stringify(s.rightClick)});
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.right - 8, clientY: r.bottom - 4 }));
+            return Boolean(document.querySelector('.b64d-menu')); })()`,
+          returnByValue: true,
+        });
+        if (!result.value) throw new Error(`${s.scene}: 우클릭 메뉴(${s.rightClick})가 열리지 않았습니다.`);
+        await sleep(500);
       }
       const { data } = await page.send('Page.captureScreenshot', {
         format: 'jpeg', quality: 95,

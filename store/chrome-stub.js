@@ -1,4 +1,5 @@
 // 스토어 이미지용 가짜 chrome.* API. 설정은 메모리에, 버전은 globalThis.__b64dVersion에서.
+// 링크 상태는 globalThis.__b64dLinks(주소 → 상태)에서 답하고 실제 사이트에는 접속하지 않는다.
 // shots.html이 직접 불러오고, store-shots.js가 팝업 iframe에도 넣는다.
 (function () {
   'use strict';
@@ -25,6 +26,7 @@
     runtime: {
       getManifest: () => ({ version: globalThis.__b64dVersion || '' }),
       onMessage: { addListener() {} },
+      sendMessage: async ({ url }) => globalThis.__b64dLinks?.[url],
     },
   };
 })();

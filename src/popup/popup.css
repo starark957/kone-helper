@@ -84,6 +84,11 @@ h1 {
   cursor: pointer;
 }
 
+.main-toggle .desc {
+  font-size: 12px;
+  word-break: keep-all;
+}
+
 .text {
   display: grid;
   gap: 2px;
