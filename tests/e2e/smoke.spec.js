@@ -8,7 +8,6 @@
 'use strict';
 
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { test, expect, chromium } = require('@playwright/test');
 
@@ -1336,7 +1335,6 @@ test.describe('링크 만료 표시', () => {
   };
   /** @type {import('@playwright/test').BrowserContext} */
   let ctx;
-  let dir;
   let id;
   let worker;
 
@@ -1376,15 +1374,10 @@ test.describe('링크 만료 표시', () => {
   }
 
   test.beforeAll(async () => {
-    // 권한 허용 창은 자동으로 누를 수 없으므로, kio.ac 등을 처음부터 허용한 확장 사본으로 확인한다.
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kone-helper-e2e-'));
-    fs.cpSync(path.join(ROOT, 'src'), path.join(dir, 'src'), { recursive: true });
-    fs.cpSync(path.join(ROOT, 'icons'), path.join(dir, 'icons'), { recursive: true });
-    const { optional_host_permissions, ...manifest } = MANIFEST;
-    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: optional_host_permissions }));
+    // 서비스 워커의 fetch를 가짜로 바꾸므로 다른 테스트와 브라우저를 나눈다
     ctx = await chromium.launchPersistentContext('', {
       headless: false,
-      args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
+      args: [`--disable-extensions-except=${ROOT}`, `--load-extension=${ROOT}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
     });
     worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
     id = new URL(worker.url()).hostname;
@@ -1393,10 +1386,9 @@ test.describe('링크 만료 표시', () => {
 
   test.afterAll(async () => {
     await ctx?.close();
-    if (dir) fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  test('켜면 보이는 링크만 확인해 유효·만료를 표시하고, 끄면 표시가 사라진다', async () => {
+  test('보이는 링크만 확인해 유효·만료를 표시하고, 자동 디코딩을 끄면 묻지 않는다', async () => {
     const page = await open(ctx, linkHtml());
     const card = (name) => page.locator(`#l-${name} .b64d-card`);
     await expect(card('dead')).toBeVisible();
@@ -1404,11 +1396,7 @@ test.describe('링크 만료 표시', () => {
     const popup = await ctx.newPage();
     await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
     await expect(popup.locator('#version')).toHaveText(/^v/);
-    await expect(popup.locator('#link-check')).not.toBeChecked();
-    expect(await worker.evaluate(() => globalThis.requests)).toEqual([]);
-
-    await popup.locator('label.row', { hasText: '링크 만료 표시' }).click();
-    await expect(popup.locator('#link-check')).toBeChecked();
+    await expect(popup.locator('body')).not.toContainText('링크 만료 표시');
     await page.bringToFront();
 
     await expect(card('alive').locator('.b64d-sub')).toHaveText('kio.ac · 유효');
@@ -1455,32 +1443,36 @@ test.describe('링크 만료 표시', () => {
     }
     await popup.screenshot({ path: test.info().outputPath('popup.png'), fullPage: true });
 
-    await popup.locator('label.row', { hasText: '링크 만료 표시' }).click();
-    await expect(popup.locator('#link-check')).not.toBeChecked();
-    await expect(card('dead').locator('.b64d-sub')).toHaveText('kio.ac');
-    await expect(page.locator('[data-b64d-link]')).toHaveCount(0);
+    // 끄면 카드가 모두 원문으로 돌아가고, 기억해 둔 결과도 알려 주지 않는다. 다시 켜면 기억한 결과로 표시한다.
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: false }));
+    await expect(page.locator('.b64d-card')).toHaveCount(0);
+    expect(await popup.evaluate((url) => chrome.runtime.sendMessage({ type: 'link-state', url }), URLS.dead)).toBe('unknown');
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: true }));
+    await card('dead').scrollIntoViewIfNeeded();
+    await expect(card('dead').locator('.b64d-sub')).toHaveText('kio.ac · 만료됨');
+    expect(await worker.evaluate(() => globalThis.requests.filter((r) => /deadDead/.test(r.url)).length)).toBe(1);
     await popup.close();
     await page.close();
   });
 
-  test('설정만 켜져 있다가 허용하면 열려 있던 탭에 바로 표시하고, 차례를 기다리는 동안 끄면 남은 링크는 묻지 않는다', async () => {
+  test('사이트 접근을 막으면 그 사이트에는 묻지 않고, 차례를 기다리는 동안 자동 디코딩을 끄면 남은 링크는 묻지 않는다', async () => {
     const popup = await ctx.newPage();
     await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
-    await popup.evaluate(() => chrome.storage.sync.set({ linkCheck: true }));
-    await popup.addInitScript(() => {
-      if (globalThis.chrome?.permissions) chrome.permissions.contains = async () => globalThis.granted === true;
+    const ask = (url) => popup.evaluate((u) => chrome.runtime.sendMessage({ type: 'link-state', url: u }), url);
+
+    await worker.evaluate(async () => {
+      await chrome.storage.session.clear();
+      globalThis.requests = [];
+      const real = chrome.permissions.contains;
+      chrome.permissions.contains = async ({ origins }) => !origins.includes('https://kio.ac/*');
+      globalThis.allowAgain = () => { chrome.permissions.contains = real; };
     });
-    await popup.reload();
-    await expect(popup.locator('#version')).toHaveText(/^v/);
-    await expect(popup.locator('#link-check')).not.toBeChecked();
-    await popup.evaluate(() => {
-      globalThis.granted = true;
-      globalThis.changes = [];
-      chrome.storage.onChanged.addListener((c) => c.linkCheck && globalThis.changes.push(c.linkCheck.newValue));
-    });
-    await popup.locator('label.row', { hasText: '링크 만료 표시' }).click();
-    await expect(popup.locator('#link-check')).toBeChecked();
-    await expect.poll(() => popup.evaluate(() => globalThis.changes)).toEqual([false, true]);
+    expect(await ask(URLS.dead)).toBe('unknown');
+    expect(await ask(URLS.terabox)).toBe('dead');
+    expect(await ask(URLS.mega)).toBe('dead');
+    expect(await worker.evaluate(() => globalThis.requests.map((r) => new URL(r.url).hostname))).toEqual(['www.terabox.com', 'g.api.mega.co.nz']);
+    await worker.evaluate(() => globalThis.allowAgain());
+    expect(await ask(URLS.dead)).toBe('dead');
 
     // 응답을 붙잡아 둔 채 링크 6개를 묻고(동시에 4개까지), 끈 뒤에 놓아준다
     await worker.evaluate(async () => {
@@ -1504,30 +1496,9 @@ test.describe('링크 만료 표시', () => {
       for (let i = 0; i < 6; i++) chrome.runtime.sendMessage({ type: 'link-state', url: `https://kio.ac/c/heldHeldHeldHeldHeld0${i}` });
     });
     await expect.poll(() => worker.evaluate(() => globalThis.heldCount())).toBe(4);
-    await popup.evaluate(() => chrome.storage.sync.set({ linkCheck: false }));
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: false }));
     expect(await worker.evaluate(() => globalThis.finishHeld())).toBe(4);
-    await popup.close();
-  });
-
-  test('접근을 거절하면 켜지지 않고, 설정만 켜져 있어도(동기화) 허용 전에는 묻지 않는다', async () => {
-    const popup = await context.newPage();
-    await popup.addInitScript(() => {
-      if (globalThis.chrome?.permissions) chrome.permissions.request = async () => false;
-    });
-    await popup.goto(`chrome-extension://${await getExtensionId()}/${MANIFEST.action.default_popup}`);
-    await expect(popup.locator('#version')).toHaveText(/^v/);
-    await popup.locator('label.row', { hasText: '링크 만료 표시' }).click();
-    await expect(popup.locator('#link-check')).not.toBeChecked();
-    await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('linkCheck'))).toEqual({ linkCheck: false });
-
-    await popup.evaluate(() => chrome.storage.sync.set({ linkCheck: true }));
-    await popup.reload();
-    await expect(popup.locator('#version')).toHaveText(/^v/);
-    await expect(popup.locator('#link-check')).not.toBeChecked();
-    const answer = await popup.evaluate((url) => chrome.runtime.sendMessage({ type: 'link-state', url }), URLS.dead);
-    expect(answer).toBe('unknown');
-    expect(await popup.evaluate(() => chrome.storage.session.get(null))).toEqual({});
-    await popup.evaluate(() => chrome.storage.sync.remove('linkCheck'));
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: true }));
     await popup.close();
   });
 });

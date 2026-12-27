@@ -52,18 +52,9 @@
       });
     },
 
-    /** 사용자가 이 사이트들의 접근을 허용했는지 */
+    /** 이 사이트들에 접근할 수 있는지. 필수 권한도 사용자가 브라우저 설정에서 막을 수 있다. */
     async hasOrigins(origins) {
       return Boolean(await ext.permissions?.contains({ origins: [...origins] }));
-    },
-
-    /** 사이트 접근을 허용해 달라고 묻는다. 버튼을 누른 처리 안에서 바로 불러야 한다. */
-    async requestOrigins(origins) {
-      return Boolean(await ext.permissions?.request({ origins: [...origins] }));
-    },
-
-    onOriginsAdded(cb) {
-      ext.permissions?.onAdded.addListener((added) => cb(added.origins ?? []));
     },
 
     /**
