@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
 
-  const { settings, selectors, base64, replacer, blocklist, memos, users, blocker, memoView, userMenu } = root.B64D;
+  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus } = root.B64D;
 
   /** 처리가 무거울 때(긴 글 등) 다음 처리까지 기다리는 시간 */
   const THROTTLE_MS = 200;
@@ -41,7 +41,7 @@
     },
   ]);
 
-  /** 사용자 차단이나 메모가 켜져 있을 때 바뀌는지 볼 곳 */
+  /** 사용자 차단과 메모 때문에 바뀌는지 볼 곳 */
   const USER_WATCH = [
     `${selectors.user.comment} ${selectors.user.userLink}`,
     selectors.user.postAuthor,
@@ -61,7 +61,7 @@
       opts: s.shortTokens ? a.opts : { ...a.opts, allowShort: false },
       display: { linkify: a.linkify, koneSameTab: s.koneSameTab, isolateClicks: !!a.isolateClicks, join: a.join || null },
     }));
-    watchUnion = [...areas.map((a) => a.selector), ...(s.blockUsers || s.userMemo ? USER_WATCH : [])].join(', ');
+    watchUnion = [...areas.map((a) => a.selector), ...USER_WATCH].join(', ');
   }
 
   /** 확장이 DOM을 바꾸는 동안에는 감시를 멈춰 자기 변경에 다시 반응하지 않게 한다. */
@@ -81,11 +81,9 @@
     if (!watchUnion) return;
     const t0 = performance.now();
     withoutObserver(() => {
-      if (current.blockUsers || current.userMemo) {
-        const found = users.findAll();
-        if (current.blockUsers) blocker.apply(found, blocked, current.blockNoTrace);
-        if (current.userMemo) memoView.apply(found, memoList);
-      }
+      const found = users.findAll();
+      blocker.apply(found, blocked, current.blockNoTrace);
+      memoView.apply(found, memoList);
       if (areas.length === 0) return;
       replacer.reconcile();
       for (const area of areas) {
@@ -94,6 +92,7 @@
         }
       }
     });
+    linkStatus.watch();
     document.documentElement.dataset.b64dCount = String(replacer.countAll());
     debug.scans++;
     debug.lastScanMs = performance.now() - t0;
@@ -134,7 +133,7 @@
   }
 
   function updateMenu() {
-    userMenu.update({ block: current.blockUsers, memo: current.userMemo, memoList });
+    userMenu.update(memoList);
   }
 
   function applySettings(next) {
@@ -142,6 +141,7 @@
     buildAreas(next);
     document.documentElement.dataset.b64d = next.enabled ? 'on' : 'off';
     document.documentElement.dataset.b64dColor = next.color;
+    linkStatus.clear();
     // 설정이 바뀌면 모두 원문으로 되돌리고 새 설정으로 처음부터 다시 처리한다.
     withoutObserver(() => {
       replacer.restoreAll();
@@ -162,6 +162,7 @@
       blocked = blocklist.toIndex(list);
       memoList = memoEntries;
       applySettings(s);
+      listAuthors.start(scan); // 작성자 ID를 알게 되면 차단과 메모를 다시 맞춘다
       settings.onChange(applySettings);
       blocklist.onChange((next) => {
         blocked = blocklist.toIndex(next);

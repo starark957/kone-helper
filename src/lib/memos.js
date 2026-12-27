@@ -37,7 +37,7 @@
   /**
    * 사용자의 메모. 없으면 null.
    * - ID를 알면: 그 ID의 메모, 없으면 닉네임으로 저장한 메모. 닉네임만 같은 다른 ID의 메모는 쓰지 않는다.
-   * - ID를 모르면(글 목록): 닉네임이 같은 메모 중 가장 최근 것
+   * - ID를 모르면(글 목록에서 응답을 읽지 못했을 때): 닉네임이 같은 메모 중 가장 최근 것
    */
   function find(list, { id, nick }) {
     if (id === null) return list.find((m) => m.nick !== '' && m.nick === nick) ?? null;

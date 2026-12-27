@@ -43,8 +43,11 @@
     #post-comment .c { display: flex; gap: 10px; padding: 8px 0; }
     #post-comment .avatar { width: 28px; height: 28px; border-radius: 50%; background: #dbe3ee; flex: none; }
     #post-comment .c-meta { font-size: 12.5px; color: #6b7280; }
-    #post-comment .c-meta b { color: #374151; font-weight: 600; margin-right: 6px; }
+    #post-comment .c-meta b { color: #374151; font-weight: 600; }
+    #post-comment .c-meta a { margin-right: 6px; }
     #post-comment .whitespace-pre-wrap { white-space: pre-wrap; font-size: 15px; }
+
+    .meta a, #post-comment .c-meta a { color: inherit; text-decoration: none; }
 
     /* 목록 (게시판 행 구조를 본뜸) */
     .board { font-size: 13px; color: #6b7280; margin-bottom: 8px; }
@@ -95,16 +98,16 @@
     const windowOpen = (addr) => `<div class="window"><div class="bar"><i></i><i></i><i></i><div class="addr">${addr}</div></div><div class="page">`;
 
     function post({ title, body }) {
-      return `<div id="post-article"><header><h1>${esc(title)}</h1></header>
-        <div class="meta">번역 · 익명의 번역가 · 조회 1,024</div>
+      return `<div id="post-article"><header><h1>${esc(title)}</h1>
+        <div class="meta">번역 · <a href="/u/example_author">익명의 번역가</a> · 조회 1,024</div></header>
         <div class="article-prose">${body}</div></div>`;
     }
 
     function comments(list) {
       return `<div id="post-comment"><div class="count">댓글 ${list.length}개</div>`
         + list.map(([who, when, text], i) => `<div id="comment-${9000 + i}" class="c"><div class="avatar"></div>
-          <div class="min-w-0"><div class="c-meta"><b>${esc(who)}</b>${when}</div>
-            <div class="max-w-full"><div class="whitespace-pre-wrap">${esc(text)}</div></div></div></div>`).join('')
+          <div class="min-w-0"><div><div class="c-meta"><a href="/u/example_${i}"><b>${esc(who)}</b></a>${when}</div>
+            <div class="max-w-full"><div class="whitespace-pre-wrap">${esc(text)}</div></div></div></div></div>`).join('')
         + '</div>';
     }
 
@@ -141,7 +144,7 @@
           row('번역', `[번역] ${enc('겨울 정원')} 외전`, '번역가C', '11.24'),
         ].join('') + '</div></div>',
 
-      dark: () => caption('원문은 언제든 다시 확인', '카드 버튼이나 파란 표시를 누르면 원문을 볼 수 있습니다. 팝업에서 디코딩 범위, 강조 색상 등을 고를 수 있고 다크 모드도 지원합니다.')
+      dark: () => caption('원문은 언제든 다시 확인', '카드 버튼이나 파란 표시를 누르면 원문을 볼 수 있습니다. 팝업에서 디코딩 범위, 디코딩 강조 색상 등을 고를 수 있고 다크 모드도 지원합니다.')
         + windowOpen('kone.gg/s/example/…')
         + post({
           title: `[번역] ${enc('비 오는 날의 편지')} 완결`,
@@ -149,6 +152,34 @@
             <p>다운로드: ${enc('https://example.com/files/rainy-letter.zip')}</p>
             <p>역자 한마디: ${enc('오래 기다리셨습니다. 마지막 화입니다.')}</p>`,
         }) + '</div><iframe class="popup" src="../src/popup/popup.html"></iframe></div>',
+
+      links: () => {
+        const links = ['https://kio.ac/c/example-summer-night', 'https://mega.nz/folder/EXAMPLE1', 'https://pixeldrain.com/u/example1'];
+        globalThis.__b64dLinks = { [links[0]]: 'alive', [links[1]]: 'dead', [links[2]]: 'alive' };
+        return caption('만료된 링크는 누르기 전에', '다운로드 링크가 남아 있으면 초록 체크, 만료되었으면 빨간 카드로 보여 줍니다. 확인할 때 그 링크의 사이트에 접속합니다.')
+          + windowOpen('kone.gg/s/example/…')
+          + post({
+            title: `[번역] ${enc('여름밤 단편 모음')} 전편`,
+            body: `<p>다운로드: ${enc(links[0])}</p><p>예전 링크: ${enc(links[1])}</p><p>예비 링크: ${enc(links[2])}</p>`,
+          }) + '</div></div>';
+      },
+
+      users: () => {
+        const at = Date.now();
+        chrome.storage.sync.set({
+          'memo:example_author': { nick: '익명의 번역가', text: '번역 꼼꼼함', color: '#7bdcb5', at },
+          'memo:example_0': { nick: '책벌레', text: '작품 추천 잘해 줌', at },
+          'block:example_1': { nick: '지나가던', at },
+        });
+        return caption('닉네임을 우클릭해 메모하고 차단하기', '메모는 닉네임 옆에 보이고, 차단한 사용자의 글과 댓글은 가려집니다. 상대가 닉네임을 바꿔도 유지됩니다.')
+          + windowOpen('kone.gg/s/example/…')
+          + post({ title: `[번역] ${enc('작은 서점 이야기')} 3화`, body: `<p>${enc('이번 화도 재미있게 읽어 주세요!')}</p>` })
+          + comments([
+            ['책벌레', '25분 전', '이 작가의 다른 작품도 추천합니다'],
+            ['지나가던', '18분 전', '가려지는 댓글'],
+            ['궁금이', '12분 전', '다음 화는 언제 올라오나요?'],
+          ]) + '</div></div>';
+      },
 
       tile: () => `<div class="brand"><img src="../icons/icon-128.png" alt=""><h1>Kone Helper</h1></div>
         <p class="sub">Base64 자동 디코딩, 사용자 차단, 메모까지<br>코네(kone.gg)를 더 편하게</p>`,
@@ -158,18 +189,23 @@
     if (scene === 'tile') document.body.classList.add('tile');
     document.body.insertAdjacentHTML('afterbegin', scenes[scene]());
   </script>
+  <script src="../src/page/list-data.js"></script>
   <script src="../src/lib/browser-api.js"></script>
   <script src="../src/lib/base64.js"></script>
   <script src="../src/lib/settings.js"></script>
   <script src="../src/lib/user-entries.js"></script>
   <script src="../src/lib/blocklist.js"></script>
   <script src="../src/lib/memos.js"></script>
+  <script src="../src/lib/link-check.js"></script>
+  <script src="../src/lib/article-list.js"></script>
   <script src="../src/content/selectors.js"></script>
   <script src="../src/content/replacer.js"></script>
+  <script src="../src/content/list-authors.js"></script>
   <script src="../src/content/users.js"></script>
   <script src="../src/content/blocker.js"></script>
   <script src="../src/content/memo-view.js"></script>
   <script src="../src/content/user-menu.js"></script>
+  <script src="../src/content/link-status.js"></script>
   <script src="../src/content/content.js"></script>
 </body>
 </html>

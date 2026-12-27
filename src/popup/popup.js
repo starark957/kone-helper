@@ -7,19 +7,17 @@
   /** 켜기·끄기 옵션: data-key가 설정 이름 */
   const switches = [...document.querySelectorAll('input[data-key]')];
   const colors = [...document.querySelectorAll('input[name="color"]')];
-  const noTrace = document.querySelector('input[data-key="blockNoTrace"]');
 
   function render(s) {
     enabled.checked = s.enabled;
     options.disabled = !s.enabled; // 꺼져 있으면 나머지 옵션은 흐리게 막는다
     for (const input of switches) input.checked = s[input.dataset.key];
-    noTrace.disabled = !s.blockUsers;
     for (const input of colors) input.checked = input.value === s.color;
   }
 
   /**
-   * 사용자 목록(메모, 차단)을 그린다. 닉네임은 페이지에서 온 글자이므로 textContent로만 넣는다.
-   * describe: 항목 → 작은 글씨, action: 버튼 글자, remove: 버튼을 눌렀을 때 지우는 함수
+   * 사용자 목록(메모, 차단)을 '사용자 | 내용 | 버튼' 줄로 그린다. 닉네임은 페이지에서 온 글자이므로 textContent로만 넣는다.
+   * describe: 항목 → 내용 칸의 글, action: 버튼 글자, remove: 버튼을 눌렀을 때 지우는 함수
    */
   function renderUsers(name, list, { describe, action, remove }) {
     const ul = document.getElementById(name);
@@ -46,7 +44,7 @@
           dot.style.background = user.color;
           desc.prepend(dot);
         }
-        li.append(span('text', [span('title', [label]), desc]), btn);
+        li.append(span('title', [label]), desc, btn);
         return li;
       }),
     );

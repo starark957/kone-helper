@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  const { selectors, userEntries } = root.B64D;
+  const { selectors, userEntries, listAuthors } = root.B64D;
   const { comment: COMMENT, userLink: USER_LINK, postAuthor: POST_AUTHOR, listAuthor: LIST_AUTHOR } = selectors.user;
 
   /** 댓글 블록 자신의 닉네임 링크. 프로필 사진 링크(글자 없음)와 안쪽 답글의 링크는 고르지 않는다. */
@@ -14,14 +14,18 @@
   }
 
   /**
-   * 닉네임 요소를 사용자로 읽는다. 글 목록에는 ID가 없어서 id가 null이다.
-   * @returns {{ el: Element, id: string | null, nick: string, comment: Element | null } | null}
+   * 닉네임 요소를 사용자로 읽는다. 글 목록에는 프로필 링크가 없어 코네의 응답에서 ID를 찾고, 못 찾으면 id가 null이다.
+   * row는 글 목록의 행, comment는 댓글 블록이다. 게시물 작성자는 둘 다 null이다.
+   * @returns {{ el: Element, id: string | null, nick: string, row: Element | null, comment: Element | null } | null}
    */
   function read(el, comment = null) {
     const nick = el.textContent.trim();
-    const isLink = el.matches(USER_LINK);
-    const id = isLink ? userEntries.userIdFromHref(el.getAttribute('href')) : null;
-    return nick && (id || !isLink) ? { el, id, nick, comment } : null;
+    if (el.matches(USER_LINK)) {
+      const id = userEntries.userIdFromHref(el.getAttribute('href'));
+      return nick && id ? { el, id, nick, row: null, comment } : null;
+    }
+    const row = el.closest('a');
+    return nick ? { el, id: listAuthors.idOf(row, nick), nick, row, comment } : null;
   }
 
   /** 지금 화면의 모든 사용자 */
