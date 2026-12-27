@@ -802,7 +802,7 @@ test.describe('사용자 차단·메모', () => {
     }
   });
 
-  test('팝업에서 해제하거나 끄면 열린 탭에 바로 돌아오고, 자동 디코딩을 꺼도 차단은 유지된다', async () => {
+  test('팝업에서 해제하면 열린 탭에 바로 돌아오고, 자동 디코딩을 꺼도 차단은 유지된다', async () => {
     await blockComment('comment-90001');
     await blockComment('comment-90002');
     await expect(popup.locator('#blocked li')).toHaveCount(2);
@@ -817,12 +817,6 @@ test.describe('사용자 차단·메모', () => {
     await expectOpen(page.locator('#row-text'));
     await expectCovered(page.locator('#row-url'));
     await expect(popup.locator('#blocked li')).toHaveCount(1);
-
-    await toggle('userMemo');
-    await toggle('blockUsers');
-    await expectOpen(page.locator('#row-url'));
-    expect(await prevented(nickname('comment-90001'))).toBe(false);
-    await expect(popup.locator('#blocked li')).toHaveCount(1); // 목록은 남는다
   });
 
   test('글 목록의 작성자 이름을 우클릭하면 차단 버튼이 나오고, 누르면 그 닉네임의 글과 댓글이 가려진다', async () => {
@@ -879,12 +873,6 @@ test.describe('사용자 차단·메모', () => {
       await item.locator('button').click();
       await expectOpen(row);
       await expectOpen(page.locator('#row-text'));
-
-      // 차단 기능을 끄면 우클릭도 브라우저 메뉴 그대로
-      await toggle('blockUsers');
-      await toggle('userMemo');
-      await expectOpen(list.locator('a[href$="/r3"]'));
-      expect(await prevented(row.locator('span.align-middle').first())).toBe(false);
     } finally {
       await list.close();
     }
@@ -989,28 +977,30 @@ test.describe('사용자 차단·메모', () => {
     }
   });
 
-  test('팝업에서 메모를 지우거나 끌 수 있고, 메모와 차단은 따로 켜고 끈다', async () => {
+  test('팝업에 누구에게 무엇을 적었고 누구를 차단했는지 목록으로 나오고, 메모와 차단은 끄는 설정 없이 늘 동작한다', async () => {
     await writeMemo(page, nickname('comment-90001'), '하나');
     await writeMemo(page, nickname('comment-90002'), '둘');
+    await blockComment('comment-90001');
     await popup.bringToFront();
+    await expect(popup.locator('#memos li .title')).toHaveText(['RkFLRQ', '가짜닉네임1']);
+    await expect(popup.locator('#memos li .desc')).toHaveText(['둘', '하나']);
+    await expect(popup.locator('#blocked li .title')).toHaveText(['가짜닉네임1']);
+    await expect(popup.locator('#blocked li .desc')).toHaveText(['fake_user_01']);
     await popup.locator('#memos li', { hasText: '하나' }).locator('button').click();
     await expect(page.locator('[data-b64d-memo]')).toHaveCount(1);
 
-    await toggle('userMemo');
-    await expect(page.locator('[data-b64d-memo]')).toHaveCount(0);
-    await expect(popup.locator('#memos li')).toHaveCount(1); // 적은 메모는 남는다
-    await page.bringToFront();
-    await nickname('comment-90001').click({ button: 'right' });
-    await expect(menuOf(page).locator('button')).toHaveText(['사용자 차단']);
-    await page.keyboard.press('Escape');
-
-    await popup.bringToFront();
-    await toggle('userMemo');
-    await toggle('blockUsers');
+    // 예전 버전에서 메모 보이기와 차단한 사용자 가리기를 꺼 두었어도, 자동 디코딩을 꺼도 동작한다
+    await expect(popup.locator('[data-key="userMemo"], [data-key="blockUsers"]')).toHaveCount(0);
+    await popup.evaluate(() => chrome.storage.sync.set({ userMemo: false, blockUsers: false }));
+    await popup.locator('label.main-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off'); // 저장이 끝난 뒤 새로 고친다
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off');
     await expect(page.locator('[data-b64d-memo]')).toHaveCount(1);
+    await expectCovered(page.locator('#row-text'));
     await page.bringToFront();
-    await nickname('comment-90001').click({ button: 'right' });
-    await expect(menuOf(page).locator('button')).toHaveText(['메모']);
+    await nickname('comment-90002').click({ button: 'right' });
+    await expect(menuOf(page).locator('button .b64d-menu-label')).toHaveText(['메모둘', '사용자 차단']);
   });
 
   /** action을 하고, 그때 나온 안내 창의 문구를 돌려준다. */
@@ -1168,13 +1158,13 @@ test.describe('사용자 차단·메모', () => {
     expect(await link.getAttribute('style')).toBeNull();
     await expect(popup.locator('#memos .dot')).toHaveCount(0);
 
-    // 메모 보이기를 끄면 고른 색도 함께 없어진다
+    // 메모를 지우면 고른 색도 함께 없어진다
     await edit();
     await menu.getByRole('button', { name: '파랑' }).click();
     await save();
     await expect(link).toHaveAttribute('style', /--b64d-memo-bg/);
     await popup.bringToFront();
-    await toggle('userMemo');
+    await popup.locator('#memos li button').click();
     await expect(link).not.toHaveAttribute('data-b64d-memo', /.*/);
     expect(await link.getAttribute('style')).toBeNull();
   });
@@ -1313,11 +1303,6 @@ test.describe('사용자 차단·메모', () => {
       await flip('blockNoTrace');
       await expectCovered(row);
       await expectCovered(page.locator('#row-text'));
-
-      // 차단을 끄면 이 옵션은 고를 수 없다
-      await flip('blockUsers');
-      await expectOpen(row);
-      await expect(option).toBeDisabled();
     } finally {
       await list.close();
     }
