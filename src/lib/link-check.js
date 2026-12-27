@@ -3,8 +3,6 @@
 (function (root) {
   'use strict';
 
-  /** 응답을 읽으려면 사용자가 허용해야 하는 사이트(manifest의 optional_host_permissions). 나머지 사이트는 CORS로 응답을 열어 둔다. */
-  const ORIGINS = Object.freeze(['https://kio.ac/*', 'https://mypikpak.com/*', 'https://www.terabox.com/*']);
   const TIMEOUT_MS = 12_000;
 
   const stripWww = (host) => host.replace(/^www\./, '');
@@ -48,6 +46,7 @@
   /**
    * 사이트별 규칙
    * - hosts: 주소의 호스트(www. 제외)
+   * - origin: 응답을 읽는 데 필요한 호스트 권한(manifest의 host_permissions). 없는 사이트는 CORS로 응답을 열어 둔다.
    * - parse(url): { kind, id } 또는 null
    * - request(target): { url, init? }
    * - judge(target, status, text): 'alive' | 'dead' | 'unknown'
@@ -55,6 +54,7 @@
   const SITES = {
     kio: {
       hosts: ['kio.ac'],
+      origin: 'https://kio.ac/*',
       parse(url) {
         const m = url.pathname.match(/^\/(?:c|collection)\/([A-Za-z0-9_-]{16,64})(?:\/|$)/);
         return m && { kind: 'collection', id: m[1] };
@@ -129,6 +129,7 @@
 
     pikpak: {
       hosts: ['mypikpak.com', 'mypikpak.net'],
+      origin: 'https://mypikpak.com/*',
       parse(url) {
         const m = url.pathname.match(/^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?s\/([A-Za-z0-9_-]{16,64})(?:\/|$)/);
         return m && { kind: 'share', id: m[1] };
@@ -151,6 +152,7 @@
         'terafileshare.com', 'terasharefile.com', 'terasharelink.com', 'freeterabox.com',
         '4funbox.com', 'mirrobox.com', 'momerybox.com', 'nephobox.com', 'tibibox.com', 'gibibox.com', 'goaibox.com', 'dubox.com',
       ],
+      origin: 'https://www.terabox.com/*',
       parse(url) {
         // /s/1<ID>와 ?surl=<ID>는 같은 링크다
         const path = url.pathname.match(/^\/s\/1([A-Za-z0-9_-]{5,64})\/?$/);
@@ -213,6 +215,11 @@
     },
   };
 
+  const ORIGINS = Object.freeze(Object.values(SITES).flatMap((s) => s.origin ?? []));
+
+  /** 이 링크를 확인하는 데 필요한 호스트 권한. 필요 없으면 undefined */
+  const originOf = (target) => SITES[target.site].origin;
+
   /** @returns {{ site: string, kind: string, id: string } | null} 확인할 수 있는 주소가 아니면 null */
   function parse(href) {
     let url;
@@ -257,7 +264,7 @@
     }
   }
 
-  const linkCheck = { ORIGINS, parse, request, judge, check };
+  const linkCheck = { ORIGINS, originOf, parse, request, judge, check };
 
   if (typeof module === 'object' && module.exports) module.exports = linkCheck;
   else root.B64D = Object.assign(root.B64D || {}, { linkCheck });

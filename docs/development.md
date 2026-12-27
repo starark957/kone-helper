@@ -37,9 +37,9 @@
 - **링크 만료 표시:** 사이트별 주소 해석과 판단 규칙은 `src/lib/link-check.js`에 있습니다. `src/content/link-status.js`가 화면에 들어온 카드를 서비스 워커(`src/background.js`)에 묻고, 서비스 워커가 사이트에 요청합니다.
   - 확실한 응답만 유효·만료로 보고, 나머지(차단 화면, 오류, 모르는 형식)는 표시하지 않습니다. 사이트가 응답 형식을 바꾸면 표시가 사라질 뿐 잘못 표시하지 않게 하려는 것입니다.
   - 요청은 링크에서 뽑은 ID로 만든 정해진 주소로만 보냅니다. 페이지에 적힌 주소를 그대로 요청하지 않습니다.
-  - kio.ac, PikPak, TeraBox는 응답을 다른 사이트에 열어 두지 않아 호스트 권한이 필요합니다. 필수 권한으로 더하면 갱신할 때 사용자가 수락할 때까지 확장이 꺼지므로 `optional_host_permissions`로 두고 스위치를 켤 때 요청합니다.
+  - kio.ac, PikPak, TeraBox는 응답을 다른 사이트에 열어 두지 않아 호스트 권한이 필요합니다. 기본으로 동작해야 하는 기능이라 필수 권한(`host_permissions`)으로 둡니다. 사이트를 더해 이 목록이 늘면, 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼집니다.
 - **스토어 자료:** 등록 문구와 개인정보 답변은 `store/listing.md`에 있습니다. 스크린샷과 홍보 타일은 `node scripts/store-shots.js`로 `store/images/`에 다시 만듭니다. 헤드리스 Chrome·Edge를 쓰고, 브라우저를 못 찾으면 `BROWSER` 환경 변수로 경로를 지정합니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 먼저 쓰고, 설치돼 있지 않으면 맑은 고딕을 씁니다.
 - **아이콘:** `scripts/icons.html`을 브라우저로 열어 다시 그릴 수 있습니다(결과는 `icons/`).
-- **팝업 폰트:** Pretendard JP에서 팝업에 쓰는 글자만 남긴 가변 폰트 `src/popup/fonts/popup-sans.woff2`(약 74KB)입니다.
+- **팝업 폰트:** Pretendard JP에서 팝업에 쓰는 글자만 남긴 가변 폰트 `src/popup/fonts/popup-sans.woff2`(약 66KB)입니다.
   - OFL에 따라 수정본 이름은 "Popup Sans"입니다.
   - 팝업 문구를 바꾸면 `python scripts/subset-font.py <PretendardJPVariable.woff2>`로 다시 만듭니다(fonttools, brotli 필요).
