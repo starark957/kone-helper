@@ -4,7 +4,7 @@
   'use strict';
 
   /** 응답을 읽으려면 사용자가 허용해야 하는 사이트(manifest의 optional_host_permissions). 나머지 사이트는 CORS로 응답을 열어 둔다. */
-  const ORIGINS = Object.freeze(['https://kio.ac/*']);
+  const ORIGINS = Object.freeze(['https://kio.ac/*', 'https://mypikpak.com/*', 'https://www.terabox.com/*']);
   const TIMEOUT_MS = 12_000;
 
   const stripWww = (host) => host.replace(/^www\./, '');
@@ -28,6 +28,22 @@
 
   /** kio.ac 페이지는 서버에서 부른 API의 응답을 이 태그에 담아 둔다. 본문은 CBOR을 Base64로 적은 것이다. */
   const KIO_RESPONSE = /<script\b[^>]*\bdata-url="https:\/\/api\.kio\.ac\/v0\/collection\/get"[^>]*>([\s\S]*?)<\/script>/;
+
+  /** PikPak 페이지는 서버에서 받은 공유 정보를 이 태그에 담아 둔다. */
+  const PIKPAK_DATA = /<script\b[^>]*\bid="__NUXT_DATA__"[^>]*>([\s\S]*?)<\/script>/;
+
+  /**
+   * 공유 상태('OK', 'EXPIRED' 등)를 꺼낸다. 태그 안은 값들의 배열이고, 객체의 속성은 값이 놓인 자리 번호다.
+   * 화면 상태(pinia)의 share_status는 서버가 답을 못 받아도 NOT_FOUND로 시작하므로, 받은 응답(data)에서만 찾는다.
+   */
+  function pikpakStatus(text) {
+    const values = parseJson(text.match(PIKPAK_DATA)?.[1]);
+    if (!Array.isArray(values)) return undefined;
+    let data = values[values[0]?.data];
+    if (Array.isArray(data)) data = values[data[1]]; // ["ShallowReactive", 자리 번호]
+    const share = Object.values(data ?? {}).map((i) => values[i]).find((v) => v?.share_status !== undefined);
+    return values[share?.share_status];
+  }
 
   /**
    * 사이트별 규칙
@@ -84,6 +100,70 @@
         if (res === -9 || res === -16) return 'dead'; // 없음, 차단됨
         if (kind === 'folder') return Array.isArray(res?.f) ? 'alive' : 'unknown';
         return typeof res?.s === 'number' ? 'alive' : 'unknown';
+      },
+    },
+
+    // MEGA가 운영하는 전송 서비스. 같은 형식의 API를 쓴다.
+    transferit: {
+      hosts: ['transfer.it'],
+      parse(url) {
+        const m = url.pathname.match(/^\/t\/([A-Za-z0-9_-]{12})(?:\/|$)/);
+        return m && { kind: 'transfer', id: m[1] };
+      },
+      request: ({ id }) => ({
+        url: `https://bt7.api.mega.co.nz/cs?id=${Math.floor(Math.random() * 1e9)}`,
+        init: {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify([{ a: 'xi', xh: id }]),
+        },
+      }),
+      judge(_target, status, text) {
+        if (status !== 200) return 'unknown';
+        const json = parseJson(text);
+        const res = Array.isArray(json) ? json[0] : json;
+        if (res === -8 || res === -9 || res === -16) return 'dead'; // 만료, 없음, 차단됨
+        return Array.isArray(res?.size) ? 'alive' : 'unknown';
+      },
+    },
+
+    pikpak: {
+      hosts: ['mypikpak.com', 'mypikpak.net'],
+      parse(url) {
+        const m = url.pathname.match(/^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?s\/([A-Za-z0-9_-]{16,64})(?:\/|$)/);
+        return m && { kind: 'share', id: m[1] };
+      },
+      request: ({ id }) => ({ url: `https://mypikpak.com/s/${id}` }),
+      judge(_target, status, text) {
+        if (status !== 200) return 'unknown';
+        const share = pikpakStatus(text);
+        // 비밀번호를 물어보는 것은 남아 있다는 뜻이다
+        if (share === 'OK' || share === 'PASS_CODE_EMPTY') return 'alive';
+        return ['NOT_FOUND', 'DELETED', 'EXPIRED', 'PROHIBITED'].includes(share) ? 'dead' : 'unknown';
+      },
+    },
+
+    // 같은 링크를 여러 도메인으로 나눠 준다. 어느 도메인이든 ID가 같아 대표 주소에만 묻는다.
+    terabox: {
+      hosts: [
+        'terabox.com', 'dm.terabox.com', 'terabox.app', 'terabox.fun', 'terabox.club',
+        '1024terabox.com', '1024tera.com', 'teraboxapp.com', 'teraboxlink.com', 'teraboxshare.com', 'teraboxurl.com',
+        'terafileshare.com', 'terasharefile.com', 'terasharelink.com', 'freeterabox.com',
+        '4funbox.com', 'mirrobox.com', 'momerybox.com', 'nephobox.com', 'tibibox.com', 'gibibox.com', 'goaibox.com', 'dubox.com',
+      ],
+      parse(url) {
+        // /s/1<ID>와 ?surl=<ID>는 같은 링크다
+        const path = url.pathname.match(/^\/s\/1([A-Za-z0-9_-]{5,64})\/?$/);
+        const id = path ? path[1]
+          : /\/(?:sharing\/(?:link|init)|share\/filelist)$/.test(url.pathname) ? url.searchParams.get('surl') : null;
+        return id && /^[A-Za-z0-9_-]{5,64}$/.test(id) ? { kind: 'share', id } : null;
+      },
+      request: ({ id }) => ({ url: `https://www.terabox.com/share/list?app_id=250528&shorturl=${id}&root=1&page=1&num=1` }),
+      judge(_target, status, text) {
+        if (status !== 200) return 'unknown';
+        const errno = parseJson(text)?.errno;
+        if (errno === 0 || errno === -9) return 'alive'; // -9는 비밀번호를 물어보는 것
+        return errno === 140 || errno === 2130 || errno === -21 ? 'dead' : 'unknown'; // 없는 주소, 파일 삭제됨, 공유 취소됨
       },
     },
 

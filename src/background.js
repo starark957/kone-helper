@@ -1,5 +1,5 @@
 // 서비스 워커: 콘텐츠 스크립트가 물어본 다운로드 링크를 그 사이트에 확인한다.
-// 페이지 쪽 스크립트는 허용된 사이트(kio.ac)의 응답도 읽을 수 없어서 여기서 요청한다.
+// 페이지 쪽 스크립트는 허용된 사이트(kio.ac 등)의 응답도 읽을 수 없어서 여기서 요청한다.
 'use strict';
 
 importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js');
