@@ -297,6 +297,11 @@ h1 {
   font-size: 13px;
 }
 
+/* 카드의 맨 아래에 있으므로 스크롤 막대가 둥근 모서리 밖으로 나오지 않게 한다 */
+#memos {
+  border-radius: 0 0 11px 11px;
+}
+
 #memos .desc {
   color: inherit;
   font-size: 13px;
