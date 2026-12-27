@@ -39,14 +39,14 @@
   function apply(users, index, noTrace) {
     /** 숨길 요소 → BLOCKED_ATTR의 값 */
     const hide = new Map();
-    for (const { el, id, nick, comment } of users) {
+    for (const { el, id, nick, row: post, comment } of users) {
+      if (!(post || comment) || !blocklist.isBlocked(index, id, nick)) continue;
       if (comment) {
-        if (!blocklist.isBlockedUser(index, id, nick)) continue;
         const { row, aside } = ownParts(comment, el);
         hide.set(row, noTrace ? GONE : 'comment');
         for (const part of aside) hide.set(part, noTrace ? GONE : 'blank');
-      } else if (id === null && blocklist.isBlockedInList(index, nick)) {
-        hidePost(hide, el.closest('a'), noTrace);
+      } else {
+        hidePost(hide, post, noTrace);
       }
     }
     for (const el of document.querySelectorAll(`[${BLOCKED_ATTR}]`)) if (!hide.has(el)) el.removeAttribute(BLOCKED_ATTR);

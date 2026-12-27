@@ -31,6 +31,12 @@ test('콘텐츠 스크립트는 kone.gg에만 주입', () => {
   }
 });
 
+test('페이지의 실행 환경에서 도는 스크립트는 글 목록 응답을 넘기는 것 하나뿐이다', () => {
+  const main = manifest.content_scripts.filter((cs) => cs.world === 'MAIN');
+  assert.deepEqual(main.map((cs) => cs.js), [['src/page/list-data.js']]);
+  assert.equal(main[0].run_at, 'document_start'); // 페이지가 fetch를 쓰거나 HTML에 든 응답을 지우기 전에 시작한다
+});
+
 test('manifest가 가리키는 파일이 모두 있다', () => {
   const files = [
     ...manifest.content_scripts.flatMap((cs) => [...(cs.js || []), ...(cs.css || [])]),
@@ -79,7 +85,7 @@ test('팝업과 우클릭 메뉴의 이름이 manifest의 이름과 같다', () 
 });
 
 test('browser-api.js가 콘텐츠 스크립트 중 가장 먼저 로드된다', () => {
-  for (const cs of manifest.content_scripts) {
+  for (const cs of manifest.content_scripts.filter((c) => c.world !== 'MAIN')) {
     assert.equal(cs.js[0], 'src/lib/browser-api.js');
     assert.equal(cs.js[cs.js.length - 1], 'src/content/content.js');
   }
