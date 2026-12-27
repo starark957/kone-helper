@@ -34,6 +34,9 @@
   - 같은 브랜치에서 `RELEASE_NOTES.md`를 이번 버전의 노트로 바꿉니다(첫 줄 `# <x.y.z>`, 사용자에게 보이는 변경만). 릴리스 PR 승인 때 노트도 함께 검토합니다.
 - **패키징:** `npm run pack` → `dist/kone-base64-decoder-<버전>.zip`. manifest.json, icons/, src/만 넣습니다. 버전은 manifest.json과 package.json을 함께 올립니다.
 - **구조:** 코네 화면 구조에 의존하는 선택자는 `src/content/selectors.js` 한 곳에 모았습니다. 감지·디코딩 로직은 `src/lib/base64.js`에 있고 DOM에 의존하지 않습니다.
+- **글 목록의 작성자 ID:** 목록 화면에는 닉네임만 나오므로, 코네 페이지가 받은 목록 응답(`api.kone.gg/v1/article/list`)에서 ID를 읽습니다. 확장이 따로 요청하지는 않습니다.
+  - `src/page/list-data.js`가 페이지의 실행 환경(`world: MAIN`)에서 페이지가 읽는 응답을 함께 읽어 넘기고, `src/content/list-authors.js`가 받아 `src/lib/article-list.js`로 읽습니다. 처음 연 화면의 응답은 HTML에 들어 있고, 그다음부터는 `fetch`로 옵니다.
+  - 응답은 코네가 쓰는 이진 형식입니다. 게시판 위쪽의 공지는 이 응답에 없습니다. 읽지 못하거나 화면의 닉네임과 다르면 ID를 쓰지 않고 닉네임으로 찾습니다. 코네가 형식을 바꿔도 전처럼 동작하게 하려는 것입니다.
 - **링크 만료 표시:** 사이트별 주소 해석과 판단 규칙은 `src/lib/link-check.js`에 있습니다. `src/content/link-status.js`가 화면에 들어온 카드를 서비스 워커(`src/background.js`)에 묻고, 서비스 워커가 사이트에 요청합니다.
   - 확실한 응답만 유효·만료로 보고, 나머지(차단 화면, 오류, 모르는 형식)는 표시하지 않습니다. 사이트가 응답 형식을 바꾸면 표시가 사라질 뿐 잘못 표시하지 않게 하려는 것입니다.
   - 요청은 링크에서 뽑은 ID로 만든 정해진 주소로만 보냅니다. 페이지에 적힌 주소를 그대로 요청하지 않습니다.

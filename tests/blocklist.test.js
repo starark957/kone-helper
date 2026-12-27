@@ -33,15 +33,14 @@ test('저장소 값에서 차단 항목만 골라 최근에 차단한 순서로 
   assert.deepEqual(blocklist.parse(undefined), []);
 });
 
-test('목록의 글은 닉네임으로, 댓글은 ID로 판단하고 닉네임으로 차단한 항목만 댓글에도 닉네임을 쓴다', () => {
+test('ID를 알면 ID로 판단하고 닉네임은 닉네임으로 차단한 항목에만 쓰며, ID를 모르면 닉네임으로 판단한다', () => {
   const index = blocklist.toIndex([{ id: 'a', nick: '가' }, { id: 'b', nick: '' }, { id: null, nick: '나' }]);
-  assert.equal(blocklist.isBlockedInList(index, '가'), true);
-  assert.equal(blocklist.isBlockedInList(index, '나'), true);
-  assert.equal(blocklist.isBlockedInList(index, ''), false);
-  assert.equal(blocklist.isBlockedUser(index, 'a', '바뀐 이름'), true);
-  assert.equal(blocklist.isBlockedUser(index, 'z', '가'), false); // 닉네임만 같은 다른 사람
-  assert.equal(blocklist.isBlockedUser(index, 'z', '나'), true);
-  assert.equal(blocklist.isBlockedUser(index, null, ''), false);
+  assert.equal(blocklist.isBlocked(index, null, '가'), true);
+  assert.equal(blocklist.isBlocked(index, null, '나'), true);
+  assert.equal(blocklist.isBlocked(index, null, ''), false);
+  assert.equal(blocklist.isBlocked(index, 'a', '바뀐 이름'), true);
+  assert.equal(blocklist.isBlocked(index, 'z', '가'), false); // 닉네임만 같은 다른 사람
+  assert.equal(blocklist.isBlocked(index, 'z', '나'), true);
 });
 
 test.describe('저장', () => {
