@@ -82,7 +82,7 @@
     const t0 = performance.now();
     withoutObserver(() => {
       const found = users.findAll();
-      if (current.blockUsers) blocker.apply(found, blocked, current.blockNoTrace);
+      blocker.apply(found, blocked, current.blockNoTrace);
       memoView.apply(found, memoList);
       if (areas.length === 0) return;
       replacer.reconcile();
@@ -133,7 +133,7 @@
   }
 
   function updateMenu() {
-    userMenu.update({ block: current.blockUsers, memoList });
+    userMenu.update(memoList);
   }
 
   function applySettings(next) {

@@ -20,8 +20,8 @@
     ['보라', '#9900ef'],
   ]);
 
-  /** 차단 기능이 켜져 있는지와 지금 메모 { block, memoList }. 아직 읽지 못했으면(null) 우클릭을 가로채지 않는다. */
-  let state = null;
+  /** 지금 메모 목록. 아직 읽지 못했으면(null) 우클릭을 가로채지 않는다. */
+  let memoList = null;
   /** 열려 있는 메뉴 { box, user(우클릭한 사용자), editing } */
   let menu = null;
   /** 메뉴가 열린 채 오른쪽 버튼을 눌러 닫은 메뉴 { user, inside(메뉴 위에서 눌렀는지) }. 이어지는 contextmenu에서 쓴다. */
@@ -138,7 +138,7 @@
 
   /** 메뉴 자리에 메모 입력 칸을 연다. */
   function openEditor(user, x, y) {
-    const current = memos.find(state.memoList, user);
+    const current = memos.find(memoList, user);
     const form = el('form', 'form');
     const input = el('input', 'input');
     input.type = 'text';
@@ -169,7 +169,7 @@
       e.preventDefault();
       const text = input.value;
       // 적는 동안 다른 탭에서 이 사람의 메모가 생겼으면 새로 만들지 않고 그 메모를 고친다
-      const target = current ?? (text.trim() ? memos.find(state.memoList, user) : null);
+      const target = current ?? (text.trim() ? memos.find(memoList, user) : null);
       submit.disabled = true; // 저장하는 동안 다시 누르지 못하게 한다(Enter로도 제출되지 않는다)
       const saved = await trySave(() => memos.save(target, user, text, picker.value()));
       submit.disabled = false;
@@ -192,17 +192,15 @@
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', '사용자 메뉴');
     box.append(el('div', 'head', 'Kone Helper'), el('div', 'name', user.nick));
-    box.append(item('memo', 'memo', '메모', memos.find(state.memoList, user)?.text, () => openEditor(user, x, y)));
-    if (state.block) {
-      // 목록에서 차단하면 닉네임이 같은 다른 사람도 숨겨지므로 이름과 설명으로 구별한다
-      const [text, note] = user.id === null ? ['닉네임 차단', '닉네임이 같은 사람도 함께 가립니다'] : ['사용자 차단', ''];
-      const btn = item('block', 'ban', text, note, () => {
-        close();
-        trySave(() => blocklist.add(user.id, user.nick));
-      });
-      btn.title = '해제는 확장 팝업에서 합니다';
-      box.append(btn);
-    }
+    box.append(item('memo', 'memo', '메모', memos.find(memoList, user)?.text, () => openEditor(user, x, y)));
+    // 목록에서 차단하면 닉네임이 같은 다른 사람도 숨겨지므로 이름과 설명으로 구별한다
+    const [text, note] = user.id === null ? ['닉네임 차단', '닉네임이 같은 사람도 함께 가립니다'] : ['사용자 차단', ''];
+    const btn = item('block', 'ban', text, note, () => {
+      close();
+      trySave(() => blocklist.add(user.id, user.nick));
+    });
+    btn.title = '해제는 확장 팝업에서 합니다';
+    box.append(btn);
     // 메모를 적을 때 페이지의 단축키가 눌리지 않게 한다
     for (const type of ['keydown', 'keypress', 'keyup']) box.addEventListener(type, (e) => e.stopPropagation());
     document.body.append(box);
@@ -240,7 +238,7 @@
     const previous = rightPressed ?? menu;
     rightPressed = null;
     close();
-    if (!state || e.shiftKey) return;
+    if (!memoList || e.shiftKey) return;
     const user = target && users.at(target);
     if (!user) return;
     if (previous && (previous.inside || isSameName(previous.user, user))) return;
@@ -249,9 +247,9 @@
     open(user, e.clientX, e.clientY);
   }
 
-  /** 차단 기능이 켜져 있는지와 메모 목록을 넘겨받는다. */
+  /** 메모 목록을 넘겨받는다. */
   function update(next) {
-    state = next;
+    memoList = next;
   }
 
   function install() {
