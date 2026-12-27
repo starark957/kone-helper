@@ -10,6 +10,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect, chromium } = require('@playwright/test');
+const { articleId } = require('../../src/lib/article-list.js');
+const { uuid, encodeList } = require('../fixtures/article-list.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
@@ -67,7 +69,7 @@ function listFixtureHtml() {
 let context;
 let extensionId;
 
-/** 로드된 확장의 ID. manifest에 서비스 워커가 없으므로 chrome://extensions의 developerPrivate API로 찾는다. */
+/** 로드된 확장의 ID. 잠든 서비스 워커에 기대지 않도록 chrome://extensions의 developerPrivate API로 찾는다. */
 async function findExtension() {
   const page = await context.newPage();
   await page.goto('chrome://extensions/');
@@ -123,8 +125,9 @@ test('확장이 로드되고 확장 ID로 팝업이 열린다', async () => {
   await page.goto(`chrome-extension://${extensionId}/${MANIFEST.action.default_popup}`);
   await expect(page.locator('#version')).toHaveText(`v${MANIFEST.version}`);
   await expect(page.locator('#enabled')).toBeChecked();
-  // 자동 디코딩에는 설명 줄이 없다
-  await expect(page.locator('.main-toggle .desc')).toHaveCount(0);
+  // 링크 만료 표시가 외부 사이트에 접속한다는 것을 팝업에서 알린다
+  await expect(page.locator('.main-toggle .desc')).toHaveText('링크 사이트에 접속해 만료 여부도 확인합니다');
+  await expect(page.locator('.group-title')).toHaveText(['디코딩 범위', '디코딩 옵션', '디코딩 강조 색상', '사용자 메모', '사용자 차단']);
   // 디코딩 범위: 게시물 제목 → 게시물 본문 → 게시물 댓글 → 글 목록 순서이고, 댓글은 기본으로 켜져 있다
   await expect(page.locator('.list').first().locator('label.row .title')).toHaveText(['게시물 제목', '게시물 본문', '게시물 댓글', '글 목록']);
   await expect(page.locator('.list').first().locator('input[data-key]')).toHaveCount(4);
@@ -602,6 +605,129 @@ test.describe('사용자 차단·메모', () => {
     expect(await prevented(page.locator('#c-text'))).toBe(false);
   });
 
+  /** 브라우저 메뉴가 열릴 우클릭의 대상을 기록하기 시작한다. 돌려주는 함수는 그동안의 기록을 꺼낸다. */
+  async function recordNative() {
+    // 확장이 막지 않은 우클릭만 여기까지 온다. 실제 브라우저 메뉴가 떠서 테스트를 멈추지 않게 기록만 하고 막는다.
+    await page.evaluate(() => {
+      window.nativeMenus = [];
+      window.addEventListener('contextmenu', (e) => {
+        const target = e.target.closest('a')?.getAttribute('href') ?? e.target.className;
+        window.nativeMenus.push(e.defaultPrevented ? 'prevented' : target);
+        e.preventDefault();
+      });
+    });
+    return () => page.evaluate(() => window.nativeMenus.splice(0));
+  }
+
+  test('닉네임을 한 번 더 우클릭하면 메뉴가 닫히고 브라우저 메뉴가 닉네임에서 열린다', async () => {
+    const native = await recordNative();
+    const rightClick = (x, y) => page.mouse.click(x, y, { button: 'right' });
+    const menu = menuOf(page);
+    const nick = nickname('comment-90001');
+    await nick.scrollIntoViewIfNeeded();
+    const box = await nick.boundingBox();
+    const [x, y] = [box.x + 5, box.y + box.height / 2];
+
+    // 같은 자리, 메뉴 위로 조금 움직인 자리, 메뉴 밖의 같은 닉네임
+    for (const [dx, dy] of [[0, 0], [8, 4], [-3, 0]]) {
+      await rightClick(x, y);
+      await expect(menu).toHaveCount(1);
+      expect(await native()).toEqual([]);
+      await rightClick(x + dx, y + dy);
+      await expect(menu).toHaveCount(0);
+      expect(await native()).toEqual(['/u/fake_user_01']);
+    }
+
+    // 다른 닉네임을 우클릭하면 그 사람의 메뉴로 바뀐다
+    await rightClick(x, y);
+    await nickname('comment-90006').click({ button: 'right' });
+    await expect(menu).toHaveCount(1);
+    await expect(menu).toContainText('가짜닉네임6');
+    expect(await native()).toEqual([]);
+    // 닫은 뒤에는 다시 첫 번째 우클릭이다
+    await page.keyboard.press('Escape');
+    await nickname('comment-90006').click({ button: 'right' });
+    await expect(menu).toHaveCount(1);
+    expect(await native()).toEqual([]);
+
+    // 메모를 적는 중에는 입력 칸에서 브라우저 메뉴가 열리고 메모 창은 남는다
+    await menu.locator('[data-action="memo"]').click();
+    await menu.locator('.b64d-menu-input').fill('쓰던 메모');
+    await menu.locator('.b64d-menu-input').click({ button: 'right' });
+    expect(await native()).toEqual(['b64d-menu-input']);
+    await expect(menu.locator('.b64d-menu-input')).toHaveValue('쓰던 메모');
+    await page.keyboard.press('Escape');
+
+    // Shift를 누르면 처음부터 브라우저 메뉴
+    await nick.click({ button: 'right', modifiers: ['Shift'] });
+    await expect(menu).toHaveCount(0);
+    expect(await native()).toEqual(['/u/fake_user_01']);
+  });
+
+  test('메뉴가 다른 닉네임을 덮고 있어도 메뉴 위의 우클릭은 두 번째 우클릭이다', async () => {
+    const native = await recordNative();
+    await nickname('comment-90001').click({ button: 'right' });
+    const box = await menuOf(page).boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await nickname('comment-90006').evaluate((el, [left, top]) => {
+      Object.assign(el.style, { position: 'fixed', left: `${left - 10}px`, top: `${top - 10}px` });
+    }, [x, y]);
+    await page.mouse.click(x, y, { button: 'right' });
+    await expect(menuOf(page)).toHaveCount(0);
+    expect(await native()).toEqual(['/u/fake_user_06']);
+  });
+
+  test('메뉴가 열린 동안 페이지가 닉네임 요소를 바꿔도 같은 사람인지로 판단한다', async () => {
+    const native = await recordNative();
+    const link = () => page.locator('#comment-90001 a.contents[href^="/u/"]', { hasText: /./ }).first();
+    const besideMenu = { button: 'right', position: { x: 1, y: 1 } };
+
+    // 새 요소로 바뀐 같은 사람: 두 번째 우클릭
+    await nickname('comment-90001').click({ button: 'right' });
+    await link().evaluate((el) => el.replaceWith(el.cloneNode(true)));
+    await nickname('comment-90001').click(besideMenu);
+    await expect(menuOf(page)).toHaveCount(0);
+    expect(await native()).toEqual(['/u/fake_user_01']);
+
+    // 같은 요소가 다른 사람으로 바뀌면 그 사람의 첫 번째 우클릭
+    await nickname('comment-90001').click({ button: 'right' });
+    await link().evaluate((el) => {
+      el.setAttribute('href', '/u/fake_user_77');
+      el.querySelector('span').textContent = '가짜닉네임77';
+    });
+    await nickname('comment-90001').click(besideMenu);
+    await expect(menuOf(page)).toContainText('가짜닉네임77');
+    expect(await native()).toEqual([]);
+  });
+
+  test('키보드로 연 우클릭 메뉴도 두 번째에는 브라우저 메뉴이고, 끊긴 우클릭이 다음 메뉴를 막지 않는다', async () => {
+    const native = await recordNative();
+    const menu = menuOf(page);
+    // 메뉴 키는 pointerdown 없이 초점이 있는 요소에 contextmenu를 보낸다
+    const menuKey = (locator) => locator.evaluate((el) =>
+      el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+
+    await menuKey(nickname('comment-90001'));
+    await expect(menu).toHaveCount(1);
+    await menuKey(menu.locator('button').first());
+    await expect(menu).toHaveCount(0);
+    expect(await native()).toHaveLength(1);
+
+    await menuKey(nickname('comment-90001'));
+    await expect(menu).toHaveCount(1);
+    await menuKey(nickname('comment-90001'));
+    await expect(menu).toHaveCount(0);
+    expect(await native()).toEqual(['/u/fake_user_01']);
+
+    // Windows에서 메뉴 위를 누른 채 창 밖으로 나가 놓으면 contextmenu가 오지 않는다
+    await nickname('comment-90001').click({ button: 'right' });
+    await menu.evaluate((el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 })));
+    await expect(menu).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await menuKey(nickname('comment-90006'));
+    await expect(menu).toContainText('가짜닉네임6');
+  });
+
   test('차단하면 그 사람의 댓글이 가려지고 다른 사람의 답글은 남으며, 풀린 다른 댓글은 그대로다', async () => {
     await page.locator('#c-url .b64d-toggle').click(); // 차단해도 카드 상태가 초기화되지 않아야 한다
     await blockComment('comment-90001');
@@ -676,7 +802,7 @@ test.describe('사용자 차단·메모', () => {
     }
   });
 
-  test('팝업에서 해제하거나 끄면 열린 탭에 바로 돌아오고, 자동 디코딩을 꺼도 차단은 유지된다', async () => {
+  test('팝업에서 해제하면 열린 탭에 바로 돌아오고, 자동 디코딩을 꺼도 차단은 유지된다', async () => {
     await blockComment('comment-90001');
     await blockComment('comment-90002');
     await expect(popup.locator('#blocked li')).toHaveCount(2);
@@ -691,12 +817,6 @@ test.describe('사용자 차단·메모', () => {
     await expectOpen(page.locator('#row-text'));
     await expectCovered(page.locator('#row-url'));
     await expect(popup.locator('#blocked li')).toHaveCount(1);
-
-    await toggle('userMemo');
-    await toggle('blockUsers');
-    await expectOpen(page.locator('#row-url'));
-    expect(await prevented(nickname('comment-90001'))).toBe(false);
-    await expect(popup.locator('#blocked li')).toHaveCount(1); // 목록은 남는다
   });
 
   test('글 목록의 작성자 이름을 우클릭하면 차단 버튼이 나오고, 누르면 그 닉네임의 글과 댓글이 가려진다', async () => {
@@ -753,12 +873,6 @@ test.describe('사용자 차단·메모', () => {
       await item.locator('button').click();
       await expectOpen(row);
       await expectOpen(page.locator('#row-text'));
-
-      // 차단 기능을 끄면 우클릭도 브라우저 메뉴 그대로
-      await toggle('blockUsers');
-      await toggle('userMemo');
-      await expectOpen(list.locator('a[href$="/r3"]'));
-      expect(await prevented(row.locator('span.align-middle').first())).toBe(false);
     } finally {
       await list.close();
     }
@@ -863,28 +977,30 @@ test.describe('사용자 차단·메모', () => {
     }
   });
 
-  test('팝업에서 메모를 지우거나 끌 수 있고, 메모와 차단은 따로 켜고 끈다', async () => {
+  test('팝업에 누구에게 무엇을 적었고 누구를 차단했는지 목록으로 나오고, 메모와 차단은 끄는 설정 없이 늘 동작한다', async () => {
     await writeMemo(page, nickname('comment-90001'), '하나');
     await writeMemo(page, nickname('comment-90002'), '둘');
+    await blockComment('comment-90001');
     await popup.bringToFront();
+    await expect(popup.locator('#memos li .title')).toHaveText(['RkFLRQ', '가짜닉네임1']);
+    await expect(popup.locator('#memos li .desc')).toHaveText(['둘', '하나']);
+    await expect(popup.locator('#blocked li .title')).toHaveText(['가짜닉네임1']);
+    await expect(popup.locator('#blocked li .desc')).toHaveText(['fake_user_01']);
     await popup.locator('#memos li', { hasText: '하나' }).locator('button').click();
     await expect(page.locator('[data-b64d-memo]')).toHaveCount(1);
 
-    await toggle('userMemo');
-    await expect(page.locator('[data-b64d-memo]')).toHaveCount(0);
-    await expect(popup.locator('#memos li')).toHaveCount(1); // 적은 메모는 남는다
-    await page.bringToFront();
-    await nickname('comment-90001').click({ button: 'right' });
-    await expect(menuOf(page).locator('button')).toHaveText(['사용자 차단']);
-    await page.keyboard.press('Escape');
-
-    await popup.bringToFront();
-    await toggle('userMemo');
-    await toggle('blockUsers');
+    // 예전 버전에서 메모 보이기와 차단한 사용자 가리기를 꺼 두었어도, 자동 디코딩을 꺼도 동작한다
+    await expect(popup.locator('[data-key="userMemo"], [data-key="blockUsers"]')).toHaveCount(0);
+    await popup.evaluate(() => chrome.storage.sync.set({ userMemo: false, blockUsers: false }));
+    await popup.locator('label.main-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off'); // 저장이 끝난 뒤 새로 고친다
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off');
     await expect(page.locator('[data-b64d-memo]')).toHaveCount(1);
+    await expectCovered(page.locator('#row-text'));
     await page.bringToFront();
-    await nickname('comment-90001').click({ button: 'right' });
-    await expect(menuOf(page).locator('button')).toHaveText(['메모']);
+    await nickname('comment-90002').click({ button: 'right' });
+    await expect(menuOf(page).locator('button .b64d-menu-label')).toHaveText(['메모둘', '사용자 차단']);
   });
 
   /** action을 하고, 그때 나온 안내 창의 문구를 돌려준다. */
@@ -1042,13 +1158,13 @@ test.describe('사용자 차단·메모', () => {
     expect(await link.getAttribute('style')).toBeNull();
     await expect(popup.locator('#memos .dot')).toHaveCount(0);
 
-    // 메모 보이기를 끄면 고른 색도 함께 없어진다
+    // 메모를 지우면 고른 색도 함께 없어진다
     await edit();
     await menu.getByRole('button', { name: '파랑' }).click();
     await save();
     await expect(link).toHaveAttribute('style', /--b64d-memo-bg/);
     await popup.bringToFront();
-    await toggle('userMemo');
+    await popup.locator('#memos li button').click();
     await expect(link).not.toHaveAttribute('data-b64d-memo', /.*/);
     expect(await link.getAttribute('style')).toBeNull();
   });
@@ -1083,7 +1199,10 @@ test.describe('사용자 차단·메모', () => {
       // 확장이 갱신되면 열려 있던 팝업 페이지는 닫힌다. afterEach가 쓸 팝업을 다시 연다.
       await popup.close();
       popup = await context.newPage();
-      await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
+      // 서비스 워커까지 다시 등록될 때까지는 확장 페이지가 잠깐 막힌다
+      await expect(async () => {
+        await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
+      }).toPass({ timeout: 10_000 });
       await page.bringToFront();
 
       const message = await alertFrom(() => submitMemo(page, nickname('comment-90001'), '갱신 뒤'));
@@ -1184,13 +1303,295 @@ test.describe('사용자 차단·메모', () => {
       await flip('blockNoTrace');
       await expectCovered(row);
       await expectCovered(page.locator('#row-text'));
-
-      // 차단을 끄면 이 옵션은 고를 수 없다
-      await flip('blockUsers');
-      await expectOpen(row);
-      await expect(option).toBeDisabled();
     } finally {
       await list.close();
     }
+  });
+});
+
+test.describe('글 목록의 작성자 ID', () => {
+  const LIST_API = 'https://api.kone.gg/v1/article/list';
+  /** 글: [번호, ID, 화면의 닉네임, 응답의 닉네임(다를 때만)] */
+  const PAGE_1 = [
+    [1, 'fake_user_01', '가짜닉네임1'],
+    [2, 'fake_other', '가짜닉네임1'], // 닉네임만 같은 다른 사람
+    [3, 'fake_user_02', '새닉네임2'], // 닉네임을 바꾼 사람
+    [4, 'fake_user_04', '가짜닉네임1', '다른닉네임'], // 응답과 화면이 달라 ID를 쓰지 않는 글
+  ];
+  const PAGE_2 = [[5, 'fake_user_01', '새닉네임1'], [6, 'fake_other', '가짜닉네임1']];
+  const body = (page) =>
+    Buffer.from(encodeList(page.map(([n, id, nick, sent]) => ({ uuid: uuid(n), author: { id, nick: sent ?? nick } }))));
+  /** @type {import('@playwright/test').Page} */
+  let popup;
+  /** @type {import('@playwright/test').Page} */
+  let list;
+  const row = (n) => list.locator(`a[href$="/${articleId(uuid(n))}"]`);
+  const covered = async (n, yes) => (yes ? expect(row(n)).toHaveAttribute('data-b64d-blocked', /.+/) : expect(row(n)).not.toHaveAttribute('data-b64d-blocked', /.*/));
+  const set = (items) => popup.evaluate((v) => chrome.storage.sync.set(v), items);
+  const stored = () => popup.evaluate(() => chrome.storage.sync.get(null));
+
+  /** 처음 화면의 응답은 HTML에 넣고 페이지 스크립트가 바로 지운다(SvelteKit처럼). 다음 화면은 fetch로 받는다. */
+  function html() {
+    const rows = (page) => JSON.stringify(page.map(([n, , nick]) => [articleId(uuid(n)), `글 ${n}`, nick]));
+    const data = JSON.stringify({ status: 200, body: body(PAGE_1).toString('base64') });
+    return listFixtureHtml().replace(
+      '</body>',
+      () => `<script type="application/json" data-sveltekit-fetched data-url="${LIST_API}" data-b64>${data}</script>
+<script>
+  document.querySelector('script[data-sveltekit-fetched]').remove();
+  const show = (rows) => { document.getElementById('list').innerHTML = rows.map((r) => row(...r)).join(''); };
+  show(${rows(PAGE_1)});
+  document.getElementById('next-new').onclick = async () => {
+    const call = new AbortController();
+    const response = await fetch('${LIST_API}', { signal: call.signal });
+    window.received = (await response.arrayBuffer()).byteLength;
+    call.abort(); // 코네는 응답을 읽자마자 요청을 중단한다
+    show(${rows(PAGE_2)});
+  };
+</script></body>`,
+    );
+  }
+
+  test.beforeEach(async () => {
+    popup = await context.newPage();
+    await popup.goto(`chrome-extension://${await getExtensionId()}/${MANIFEST.action.default_popup}`);
+    list = await context.newPage();
+    await list.route(LIST_URL, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html() }));
+    await list.route(LIST_API, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/sef', headers: { 'access-control-allow-origin': '*' }, body: body(PAGE_2) }),
+    );
+  });
+
+  test.afterEach(async () => {
+    await popup.evaluate(() => chrome.storage.sync.clear());
+    await list.close();
+    await popup.close();
+  });
+
+  test('ID로 차단하고 메모한 사용자를 닉네임이 바뀌어도 찾고, 닉네임만 같은 사람은 그대로 둔다', async () => {
+    await set({
+      'block:fake_user_01': { nick: '가짜닉네임1', at: 1 },
+      'block:fake_user_02': { nick: '옛닉네임2', at: 2 },
+      'memo:fake_other': { nick: '가짜닉네임1', text: '다른 사람', at: 3 },
+    });
+    await list.goto(LIST_URL);
+    await covered(1, true);
+    await covered(2, false);
+    await covered(3, true);
+    await covered(4, true); // ID를 쓰지 않으면 닉네임으로 찾는다
+    await expect(row(2).locator('[data-b64d-memo]').first()).toHaveAttribute('data-b64d-memo', '다른 사람');
+    await expect(row(1).locator('[data-b64d-memo]')).toHaveCount(0);
+
+    // 페이지를 넘겨 fetch로 받은 목록도 같고, 페이지는 응답을 그대로 받는다
+    await list.locator('#next-new').click();
+    await covered(5, true);
+    await covered(6, false);
+    expect(await list.evaluate(() => window.received)).toBe(body(PAGE_2).length);
+    await expect(list.evaluate(() => fetch('https://api.kone.gg/v1/none').then(() => 'ok', (e) => e.name))).resolves.toBe('TypeError');
+  });
+
+  test('글 목록에서 우클릭하면 ID로 차단하고 메모한다', async () => {
+    await list.goto(LIST_URL);
+    await expect(list.locator('html')).toHaveAttribute('data-b64d', 'on');
+    const menu = list.locator('.b64d-menu');
+    const author = (n) => row(n).locator('span.align-middle:visible');
+    // ID를 쓰지 못하는 글은 전처럼 닉네임으로 차단한다
+    await author(4).click({ button: 'right' });
+    await expect(menu.locator('[data-action="block"]')).toContainText('닉네임 차단');
+    await list.keyboard.press('Escape');
+
+    await author(2).click({ button: 'right' });
+    await menu.locator('[data-action="memo"]').click();
+    await menu.locator('.b64d-menu-input').fill('목록에서');
+    await list.keyboard.press('Enter');
+    await expect(author(2)).toHaveAttribute('data-b64d-memo', '목록에서');
+    await author(1).click({ button: 'right' });
+    await expect(menu.locator('[data-action="block"]')).toHaveText('사용자 차단');
+    await menu.locator('[data-action="block"]').click();
+    await covered(1, true);
+    await covered(2, false);
+    await expect(async () => expect(Object.keys(await stored()).sort()).toEqual(['block:fake_user_01', 'memo:fake_other'])).toPass();
+  });
+});
+
+test.describe('링크 만료 표시', () => {
+  const KIO = 'https://kio.ac/c/';
+  const URLS = {
+    alive: `${KIO}aliveAliveAliveAlive00`,
+    dead: `${KIO}deadDeadDeadDeadDead00`,
+    locked: `${KIO}lockedLockedLocked0000`,
+    broken: `${KIO}brokenBrokenBroken0000`,
+    mega: 'https://mega.nz/file/AbCdEfGh#secret-key',
+    terabox: 'https://1024terabox.com/s/1teraTeraTeraTeraTera00?pwd=secret-key',
+    other: 'https://example.com/file.zip',
+    far: `${KIO}farFarFarFarFarFarFar0`,
+  };
+  /** @type {import('@playwright/test').BrowserContext} */
+  let ctx;
+  let id;
+  let worker;
+
+  /** 링크마다 문단 하나. far는 화면 밖에 둔다. */
+  function linkHtml() {
+    const lines = Object.entries(URLS).map(
+      ([name, url]) =>
+        `<p id="l-${name}"${name === 'far' ? ' style="margin-top: 6000px"' : ''}>${Buffer.from(url).toString('base64')}</p>`,
+    );
+    return postFixtureHtml().replace(/(<p id="p-ko")/, `${lines.slice(0, -1).join('\n')}\n$1`).replace(/(<p id="p-none")/, `${lines.at(-1)}\n$1`);
+  }
+
+  async function open(context_, html) {
+    const page = await context_.newPage();
+    await page.route(POST_URL, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
+    await page.goto(POST_URL);
+    return page;
+  }
+
+  /** 서비스 워커의 fetch를 가짜로 바꾸고 요청을 기록한다. */
+  function fakeFetch() {
+    const page = (status, body) => {
+      const json = JSON.stringify({ status, statusText: '', headers: {}, body: btoa(body) });
+      return `<script type="application/json" data-sveltekit-fetched data-url="https://api.kio.ac/v0/collection/get" data-b64>${json}<\/script>`;
+    };
+    globalThis.requests = [];
+    globalThis.fetch = async (url, init) => {
+      globalThis.requests.push({ url, body: init.body ?? null, credentials: init.credentials });
+      const text = /mega/.test(url) ? '[-9]'
+        : /terabox/.test(url) ? '{"errno":2130}'
+        : /alive|far/.test(url) ? page(200, 'ok')
+        : /locked/.test(url) ? page(418, 'dcodecollection:protector_not_provided')
+        : /dead/.test(url) ? page(418, 'dcodecollection:not_found')
+        : '<title>Just a moment...</title>';
+      return { status: 200, url, text: async () => text };
+    };
+  }
+
+  test.beforeAll(async () => {
+    // 서비스 워커의 fetch를 가짜로 바꾸므로 다른 테스트와 브라우저를 나눈다
+    ctx = await chromium.launchPersistentContext('', {
+      headless: false,
+      args: [`--disable-extensions-except=${ROOT}`, `--load-extension=${ROOT}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
+    });
+    worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+    id = new URL(worker.url()).hostname;
+    await worker.evaluate(fakeFetch);
+  });
+
+  test.afterAll(async () => {
+    await ctx?.close();
+  });
+
+  test('보이는 링크만 확인해 유효·만료를 표시하고, 자동 디코딩을 끄면 묻지 않는다', async () => {
+    const page = await open(ctx, linkHtml());
+    const card = (name) => page.locator(`#l-${name} .b64d-card`);
+    await expect(card('dead')).toBeVisible();
+
+    const popup = await ctx.newPage();
+    await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
+    await expect(popup.locator('#version')).toHaveText(/^v/);
+    await expect(popup.locator('body')).not.toContainText('링크 만료 표시');
+    await page.bringToFront();
+
+    await expect(card('alive').locator('.b64d-sub')).toHaveText('kio.ac · 유효');
+    await expect(card('alive').locator('.b64d-mark')).toBeVisible();
+    await expect(card('locked').locator('.b64d-sub')).toHaveText('kio.ac · 유효');
+    await expect(card('dead').locator('.b64d-sub')).toHaveText('kio.ac · 만료됨');
+    await expect(card('dead').locator('.b64d-mark')).toHaveCount(0);
+    await expect(card('dead').locator('a')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(card('mega').locator('.b64d-sub')).toHaveText('mega.nz · 만료됨');
+    await card('terabox').scrollIntoViewIfNeeded();
+    await expect(card('terabox').locator('.b64d-sub')).toHaveText('1024terabox.com · 만료됨');
+
+    // 확인하지 못한 링크와 지원하지 않는 사이트는 지금까지의 카드 그대로
+    for (const [name, host] of [['broken', 'kio.ac'], ['other', 'example.com']]) {
+      await expect(card(name).locator('.b64d-sub')).toHaveText(host);
+      await expect(card(name)).not.toHaveAttribute('data-b64d-link');
+    }
+
+    // 화면 밖의 링크는 묻지 않다가, 보이면 묻는다
+    let requests = await worker.evaluate(() => globalThis.requests);
+    expect(requests.map((r) => new URL(r.url).hostname).sort()).toEqual(['g.api.mega.co.nz', 'kio.ac', 'kio.ac', 'kio.ac', 'kio.ac', 'www.terabox.com']);
+    expect(JSON.stringify(requests)).not.toContain('secret-key');
+    expect(requests.every((r) => r.credentials === 'omit')).toBe(true);
+    await card('far').scrollIntoViewIfNeeded();
+    await expect(card('far').locator('.b64d-sub')).toHaveText('kio.ac · 유효');
+
+    // 원문을 보는 동안에는 상태 글자를 빼고, 돌아오면 다시 보인다
+    await card('dead').locator('.b64d-toggle').click();
+    await expect(card('dead').locator('.b64d-sub')).toHaveText('Base64 원문');
+    await card('dead').locator('.b64d-toggle').click();
+    await expect(card('dead').locator('.b64d-sub')).toHaveText('kio.ac · 만료됨');
+
+    // 다시 열어도 기억한 결과를 쓴다
+    requests = await worker.evaluate(() => globalThis.requests);
+    await page.reload();
+    await expect(card('dead').locator('.b64d-sub')).toHaveText('kio.ac · 만료됨');
+    expect(await worker.evaluate(() => globalThis.requests.length)).toBe(requests.length);
+
+    // 스크린샷(결과 폴더에만 남는다)
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), theme === 'dark');
+      await card('alive').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: test.info().outputPath(`link-status-${theme}.png`) });
+    }
+    await popup.screenshot({ path: test.info().outputPath('popup.png'), fullPage: true });
+
+    // 끄면 카드가 모두 원문으로 돌아가고, 기억해 둔 결과도 알려 주지 않는다. 다시 켜면 기억한 결과로 표시한다.
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: false }));
+    await expect(page.locator('.b64d-card')).toHaveCount(0);
+    expect(await popup.evaluate((url) => chrome.runtime.sendMessage({ type: 'link-state', url }), URLS.dead)).toBe('unknown');
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: true }));
+    await card('dead').scrollIntoViewIfNeeded();
+    await expect(card('dead').locator('.b64d-sub')).toHaveText('kio.ac · 만료됨');
+    expect(await worker.evaluate(() => globalThis.requests.filter((r) => /deadDead/.test(r.url)).length)).toBe(1);
+    await popup.close();
+    await page.close();
+  });
+
+  test('사이트 접근을 막으면 그 사이트에는 묻지 않고, 차례를 기다리는 동안 자동 디코딩을 끄면 남은 링크는 묻지 않는다', async () => {
+    const popup = await ctx.newPage();
+    await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
+    const ask = (url) => popup.evaluate((u) => chrome.runtime.sendMessage({ type: 'link-state', url: u }), url);
+
+    await worker.evaluate(async () => {
+      await chrome.storage.session.clear();
+      globalThis.requests = [];
+      const real = chrome.permissions.contains;
+      chrome.permissions.contains = async ({ origins }) => !origins.includes('https://kio.ac/*');
+      globalThis.allowAgain = () => { chrome.permissions.contains = real; };
+    });
+    expect(await ask(URLS.dead)).toBe('unknown');
+    expect(await ask(URLS.terabox)).toBe('dead');
+    expect(await ask(URLS.mega)).toBe('dead');
+    expect(await worker.evaluate(() => globalThis.requests.map((r) => new URL(r.url).hostname))).toEqual(['www.terabox.com', 'g.api.mega.co.nz']);
+    await worker.evaluate(() => globalThis.allowAgain());
+    expect(await ask(URLS.dead)).toBe('dead');
+
+    // 응답을 붙잡아 둔 채 링크 6개를 묻고(동시에 4개까지), 끈 뒤에 놓아준다
+    await worker.evaluate(async () => {
+      await chrome.storage.session.clear();
+      const real = globalThis.fetch;
+      const release = [];
+      let count = 0;
+      globalThis.fetch = (url) => {
+        count++;
+        return new Promise((resolve) => release.push(() => resolve({ status: 404, url, text: async () => '' })));
+      };
+      globalThis.finishHeld = async () => {
+        release.forEach((r) => r());
+        await new Promise((r) => setTimeout(r, 300));
+        globalThis.fetch = real;
+        return count;
+      };
+      globalThis.heldCount = () => count;
+    });
+    await popup.evaluate(() => {
+      for (let i = 0; i < 6; i++) chrome.runtime.sendMessage({ type: 'link-state', url: `https://kio.ac/c/heldHeldHeldHeldHeld0${i}` });
+    });
+    await expect.poll(() => worker.evaluate(() => globalThis.heldCount())).toBe(4);
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: false }));
+    expect(await worker.evaluate(() => globalThis.finishHeld())).toBe(4);
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: true }));
+    await popup.close();
   });
 });

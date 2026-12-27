@@ -2,15 +2,27 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const linkCheck = require('../src/lib/link-check.js');
 
 const root = path.join(__dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 
-test('Manifest V3, storage 권한만 사용', () => {
+test('Manifest V3, 권한은 storage와 링크를 확인할 사이트뿐', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['storage']);
-  assert.equal(manifest.host_permissions, undefined);
-  assert.equal(manifest.background, undefined);
+  // 이 목록이 늘면 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼진다
+  assert.equal(manifest.optional_permissions, undefined);
+  assert.equal(manifest.optional_host_permissions, undefined);
+  assert.deepEqual(manifest.host_permissions, ['https://kio.ac/*', 'https://mypikpak.com/*', 'https://www.terabox.com/*']);
+  assert.deepEqual(manifest.host_permissions, linkCheck.ORIGINS);
+  assert.deepEqual(manifest.background, { service_worker: 'src/background.js' });
+});
+
+test('서비스 워커가 불러오는 파일이 모두 있다', () => {
+  const file = path.join(root, manifest.background.service_worker);
+  const imports = [...fs.readFileSync(file, 'utf8').match(/importScripts\(([^)]*)\)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(imports.length > 0);
+  for (const f of imports) assert.ok(fs.existsSync(path.join(path.dirname(file), f)), `없는 파일: ${f}`);
 });
 
 test('콘텐츠 스크립트는 kone.gg에만 주입', () => {
@@ -19,10 +31,17 @@ test('콘텐츠 스크립트는 kone.gg에만 주입', () => {
   }
 });
 
+test('페이지의 실행 환경에서 도는 스크립트는 글 목록 응답을 넘기는 것 하나뿐이다', () => {
+  const main = manifest.content_scripts.filter((cs) => cs.world === 'MAIN');
+  assert.deepEqual(main.map((cs) => cs.js), [['src/page/list-data.js']]);
+  assert.equal(main[0].run_at, 'document_start'); // 페이지가 fetch를 쓰거나 HTML에 든 응답을 지우기 전에 시작한다
+});
+
 test('manifest가 가리키는 파일이 모두 있다', () => {
   const files = [
     ...manifest.content_scripts.flatMap((cs) => [...(cs.js || []), ...(cs.css || [])]),
     manifest.action.default_popup,
+    manifest.background.service_worker,
     ...(manifest.options_ui ? [manifest.options_ui.page] : []),
     ...Object.values(manifest.icons || {}),
     ...Object.values(manifest.action.default_icon || {}),
@@ -66,7 +85,7 @@ test('팝업과 우클릭 메뉴의 이름이 manifest의 이름과 같다', () 
 });
 
 test('browser-api.js가 콘텐츠 스크립트 중 가장 먼저 로드된다', () => {
-  for (const cs of manifest.content_scripts) {
+  for (const cs of manifest.content_scripts.filter((c) => c.world !== 'MAIN')) {
     assert.equal(cs.js[0], 'src/lib/browser-api.js');
     assert.equal(cs.js[cs.js.length - 1], 'src/content/content.js');
   }
