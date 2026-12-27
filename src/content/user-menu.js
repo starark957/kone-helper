@@ -20,8 +20,8 @@
     ['보라', '#9900ef'],
   ]);
 
-  /** 켜진 기능과 지금 메모. 둘 다 꺼져 있으면 우클릭을 가로채지 않는다. */
-  let state = { block: false, memo: false, memoList: [] };
+  /** 차단 기능이 켜져 있는지와 지금 메모 { block, memoList }. 아직 읽지 못했으면(null) 우클릭을 가로채지 않는다. */
+  let state = null;
   /** 열려 있는 메뉴 { box, user(우클릭한 사용자), editing } */
   let menu = null;
   /** 메뉴가 열린 채 오른쪽 버튼을 눌러 닫은 메뉴 { user, inside(메뉴 위에서 눌렀는지) }. 이어지는 contextmenu에서 쓴다. */
@@ -192,9 +192,7 @@
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', '사용자 메뉴');
     box.append(el('div', 'head', 'Kone Helper'), el('div', 'name', user.nick));
-    if (state.memo) {
-      box.append(item('memo', 'memo', '메모', memos.find(state.memoList, user)?.text, () => openEditor(user, x, y)));
-    }
+    box.append(item('memo', 'memo', '메모', memos.find(state.memoList, user)?.text, () => openEditor(user, x, y)));
     if (state.block) {
       // 목록에서 차단하면 닉네임이 같은 다른 사람도 숨겨지므로 이름과 설명으로 구별한다
       const [text, note] = user.id === null ? ['닉네임 차단', '닉네임이 같은 사람도 함께 가립니다'] : ['사용자 차단', ''];
@@ -242,7 +240,7 @@
     const previous = rightPressed ?? menu;
     rightPressed = null;
     close();
-    if (!(state.block || state.memo) || e.shiftKey) return;
+    if (!state || e.shiftKey) return;
     const user = target && users.at(target);
     if (!user) return;
     if (previous && (previous.inside || isSameName(previous.user, user))) return;
@@ -251,7 +249,7 @@
     open(user, e.clientX, e.clientY);
   }
 
-  /** 켜진 기능과 메모 목록을 넘겨받는다. */
+  /** 차단 기능이 켜져 있는지와 메모 목록을 넘겨받는다. */
   function update(next) {
     state = next;
   }

@@ -258,7 +258,7 @@ h1 {
   outline-offset: 4px;
 }
 
-/* 메모·차단한 사용자 목록 */
+/* 메모·차단한 사용자 목록. 메모 묶음은 스위치 없이 목록만 있어 위쪽 구분선이 필요 없다. */
 .users,
 .users-empty {
   margin: 0;
@@ -267,6 +267,11 @@ h1 {
 
 .users-empty {
   padding: 9px 16px;
+}
+
+#memos,
+#memos-empty {
+  border-top: 0;
 }
 
 .users {
