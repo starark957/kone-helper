@@ -96,6 +96,14 @@ test('요청은 정해진 주소로만 가고, 쿠키·참조 주소와 주소�
   });
 });
 
+test('호스트 권한이 필요한 사이트는 요청 주소가 그 권한 안에 있다', () => {
+  const need = (url) => linkCheck.originOf(parse(url));
+  for (const url of [`https://kio.ac/c/${KIO_ID}`, 'https://mypikpak.net/s/VNaaaaaaaaaaaaaaaaaaaaaao1', 'https://1024tera.com/s/1aaaaaaaaaaaaaaaaaaaaaa'])
+    assert.equal(need(url), `${new URL(linkCheck.request(parse(url)).url).origin}/*`, url);
+  assert.equal(need('https://mega.nz/file/AbCdEfGh'), undefined);
+  assert.equal(linkCheck.ORIGINS.length, 3);
+});
+
 test('kio.ac: 페이지에 담긴 API 응답으로 판단한다', () => {
   const t = parse(`https://kio.ac/c/${KIO_ID}`);
   assert.equal(judge(t, 200, kioHtml(200, '\xa1dnamedtest')), 'alive');
