@@ -998,6 +998,7 @@ test.describe('사용자 차단·메모', () => {
     await popup.evaluate(() => chrome.storage.sync.set({ userMemo: false }));
     await popup.locator('label.main-toggle').click();
     await toggle('blockUsers');
+    await expect(popup.locator('[data-key="blockNoTrace"]')).toBeDisabled(); // 저장이 끝난 뒤 새로 고친다
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off');
     await expect(page.locator('[data-b64d-memo]')).toHaveCount(1);
