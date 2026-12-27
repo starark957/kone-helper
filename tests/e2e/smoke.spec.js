@@ -1330,6 +1330,7 @@ test.describe('링크 만료 표시', () => {
     locked: `${KIO}lockedLockedLocked0000`,
     broken: `${KIO}brokenBrokenBroken0000`,
     mega: 'https://mega.nz/file/AbCdEfGh#secret-key',
+    terabox: 'https://1024terabox.com/s/1teraTeraTeraTeraTera00?pwd=secret-key',
     other: 'https://example.com/file.zip',
     far: `${KIO}farFarFarFarFarFarFar0`,
   };
@@ -1365,6 +1366,7 @@ test.describe('링크 만료 표시', () => {
     globalThis.fetch = async (url, init) => {
       globalThis.requests.push({ url, body: init.body ?? null, credentials: init.credentials });
       const text = /mega/.test(url) ? '[-9]'
+        : /terabox/.test(url) ? '{"errno":2130}'
         : /alive|far/.test(url) ? page(200, 'ok')
         : /locked/.test(url) ? page(418, 'dcodecollection:protector_not_provided')
         : /dead/.test(url) ? page(418, 'dcodecollection:not_found')
@@ -1374,7 +1376,7 @@ test.describe('링크 만료 표시', () => {
   }
 
   test.beforeAll(async () => {
-    // 권한 허용 창은 자동으로 누를 수 없으므로, kio.ac를 처음부터 허용한 확장 사본으로 확인한다.
+    // 권한 허용 창은 자동으로 누를 수 없으므로, kio.ac 등을 처음부터 허용한 확장 사본으로 확인한다.
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kone-helper-e2e-'));
     fs.cpSync(path.join(ROOT, 'src'), path.join(dir, 'src'), { recursive: true });
     fs.cpSync(path.join(ROOT, 'icons'), path.join(dir, 'icons'), { recursive: true });
@@ -1416,6 +1418,8 @@ test.describe('링크 만료 표시', () => {
     await expect(card('dead').locator('.b64d-mark')).toHaveCount(0);
     await expect(card('dead').locator('a')).toHaveCSS('text-decoration-line', 'line-through');
     await expect(card('mega').locator('.b64d-sub')).toHaveText('mega.nz · 만료됨');
+    await card('terabox').scrollIntoViewIfNeeded();
+    await expect(card('terabox').locator('.b64d-sub')).toHaveText('1024terabox.com · 만료됨');
 
     // 확인하지 못한 링크와 지원하지 않는 사이트는 지금까지의 카드 그대로
     for (const [name, host] of [['broken', 'kio.ac'], ['other', 'example.com']]) {
@@ -1425,7 +1429,7 @@ test.describe('링크 만료 표시', () => {
 
     // 화면 밖의 링크는 묻지 않다가, 보이면 묻는다
     let requests = await worker.evaluate(() => globalThis.requests);
-    expect(requests.map((r) => new URL(r.url).hostname).sort()).toEqual(['g.api.mega.co.nz', 'kio.ac', 'kio.ac', 'kio.ac', 'kio.ac']);
+    expect(requests.map((r) => new URL(r.url).hostname).sort()).toEqual(['g.api.mega.co.nz', 'kio.ac', 'kio.ac', 'kio.ac', 'kio.ac', 'www.terabox.com']);
     expect(JSON.stringify(requests)).not.toContain('secret-key');
     expect(requests.every((r) => r.credentials === 'omit')).toBe(true);
     await card('far').scrollIntoViewIfNeeded();

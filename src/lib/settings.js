@@ -31,7 +31,7 @@
     userMemo: true,
     /**
      * 풀린 다운로드 링크의 만료 여부 표시. 링크의 사이트에 접속하므로 기본은 꺼짐이고,
-     * kio.ac 접근을 허용한 브라우저에서만 동작한다(background.js).
+     * kio.ac 등(linkCheck.ORIGINS)의 접근을 허용한 브라우저에서만 동작한다(background.js).
      */
     linkCheck: false,
   });

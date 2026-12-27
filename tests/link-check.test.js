@@ -20,6 +20,15 @@ test('지원하는 주소에서 사이트·종류·ID만 뽑는다', () => {
     'https://mega.nz/folder/AbCdEfGh#secret-key/file/ZyXwVuTs': ['mega', 'folder', 'AbCdEfGh'],
     'https://mega.nz/#!AbCdEfGh!secret-key': ['mega', 'file', 'AbCdEfGh'],
     'https://mega.co.nz/#F!AbCdEfGh!secret-key': ['mega', 'folder', 'AbCdEfGh'],
+    'https://transfer.it/t/AbCdEfGhIjKl': ['transferit', 'transfer', 'AbCdEfGhIjKl'],
+    'https://mypikpak.com/s/VNaaaaaaaaaaaaaaaaaaaaaao1': ['pikpak', 'share', 'VNaaaaaaaaaaaaaaaaaaaaaao1'],
+    'https://mypikpak.com/ko/s/VNaaaaaaaaaaaaaaaaaaaaaao1/VNbbbbbb?act=play': ['pikpak', 'share', 'VNaaaaaaaaaaaaaaaaaaaaaao1'],
+    'https://www.mypikpak.net/s/VNaaaaaaaaaaaaaaaaaaaaaao1': ['pikpak', 'share', 'VNaaaaaaaaaaaaaaaaaaaaaao1'],
+    'https://terabox.com/s/1aaaaaaaaaaaaaaaaaaaaaa': ['terabox', 'share', 'aaaaaaaaaaaaaaaaaaaaaa'],
+    'http://www.1024terabox.com/s/1-_aaaaaaaaaaaaaaaaaaaa': ['terabox', 'share', '-_aaaaaaaaaaaaaaaaaaaa'],
+    'https://www.1024tera.com/sharing/link?surl=1aaaaaaaaaaaaaaaaaaaaa': ['terabox', 'share', '1aaaaaaaaaaaaaaaaaaaaa'],
+    'https://www.terabox.app/korean/sharing/link?surl=aaaaaaaaaaaaaaaaaaaaaa&path=%2F': ['terabox', 'share', 'aaaaaaaaaaaaaaaaaaaaaa'],
+    'https://www.terabox.com/wap/share/filelist?surl=aaaaaaaaaaaaaaaaaaaaaa': ['terabox', 'share', 'aaaaaaaaaaaaaaaaaaaaaa'],
     'https://pixeldrain.com/u/abcd1234': ['pixeldrain', 'file', 'abcd1234'],
     'https://pixeldrain.com/l/abcd1234': ['pixeldrain', 'list', 'abcd1234'],
     'https://www.mediafire.com/file/abcdefghijk1234/name.zip/file': ['mediafire', 'file', 'abcdefghijk1234'],
@@ -44,6 +53,17 @@ test('지원하지 않는 주소는 null', () => {
     'https://drive.google.com/drive/folders/1aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW',
     'https://drive.google.com/open?id=1aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW',
     'https://drive.google.com/file/d/1aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW/view?resourcekey=0-abc',
+    'https://transfer.it/',
+    'https://transfer.it/t/short',
+    'https://transfer.it/t/AbCdEfGhIjKlMn',
+    'https://mypikpak.com/drive/all',
+    'https://mypikpak.com/s/short',
+    'https://www.terabox.com/',
+    'https://www.terabox.com/s/2aaaaaaaaaaaaaaaaaaaaaa',
+    'https://www.terabox.com/main?category=all',
+    'https://www.terabox.com/sharing/link',
+    'https://www.terabox.com/sharing/link?surl=aaaaaa%26root%3D0',
+    'https://terabox.com.example.com/s/1aaaaaaaaaaaaaaaaaaaaaa',
     'https://pixeldrain.com/u/../api/user',
     'not a url',
     '',
@@ -51,16 +71,21 @@ test('지원하지 않는 주소는 null', () => {
   ]) assert.equal(parse(url), null, String(url));
 });
 
-test('요청은 정해진 주소로만 가고, 쿠키·참조 주소와 MEGA의 복호화 키를 보내지 않는다', () => {
+test('요청은 정해진 주소로만 가고, 쿠키·참조 주소와 주소에 붙은 복호화 키·비밀번호를 보내지 않는다', () => {
   const urls = [
     `https://kio.ac/c/${KIO_ID}#frag`,
     'https://mega.nz/file/AbCdEfGh#secret-key',
     'https://mega.nz/#F!AbCdEfGh!secret-key',
+    'https://transfer.it/t/AbCdEfGhIjKl?pw=secret-key',
+    'https://mypikpak.com/s/VNaaaaaaaaaaaaaaaaaaaaaao1?pwd=secret-key',
+    'https://1024terabox.com/s/1aaaaaaaaaaaaaaaaaaaaaa?pwd=secret-key',
     'https://pixeldrain.com/u/abcd1234?secret-key',
     'https://www.mediafire.com/file/abcdefghijk1234/secret-key.zip',
     'https://drive.google.com/file/d/1aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW/view?secret-key',
   ];
-  const hosts = ['kio.ac', 'g.api.mega.co.nz', 'g.api.mega.co.nz', 'pixeldrain.com', 'www.mediafire.com', 'drive.google.com'];
+  const hosts = [
+    'kio.ac', 'g.api.mega.co.nz', 'g.api.mega.co.nz', 'bt7.api.mega.co.nz', 'mypikpak.com', 'www.terabox.com', 'pixeldrain.com', 'www.mediafire.com', 'drive.google.com',
+  ];
   urls.forEach((url, i) => {
     const req = linkCheck.request(parse(url));
     assert.equal(new URL(req.url).protocol, 'https:');
@@ -98,6 +123,45 @@ test('MEGA: 오류 번호 -9(없음)·-16(차단)만 만료로 본다', () => {
   }
   for (const body of ['[-3]', '-18', '[]', 'null', '', '<html>', '[{"e":-9}]']) assert.equal(judge(file, 200, body), 'unknown', body);
   assert.equal(judge(file, 402, ''), 'unknown');
+});
+
+test('transfer.it: 만료(-8)·없음(-9)·차단(-16)만 만료로 본다', () => {
+  const t = parse('https://transfer.it/t/AbCdEfGhIjKl');
+  assert.equal(judge(t, 200, '[{"t":"x","size":[123,1,1,0,0]}]'), 'alive');
+  assert.equal(judge(t, 200, '[{"pw":1,"t":"x","z":"x","size":[123,1,1,0,0]}]'), 'alive');
+  for (const body of ['[-8]', '-8', '[-9]', '[-16]']) assert.equal(judge(t, 200, body), 'dead', body);
+  for (const body of ['[-3]', '-18', '[]', '[{}]', '', '<html>']) assert.equal(judge(t, 200, body), 'unknown', body);
+  assert.equal(judge(t, 402, '[-9]'), 'unknown');
+});
+
+/** PikPak 페이지가 서버에서 받은 공유 정보를 담아 두는 부분을 본뜬 HTML. share가 없으면 서버가 응답을 받지 못한 것 */
+function pikpakHtml(share) {
+  const values = [
+    { data: 1, state: 4, pinia: 5 }, ['ShallowReactive', 2], { $fshare: 3 },
+    share ? { share_status: 9, files: 10 } : null, {}, { share: 6 }, { data: 7 }, { share_status: 8 }, 'NOT_FOUND', share, [],
+  ];
+  return `<!doctype html><script type="application/json" data-nuxt-data="nuxt-app" data-ssr="true" id="__NUXT_DATA__">${JSON.stringify(values)}</script>`;
+}
+
+test('PikPak: 페이지에 담긴 공유 상태로 판단한다', () => {
+  const t = parse('https://mypikpak.com/s/VNaaaaaaaaaaaaaaaaaaaaaao1');
+  for (const s of ['OK', 'PASS_CODE_EMPTY']) assert.equal(judge(t, 200, pikpakHtml(s)), 'alive', s);
+  for (const s of ['NOT_FOUND', 'DELETED', 'EXPIRED', 'PROHIBITED']) assert.equal(judge(t, 200, pikpakHtml(s)), 'dead', s);
+  for (const s of ['SENSITIVE_RESOURCE', 'SOMETHING_NEW']) assert.equal(judge(t, 200, pikpakHtml(s)), 'unknown', s);
+  // 서버가 응답을 받지 못하면 화면 상태의 기본값이 NOT_FOUND여도 만료로 보지 않는다
+  assert.equal(judge(t, 200, pikpakHtml(null)), 'unknown');
+  for (const body of ['', '<title>NOT_FOUND</title>', '<script id="__NUXT_DATA__">{broken</script>', '<script id="__NUXT_DATA__">[]</script>', '<script id="__NUXT_DATA__">[{"data":1},null]</script>'])
+    assert.equal(judge(t, 200, body), 'unknown', body);
+  assert.equal(judge(t, 503, pikpakHtml('NOT_FOUND')), 'unknown');
+});
+
+test('TeraBox: 목록 API의 오류 번호로 판단한다', () => {
+  const t = parse('https://terabox.com/s/1aaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(judge(t, 200, '{"errno":0,"list":[{}]}'), 'alive');
+  assert.equal(judge(t, 200, '{"errno":-9}'), 'alive');
+  for (const n of [140, 2130, -21]) assert.equal(judge(t, 200, `{"errno":${n}}`), 'dead', String(n));
+  for (const body of ['{"errno":105}', '{"errno":460030,"errmsg":"dragdrop"}', '{"errno":"0"}', '{}', 'null', '', '<html>']) assert.equal(judge(t, 200, body), 'unknown', body);
+  assert.equal(judge(t, 404, '{"errno":140}'), 'unknown');
 });
 
 test('Pixeldrain·MediaFire·Google Drive', () => {

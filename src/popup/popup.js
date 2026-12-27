@@ -11,7 +11,7 @@
 
   const linkSwitch = document.getElementById('link-check');
 
-  /** allowed: 이 브라우저에서 kio.ac 접근을 허용했는지. 허용 전에는 설정이 켜져 있어도(동기화) 동작하지 않는다. */
+  /** allowed: 이 브라우저에서 kio.ac 등(linkCheck.ORIGINS)의 접근을 허용했는지. 허용 전에는 설정이 켜져 있어도(동기화) 동작하지 않는다. */
   function render(s, allowed) {
     enabled.checked = s.enabled;
     options.disabled = !s.enabled; // 꺼져 있으면 나머지 옵션은 흐리게 막는다
@@ -82,7 +82,7 @@
     render(...(await Promise.all([settings.load(), api.hasOrigins(linkCheck.ORIGINS)])));
   }
 
-  /** 켤 때는 kio.ac 접근부터 허용받는다. 거절하면 스위치가 원래대로 돌아간다. */
+  /** 켤 때는 kio.ac 등의 접근부터 허용받는다. 거절하면 스위치가 원래대로 돌아간다. */
   async function toggleLinkCheck() {
     if (!linkSwitch.checked) return update({ linkCheck: false });
     const asked = api.requestOrigins(linkCheck.ORIGINS).catch(() => false); // 누른 직후에 불러야 하므로 앞에서 기다리지 않는다

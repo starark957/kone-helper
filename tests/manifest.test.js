@@ -7,13 +7,13 @@ const linkCheck = require('../src/lib/link-check.js');
 const root = path.join(__dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 
-test('Manifest V3, 꼭 필요한 권한은 storage뿐이고 kio.ac는 사용자가 허용할 때만', () => {
+test('Manifest V3, 꼭 필요한 권한은 storage뿐이고 다른 사이트는 사용자가 허용할 때만', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['storage']);
   // 필수 호스트 권한을 더하면 갱신할 때 사용자가 수락할 때까지 확장이 꺼진다
   assert.equal(manifest.host_permissions, undefined);
   assert.equal(manifest.optional_permissions, undefined);
-  assert.deepEqual(manifest.optional_host_permissions, ['https://kio.ac/*']);
+  assert.deepEqual(manifest.optional_host_permissions, ['https://kio.ac/*', 'https://mypikpak.com/*', 'https://www.terabox.com/*']);
   assert.deepEqual(manifest.optional_host_permissions, linkCheck.ORIGINS);
   assert.deepEqual(manifest.background, { service_worker: 'src/background.js' });
 });

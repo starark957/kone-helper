@@ -10,7 +10,7 @@
     "128": "icons/icon-128.png"
   },
   "permissions": ["storage"],
-  "optional_host_permissions": ["https://kio.ac/*"],
+  "optional_host_permissions": ["https://kio.ac/*", "https://mypikpak.com/*", "https://www.terabox.com/*"],
   "background": {
     "service_worker": "src/background.js"
   },
