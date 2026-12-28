@@ -17,7 +17,7 @@ const OUT = path.join(ROOT, 'store', 'images');
 const PORT = 9333;
 
 /**
- * 장면: 스토어 스크린샷 1280×800 5장, README에만 쓰는 설정 화면 1장, 작은 홍보 타일 440×280 1장.
+ * 장면: 스크린샷 1280×800 7장(스토어에 올릴 5장은 store/listing.md에 있다), 작은 홍보 타일 440×280 1장.
  * w·h는 이미지 크기이고, scale이 있으면 그만큼 작게 그려 키워 찍는다.
  * board가 있으면 게시판 주소로 열고, 새 글을 올려 자동 새로고침이 펼친 모습을 찍는다.
  */
@@ -27,6 +27,7 @@ const SHOTS = [
   { scene: 'refresh', file: 'screenshot-3-refresh.jpg', w: 1280, h: 800, scale: 1.25, board: true },
   { scene: 'links', file: 'screenshot-4-links.jpg', w: 1280, h: 800, scale: 1.25 },
   { scene: 'users', file: 'screenshot-5-users.jpg', w: 1280, h: 800, scale: 1.25, rightClick: '#comment-9002 a' },
+  { scene: 'overview', file: 'overview.jpg', w: 1280, h: 800, scale: 1.25, board: true },
   { scene: 'dark', file: 'settings-dark.jpg', w: 1280, h: 800, dark: true, click: '.b64d-toggle', clickIndex: 0 },
   { scene: 'tile', file: 'promo-small-440x280.jpg', w: 440, h: 280 },
 ];
@@ -161,7 +162,7 @@ ${stub}`,
     });
     fs.mkdirSync(OUT, { recursive: true });
 
-    for (const s of framesDir ? SHOTS.filter(({ board: b }) => b) : SHOTS) {
+    for (const s of framesDir ? SHOTS.filter(({ scene }) => scene === 'refresh') : SHOTS) {
       const scale = s.scale ?? 1;
       const size = { width: s.w / scale, height: s.h / scale };
       await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: scale, mobile: false });
