@@ -57,7 +57,10 @@
   display: none !important;
 }
 
+/* 글 목록의 행(링크)은 행 자체도 안 보이게 해서, 키보드(Tab, Enter)로도 고르거나 열지 못하게 한다. 문구만 다시 보인다. */
 [data-b64d-blocked='blank'],
+[data-b64d-blocked='post'],
+[data-b64d-blocked='row'],
 [data-b64d-blocked='row'] * {
   visibility: hidden !important;
 }
@@ -109,6 +112,7 @@
 
 [data-b64d-blocked='post']::before {
   content: '차단한 사용자의 글';
+  visibility: visible;
   padding: 4px 12px;
 }
 
