@@ -263,6 +263,7 @@ main,
 
 .list .desc {
   font-size: 12px;
+  word-break: keep-all;
 }
 
 /* 디코딩 범위: 두 칸씩 두 줄 */
@@ -331,12 +332,13 @@ main,
   min-height: 0;
 }
 
-#users .group:first-child {
+#users > .search[hidden] + .group {
   margin-top: 0;
 }
 
 /* 비었거나 두세 명뿐인 목록은 다른 목록이 길어도 줄이지 않는다 */
-#users .group:has(.is-short) {
+#users .group:has(.is-short),
+#users .backup {
   flex: none;
 }
 
@@ -405,7 +407,8 @@ main,
   font-size: 13px;
 }
 
-.users button {
+.users button,
+.backup button {
   flex: none;
   padding: 3px 10px;
   border: 1px solid var(--line);
@@ -416,11 +419,61 @@ main,
   cursor: pointer;
 }
 
-.users button:focus-visible {
+.users button:focus-visible,
+.backup button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
+.backup button:hover:enabled,
+.users button:hover {
+  border-color: var(--muted);
+}
+
+.backup button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.backup .list .row {
+  cursor: default;
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+/* 검색: 닉네임을 적는 칸이라 목록과 같은 시스템 글꼴을 쓴다 */
+.search {
+  flex: none;
+  width: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
+  font: 13px/1.5 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+}
+
+.search::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* 백업 파일을 고르려고 탭으로 열었을 때(popup.js) */
+.is-page body {
+  margin: 0 auto;
+}
+
+.search[hidden],
 .users[hidden],
 .users-empty[hidden] {
   display: none;
