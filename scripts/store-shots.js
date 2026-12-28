@@ -14,13 +14,13 @@ const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'store', 'images');
 const PORT = 9333;
 
-/** 장면: 스크린샷 1280×800 5장, 작은 홍보 타일 440×280 1장 */
+/** 장면: 스크린샷 1280×800 5장, 작은 홍보 타일 440×280 1장. w·h는 이미지 크기이고, scale이 있으면 그만큼 작게 그려 키워 찍는다. */
 const SHOTS = [
-  { scene: 'post', file: 'screenshot-1-post.jpg', w: 1280, h: 800, click: '[data-b64d-clickable]', clickIndex: 2 },
-  { scene: 'list', file: 'screenshot-2-list.jpg', w: 1280, h: 800 },
+  { scene: 'post', file: 'screenshot-1-post.jpg', w: 1280, h: 800, scale: 1.25, click: '[data-b64d-clickable]', clickIndex: 3 },
+  { scene: 'list', file: 'screenshot-2-list.jpg', w: 1280, h: 800, scale: 1.25 },
   { scene: 'dark', file: 'screenshot-3-dark.jpg', w: 1280, h: 800, dark: true, click: '.b64d-toggle', clickIndex: 0 },
-  { scene: 'links', file: 'screenshot-4-links.jpg', w: 1280, h: 800 },
-  { scene: 'users', file: 'screenshot-5-users.jpg', w: 1280, h: 800, rightClick: '#comment-9002 a' },
+  { scene: 'links', file: 'screenshot-4-links.jpg', w: 1280, h: 800, scale: 1.25 },
+  { scene: 'users', file: 'screenshot-5-users.jpg', w: 1280, h: 800, scale: 1.25, rightClick: '#comment-9002 a' },
   { scene: 'tile', file: 'promo-small-440x280.jpg', w: 440, h: 280 },
 ];
 
@@ -111,7 +111,9 @@ ${stub}`,
     fs.mkdirSync(OUT, { recursive: true });
 
     for (const s of SHOTS) {
-      await page.send('Emulation.setDeviceMetricsOverride', { width: s.w, height: s.h, deviceScaleFactor: 1, mobile: false });
+      const scale = s.scale ?? 1;
+      const size = { width: s.w / scale, height: s.h / scale };
+      await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: scale, mobile: false });
       await page.send('Emulation.setEmulatedMedia', {
         features: [{ name: 'prefers-color-scheme', value: s.dark ? 'dark' : 'light' }],
       });
@@ -144,7 +146,7 @@ ${stub}`,
       }
       const { data } = await page.send('Page.captureScreenshot', {
         format: 'jpeg', quality: 95,
-        clip: { x: 0, y: 0, width: s.w, height: s.h, scale: 1 },
+        clip: { x: 0, y: 0, ...size, scale: 1 },
       });
       fs.writeFileSync(path.join(OUT, s.file), Buffer.from(data, 'base64'));
       console.log(`store/images/${s.file} (${s.w}×${s.h})`);

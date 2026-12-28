@@ -95,6 +95,8 @@
 
   <!-- 메모와 차단은 자동 디코딩과 따로 동작하므로 탭을 나눈다 -->
   <div id="users" role="tabpanel" aria-labelledby="tab-users" hidden>
+    <input type="search" class="search" id="search" placeholder="닉네임, 사용자 ID, 메모 검색" aria-label="메모와 차단 목록 검색" autocomplete="off" spellcheck="false" hidden>
+
     <section class="group">
       <h2 class="group-title">사용자 메모</h2>
       <div class="card list">
@@ -117,6 +119,22 @@
         </label>
       </div>
     </section>
+
+    <section class="group backup">
+      <div class="card list">
+        <div class="row">
+          <span class="text">
+            <span class="title">백업</span>
+            <span class="desc" id="backup-status" role="status">메모와 차단을 파일로 저장</span>
+          </span>
+          <span class="buttons">
+            <button type="button" id="export">내보내기</button>
+            <button type="button" id="import">가져오기</button>
+          </span>
+          <input type="file" id="import-file" accept=".json,application/json" aria-label="백업 파일" hidden>
+        </div>
+      </div>
+    </section>
   </div>
   </main>
 
@@ -125,6 +143,7 @@
   <script src="../lib/user-entries.js"></script>
   <script src="../lib/blocklist.js"></script>
   <script src="../lib/memos.js"></script>
+  <script src="../lib/backup.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

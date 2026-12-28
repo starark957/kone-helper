@@ -74,6 +74,11 @@
       return /MaxItems|MAX_ITEMS|QuotaBytes|QUOTA_BYTES/.test(String(error?.message ?? error));
     },
 
+    /** 확장 안의 페이지(저장소 루트 기준 경로)를 새 탭으로 연다. */
+    openPage(path) {
+      return ext.tabs.create({ url: ext.runtime.getURL(path) });
+    },
+
     /** 확장 버전 (manifest.json의 version) */
     version() {
       return ext.runtime.getManifest().version;

@@ -1138,7 +1138,7 @@ test.describe('사용자 차단·메모', () => {
     expect(await size()).toEqual([360, 600]);
     for (const list of await lists.all()) {
       const [visible, all] = await list.evaluate((el) => [el.clientHeight, el.scrollHeight]);
-      expect(visible).toBeGreaterThan(100);
+      expect(visible).toBeGreaterThan(80); // 두 줄은 보인다
       expect(all).toBeGreaterThan(visible); // 목록 안에서 스크롤한다
     }
     const noTrace = await popup.locator('label.row', { hasText: '흔적 없이 숨기기' }).boundingBox();
@@ -1162,6 +1162,78 @@ test.describe('사용자 차단·메모', () => {
     await expect(popup.locator('#decode')).toBeVisible();
     await expect(popup.locator('#users')).toBeHidden();
     expect((await size())[1]).toBeLessThanOrEqual(600);
+  });
+
+  test('검색: 닉네임, 사용자 ID, 메모로 찾고, 찾은 줄에서 바로 지울 수 있다', async () => {
+    const search = popup.locator('#search');
+    const titles = (name) => popup.locator(`#${name} li .title`);
+    await expect(search).toBeHidden(); // 찾을 것이 없으면 칸도 없다
+    await popup.evaluate(() => chrome.storage.sync.set({
+      'memo:fake_a': { nick: '가짜하나', text: 'Good 번역', at: 2 },
+      'memo:fake_b': { nick: '가짜둘', text: '자료 정리', at: 1 },
+      'block:fake_a': { nick: '가짜하나', at: 2 },
+      'blocknick:가짜셋': { at: 1 },
+    }));
+    await expect(titles('memos')).toHaveText(['가짜하나', '가짜둘']);
+    await search.fill(' good ');
+    await expect(titles('memos')).toHaveText(['가짜하나']);
+    await expect(popup.locator('#blocked')).toBeHidden();
+    await expect(popup.locator('#blocked-empty')).toHaveText('검색 결과가 없습니다');
+    await search.fill('FAKE_A');
+    await expect(titles('blocked')).toHaveText(['가짜하나']);
+    await search.fill('가짜'.normalize('NFD'));
+    await expect(titles('memos')).toHaveCount(2);
+    await search.fill('자료');
+    await popup.bringToFront();
+    await popup.locator('#memos li button').click();
+    await expect(popup.locator('#memos-empty')).toHaveText('검색 결과가 없습니다');
+    await search.fill('');
+    await expect(titles('memos')).toHaveText(['가짜하나']);
+    await expect(titles('blocked')).toHaveText(['가짜하나', '가짜셋']);
+  });
+
+  test('백업: 내보낸 파일을 탭에서 가져오면 돌아오고, 자리가 모자라면 하나도 바꾸지 않는다', async () => {
+    const items = {
+      'memo:fake_user_01': { nick: '가짜닉네임1', text: '되살릴 메모', color: '#79c0f1', at: 5 },
+      'block:fake_b': { nick: '가짜둘', at: 6 },
+    };
+    const stored = () => popup.evaluate(() => chrome.storage.sync.get(null));
+    await expect(popup.locator('#export')).toBeDisabled();
+    await popup.evaluate((v) => chrome.storage.sync.set(v), items);
+    await popup.bringToFront();
+    const [download] = await Promise.all([popup.waitForEvent('download'), popup.locator('#export').click()]);
+    expect(download.suggestedFilename()).toMatch(/^kone-helper-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    const file = { name: 'backup.json', mimeType: 'application/json', buffer: fs.readFileSync(await download.path()) };
+    await popup.evaluate(() => chrome.storage.sync.clear());
+    await expect(page.locator('[data-b64d-memo]')).toHaveCount(0);
+
+    const [tab] = await Promise.all([context.waitForEvent('page'), popup.locator('#import').click()]);
+    const status = tab.locator('#backup-status');
+    await expect(status).toContainText('지금 있는 메모와 차단은 지워지지 않습니다');
+    await expect(tab.locator('#users')).toBeVisible();
+    const choose = async (f) => {
+      const [chooser] = await Promise.all([tab.waitForEvent('filechooser'), tab.locator('#import').click()]);
+      await chooser.setFiles(f);
+    };
+    await choose({ ...file, buffer: Buffer.from('{}') });
+    await expect(status).toHaveText('가져오지 못했습니다. Kone Helper의 백업 파일이 아닙니다.');
+    await choose(file);
+    await expect(status).toHaveText('메모 1개, 차단 1개를 가져왔습니다');
+    expect(await stored()).toEqual(items);
+    await expect(page.locator('#row-text a.contents')).toHaveAttribute('data-b64d-memo', '되살릴 메모'); // 열린 코네 탭에도 바로 보인다
+    await choose(file);
+    await expect(status).toHaveText('메모 0개, 차단 0개를 가져왔습니다. 이미 있는 2개는 그대로 두었습니다');
+
+    await popup.evaluate(async () => {
+      await chrome.storage.sync.clear();
+      const full = {};
+      for (let i = 1; i < chrome.storage.sync.MAX_ITEMS; i++) full[`block:fake_full_${i}`] = { at: i, nick: '가짜' };
+      await chrome.storage.sync.set(full); // 한 자리만 남긴다
+    });
+    await choose(file);
+    await expect(status).toContainText('저장 공간이 모자라 하나도 가져오지 못했습니다');
+    expect(Object.keys(await stored()).filter((k) => k in items)).toEqual([]);
+    await tab.close();
   });
 
   test('저장 공간이 가득 차면 차단이나 메모를 지우라고 알린다', async () => {
