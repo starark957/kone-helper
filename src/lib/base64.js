@@ -460,24 +460,58 @@
         continue;
       }
       // `/`는 Base64 글자이기도 해서 `후타/UmFk...==`처럼 구분자로 붙으면 한 덩어리로 잡힌다.
-      // 통째로 풀리지 않을 때만 `/`로 나눠 조각마다 다시 본다. 주소의 경로는 나누지 않는다.
-      // 긴 Base64 덩어리(바이너리 등)를 나누면 짧은 조각이 우연히 풀릴 수 있어서, 조각은 패딩(=)이 있거나
-      // SPLIT_PART_MIN_LENGTH자 이상일 때만 본다.
+      // 통째로 풀리지 않을 때만 `/`로 나눠 다시 본다(findInParts). 주소의 경로는 나누지 않는다.
       if (original.includes('/') && !inUrl(text, m.index)) {
-        let start = m.index;
-        for (const part of original.split('/')) {
-          const d = part.endsWith('=') || part.length >= SPLIT_PART_MIN_LENGTH ? decodeDeep(part, opts) : null;
-          if (d) push(start, part, d);
-          start += part.length + 1;
-        }
+        for (const p of findInParts(original.split('/'), opts)) push(m.index + p.offset, p.original, p.decoded);
       }
     }
     if (wrapped.length > 0) out.sort((a, b) => a.start - b.start);
     return out;
   }
 
-  /** `/`로 나눈 조각 중 패딩 없는 것은 이 길이부터 본다(findMatches). */
+  /** `/`로 나눈 조각 중 패딩 없는 것은 이 길이부터 본다(findInParts). */
   const SPLIT_PART_MIN_LENGTH = 8;
+  /** 앞뒤에서 태그로 보고 떼어 보는 조각 수(빈 조각 포함). 조각이 아주 많은 덩어리에서도 시도 횟수를 묶어 둔다. */
+  const MAX_TAG_PARTS = 4;
+
+  /**
+   * `/`로 나눈 조각들에서 Base64를 찾는다.
+   * Base64 안에도 `/`가 있을 수 있어(`후타/aHR0…/az11…`) 조각을 하나씩만 보면 주소나 문장이 중간에서 잘린다.
+   * 앞뒤의 조각을 적게 뗀 것부터 이어 붙여 풀어 보고, 풀리면 남은 양쪽을 따로 본다. 풀리지 않으면 조각마다 본다.
+   * 긴 Base64 덩어리(바이너리 등)를 나누면 짧은 조각이 우연히 풀릴 수 있어서, 패딩(=)이 있거나
+   * SPLIT_PART_MIN_LENGTH자 이상일 때만 본다.
+   * @returns {Array<{ offset: number, original: string, decoded: { text: string, depth: number } }>} offset은 첫 조각 기준
+   */
+  function findInParts(parts, opts) {
+    const decode = (s) => (s.endsWith('=') || s.length >= SPLIT_PART_MIN_LENGTH ? decodeDeep(s, opts) : null);
+    /** 조각 i의 시작 위치 */
+    const offsets = [];
+    let length = 0;
+    for (const part of parts) {
+      offsets.push(length);
+      length += part.length + 1;
+    }
+    const shift = (found, by) => found.map((f) => ({ ...f, offset: f.offset + by }));
+
+    for (let dropped = 1; dropped <= Math.min(MAX_TAG_PARTS, parts.length - 2); dropped++) {
+      for (let from = dropped; from >= 0; from--) { // 태그는 주로 앞에 붙는다
+        const to = parts.length - (dropped - from);
+        if (parts[from] === '' || parts[to - 1] === '') continue; // 구분자 `/`를 Base64의 글자로 보지 않는다
+        const original = parts.slice(from, to).join('/');
+        const decoded = decode(original);
+        if (!decoded) continue;
+        return [
+          ...findInParts(parts.slice(0, from), opts),
+          { offset: offsets[from], original, decoded },
+          ...(to < parts.length ? shift(findInParts(parts.slice(to), opts), offsets[to]) : []),
+        ];
+      }
+    }
+    return parts.flatMap((original, i) => {
+      const decoded = decode(original);
+      return decoded ? [{ offset: offsets[i], original, decoded }] : [];
+    });
+  }
 
   /**
    * text의 index 위치에서 시작하는 덩어리가 주소의 일부인지:
