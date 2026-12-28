@@ -480,9 +480,10 @@
    * 앞뒤의 조각을 적게 뗀 것부터 이어 붙여 풀어 보고, 풀리면 남은 양쪽을 따로 본다. 풀리지 않으면 조각마다 본다.
    * 긴 Base64 덩어리(바이너리 등)를 나누면 짧은 조각이 우연히 풀릴 수 있어서, 패딩(=)이 있거나
    * SPLIT_PART_MIN_LENGTH자 이상일 때만 본다.
+   * @param {number} [minDropped] 몇 조각을 뗀 것부터 볼지. 덩어리 전체는 findMatches에서 이미 풀어 봤으므로 1이고, 남은 양쪽은 0부터 본다.
    * @returns {Array<{ offset: number, original: string, decoded: { text: string, depth: number } }>} offset은 첫 조각 기준
    */
-  function findInParts(parts, opts) {
+  function findInParts(parts, opts, minDropped = 1) {
     const decode = (s) => (s.endsWith('=') || s.length >= SPLIT_PART_MIN_LENGTH ? decodeDeep(s, opts) : null);
     /** 조각 i의 시작 위치 */
     const offsets = [];
@@ -493,17 +494,28 @@
     }
     const shift = (found, by) => found.map((f) => ({ ...f, offset: f.offset + by }));
 
-    for (let dropped = 1; dropped <= Math.min(MAX_TAG_PARTS, parts.length - 2); dropped++) {
-      for (let from = dropped; from >= 0; from--) { // 태그는 주로 앞에 붙는다
-        const to = parts.length - (dropped - from);
+    for (let dropped = minDropped; dropped <= Math.min(MAX_TAG_PARTS, parts.length - 2); dropped++) {
+      for (let first = dropped; first >= 0; first--) { // 태그는 주로 앞에 붙는다
+        let from = first;
+        const to = parts.length - (dropped - first);
         if (parts[from] === '' || parts[to - 1] === '') continue; // 구분자 `/`를 Base64의 글자로 보지 않는다
-        const original = parts.slice(from, to).join('/');
-        const decoded = decode(original);
+        let original = parts.slice(from, to).join('/');
+        let decoded = decode(original);
         if (!decoded) continue;
+        // 세 글자 태그는 우연히 풀려 앞에 붙기도 한다(`eng/` → `zx?`). 떼어도 풀리면 태그로 본다.
+        // 뗀 결과가 공백으로 시작하면 원래 물음표가 든 글이다(`OK? 받으세요`).
+        while (from + 1 < to && parts[from].length === 3 && /^[ -~]{2}\?/.test(decoded.text)) {
+          const rest = parts.slice(from + 1, to).join('/');
+          const restDecoded = decode(rest);
+          if (!restDecoded || /^\s/.test(restDecoded.text)) break;
+          from++;
+          original = rest;
+          decoded = restDecoded;
+        }
         return [
-          ...findInParts(parts.slice(0, from), opts),
+          ...findInParts(parts.slice(0, from), opts, 0),
           { offset: offsets[from], original, decoded },
-          ...(to < parts.length ? shift(findInParts(parts.slice(to), opts), offsets[to]) : []),
+          ...(to < parts.length ? shift(findInParts(parts.slice(to), opts, 0), offsets[to]) : []),
         ];
       }
     }
