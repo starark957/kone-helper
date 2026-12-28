@@ -186,6 +186,62 @@ test('게시물의 Base64 문장이 디코딩되어 보인다', async () => {
   await page.close();
 });
 
+test.describe('시작 시점', () => {
+  const ANNOUNCER = /<div id="svelte-announcer"[^>]*><\/div>/;
+  const SLOW_IMAGE = 'https://kone.gg/e2e-slow.png';
+  /** @type {import('@playwright/test').Page} */
+  let page;
+
+  /** 화면 준비 신호가 없는 게시물 페이지를 연다. */
+  async function open(extra, options) {
+    const html = postFixtureHtml();
+    expect(html).toMatch(ANNOUNCER);
+    const body = html.replace(ANNOUNCER, extra);
+    await page.route(POST_URL, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body }));
+    await page.goto(POST_URL, options);
+  }
+
+  test.beforeEach(async () => {
+    page = await context.newPage();
+  });
+
+  test.afterEach(async () => {
+    await page.close();
+  });
+
+  test('느린 이미지를 기다리지 않고, 페이지가 하이드레이션을 마치면 바로 시작한다', async () => {
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route(SLOW_IMAGE, async (route) => {
+      await held;
+      await route.abort();
+    });
+    try {
+      await open(`<img src="${SLOW_IMAGE}" alt="">`, { waitUntil: 'domcontentloaded' });
+      // 하이드레이션 전에는 페이지의 글자를 건드리지 않는다
+      await page.waitForTimeout(500);
+      await expect(page.locator('html')).not.toHaveAttribute('data-b64d', /.*/);
+      await expect(page.locator('.b64d')).toHaveCount(0);
+
+      await page.evaluate(() => {
+        const div = document.createElement('div');
+        div.id = 'svelte-announcer';
+        document.body.append(div);
+      });
+      await expect(page.locator('#p-ko .b64d')).toHaveAttribute('data-b64d-decoded', '안녕하세요');
+      expect(await page.evaluate(() => document.readyState)).toBe('interactive'); // 이미지는 아직 받는 중이다
+    } finally {
+      release();
+    }
+  });
+
+  test('준비 신호가 끝내 없어도 페이지를 다 받은 뒤에는 시작한다', async () => {
+    await open('');
+    await expect(page.locator('#svelte-announcer')).toHaveCount(0);
+    await expect(page.locator('#p-ko .b64d')).toHaveAttribute('data-b64d-decoded', '안녕하세요');
+  });
+});
+
 test.describe('댓글', () => {
   /** @type {import('@playwright/test').Page} */
   let page;

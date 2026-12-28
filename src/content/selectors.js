@@ -45,6 +45,11 @@
         'a[href*="/s/"] .md\\:hidden div.justify-between span.align-middle',
       ].join(', '),
     }),
+    /**
+     * 페이지 준비 신호: SvelteKit이 하이드레이션을 마친 뒤(최상위 컴포넌트의 onMount) 넣는 화면 낭독기용 요소.
+     * 서버가 보낸 HTML에는 없다(2026-12-28 확인).
+     */
+    hydrated: '#svelte-announcer',
     /** 처리하지 않을 요소 */
     skip: 'script, style, noscript, textarea, input, [contenteditable="true"]',
   });

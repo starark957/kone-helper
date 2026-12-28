@@ -88,6 +88,8 @@
   </style>
 </head>
 <body>
+  <!-- SvelteKit이 화면 준비(하이드레이션)를 마치면 넣는 요소. 콘텐츠 스크립트는 이것을 보고 시작한다(2026-12-28 확인) -->
+  <div id="svelte-announcer" aria-live="assertive" aria-atomic="true" style="position: absolute; left: 0; top: 0; clip: rect(0 0 0 0); overflow: hidden; white-space: nowrap; width: 1px; height: 1px"></div>
   <script src="chrome-stub.js"></script>
   <script>
     const enc = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
