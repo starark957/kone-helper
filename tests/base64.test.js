@@ -119,6 +119,25 @@ test.describe('바꿔야 하는 문자열', () => {
     assert.equal(only(`후타/${enc('안녕하세요')}/번역`).text, '안녕하세요');
   });
 
+  test('/로 붙은 태그 뒤의 Base64 안에 /가 있어도 잘리지 않는다', () => {
+    const url = 'https://gofile.io/d/Yh0H7sbH1?k=uxRa6';
+    const korean = '정말? 누구? 다운로드 번역본';
+    for (const original of [url, korean]) {
+      for (const token of [enc(original), enc(original).replace(/=+$/, '')]) {
+        assert.ok(token.includes('/'));
+        for (const text of [`후타/${token}`, `[MMD/${token}]`, `후타/${token}/번역`, `HD/${token}/v2`, `[후타/HD/MMD/${token}]`]) {
+          const m = only(text);
+          assert.equal(m.text, original, text);
+          assert.equal(text.slice(m.start, m.end), token);
+        }
+      }
+    }
+    // 짧은 것도, 한 덩어리에 여러 개가 있어도
+    assert.equal(only('후타/7KCV66eQPyE/IQ==', AREA.title).text, '정말?!?!');
+    const two = `HD/${enc(url).replace(/=+$/, '')}/${enc(korean)}`;
+    assert.deepEqual(findMatches(two).map((m) => m.text), [url, korean]);
+  });
+
   test('패딩(=) 뒤에 /가 붙어도 (UmFk...==/후타, Qw==/Mg==)', () => {
     const text = '[Rm9vTWFrZXJIRA==/후타]';
     const m = only(text, AREA.title);
