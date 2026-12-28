@@ -129,13 +129,14 @@ test('확장이 로드되고 확장 ID로 팝업이 열린다', async () => {
   const linkRow = page.locator('label.row', { hasText: '링크 만료 표시' });
   await expect(linkRow.locator('.desc')).toHaveText('링크 사이트에 접속해 만료 여부를 확인합니다');
   await expect(linkRow.locator('input[data-key="linkStatus"]')).toBeChecked();
+  await expect(page.locator('#refresh-seconds')).toHaveValue('30');
   await expect(page.locator('.group-title')).toHaveText(['디코딩 범위', '디코딩 옵션', '사용자 메모', '사용자 차단']);
   // 디코딩 범위: 게시물 제목 → 게시물 본문 → 게시물 댓글 → 글 목록 순서이고, 댓글은 기본으로 켜져 있다
   await expect(page.locator('.list').first().locator('label.row .title')).toHaveText(['게시물 제목', '게시물 본문', '게시물 댓글', '글 목록']);
   await expect(page.locator('.list').first().locator('input[data-key]')).toHaveCount(4);
   const keys = await page.locator('.list').first().locator('input[data-key]').evaluateAll((els) => els.map((e) => e.dataset.key));
   expect(keys).toEqual(['areaTitle', 'areaBody', 'areaComment', 'areaList']);
-  await expect(page.locator('label.row', { hasText: '글 목록' })).toHaveAttribute('title', '게시판, 검색, 홈 화면, 프로필의 글 제목');
+  await expect(page.locator('#decode label.row', { hasText: '글 목록' })).toHaveAttribute('title', '게시판, 검색, 홈 화면, 프로필의 글 제목');
   await expect(page.locator('input[data-key="areaComment"]')).toBeChecked();
   await page.close();
 });

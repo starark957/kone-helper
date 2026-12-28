@@ -40,6 +40,7 @@
         "src/content/memo-view.js",
         "src/content/user-menu.js",
         "src/content/link-status.js",
+        "src/content/auto-refresh.js",
         "src/content/content.js"
       ],
       "css": ["src/content/content.css"],

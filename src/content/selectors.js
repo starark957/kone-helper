@@ -28,6 +28,17 @@
      * 답글(대댓글)도 같은 [id^="comment-"] 블록이 부모 댓글 블록 안쪽에 들어가므로 깊이를 제한하지 않는다(2026-12-15 확인).
      */
     comment: '#post-comment [id^="comment-"] .max-w-full > div.whitespace-pre-wrap',
+    /**
+     * 자동 새로고침이 보는 게시판·검색의 글 목록(2026-12-28 확인). 공지는 .bg-muted 상자에 따로 있어 고르지 않는다.
+     * row: 표 보기에서는 링크를 감싼 div, 갤러리 보기에서는 링크 자신이다.
+     */
+    list: Object.freeze({
+      root: '#post-list',
+      row: [
+        '#post-list > div:not(.bg-muted) > div:has(> a.group\\/article)',
+        '#post-list > div:not(.bg-muted) > a.group\\/article',
+      ].join(', '),
+    }),
     /** 사용자를 찾는 선택자 (차단·메모·우클릭 메뉴) */
     user: Object.freeze({
       /** 댓글 블록. 답글도 같은 블록이 부모 블록 안쪽에 들어간다. */

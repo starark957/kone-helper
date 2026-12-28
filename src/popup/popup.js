@@ -4,6 +4,8 @@
   const { api, settings, blocklist, memos, backup } = root.B64D;
   const enabled = document.getElementById('enabled');
   const options = document.getElementById('options');
+  const refreshOptions = document.getElementById('refresh-options');
+  const refreshSeconds = document.getElementById('refresh-seconds');
   /** 켜기·끄기 옵션: data-key가 설정 이름 */
   const switches = [...document.querySelectorAll('input[data-key]')];
   const colors = [...document.querySelectorAll('input[name="color"]')];
@@ -38,6 +40,8 @@
   function render(s) {
     enabled.checked = s.enabled;
     options.disabled = !s.enabled; // 꺼져 있으면 나머지 옵션은 흐리게 막는다
+    refreshOptions.disabled = !s.autoRefresh;
+    refreshSeconds.value = String(s.refreshSeconds);
     for (const input of switches) input.checked = s[input.dataset.key];
     for (const input of colors) input.checked = input.value === s.color;
   }
@@ -205,6 +209,7 @@
     for (const input of switches) {
       input.addEventListener('change', () => saveSettings({ [input.dataset.key]: input.checked }));
     }
+    refreshSeconds.addEventListener('change', () => saveSettings({ refreshSeconds: Number(refreshSeconds.value) }));
     for (const input of colors) {
       input.addEventListener('change', () => {
         if (input.checked) saveSettings({ color: input.value });

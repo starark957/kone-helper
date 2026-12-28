@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>fixture: 새 글이 올라오는 코네 게시판 목록</title>
+  <style>
+    body { font: 14px/1.6 system-ui, sans-serif; max-width: 900px; margin: 0 auto; }
+    .top { height: 120px; }
+    .hidden { display: none; }
+    #post-list > div > div { display: flex; border-bottom: 1px solid #ddd; }
+    #post-list a { flex: 1; min-height: 36px; padding: 6px 0; color: inherit; }
+    .footer { height: 1500px; }
+  </style>
+</head>
+<body>
+  <!--
+    코네의 게시판 화면과 라우터를 본뜬 페이지 (2026-12-28 확인 기준). auto-refresh.spec.js가 씁니다.
+    - 지금 주소와 같은 링크를 누르면 전체를 새로 열지 않고 목록만 다시 받아, 글 ID가 같은 행은 그대로 두고 그린다.
+    - 받지 못하면 목록이 사라지고 오류 화면이 나온다. 그 화면에서도 같은 링크를 누르면 다시 받는다.
+    - 공지는 목록과 다른 상자(.bg-muted)에 있고 목록 응답에 없다.
+  -->
+  <div class="top"><a id="page-1" href="/s/live">목록</a> <a id="page-2" href="/s/live?p=2">2페이지</a> <a id="post" href="/s/live/post">글</a></div>
+  <div id="app"></div>
+  <div class="footer"></div>
+  <script>
+    const LIST_API = 'https://api.kone.gg/v1/article/list';
+    const app = document.getElementById('app');
+    /** 페이지가 스스로 목록을 다시 그린 횟수 */
+    window.renders = 0;
+    window.started = Math.random();
+
+    function row([id, title, author]) {
+      const div = document.createElement('div');
+      div.innerHTML = `<a class="group/article" href="/s/live/${id}">
+        <div class="md:block"><div title="${title}" class="md:grid"><div class="min-w-0"><div class="flex items-center gap-1"><span class="text-ellipsis">${title}</span></div></div>
+        <div class="flex min-w-0"><div class="shrink-0"><span class="align-middle">${author}</span></div></div></div></div></a>`;
+      return location.search.includes('gallery') ? div.firstElementChild : div; // 갤러리 보기에서는 행이 링크 자신이다
+    }
+
+    function render(rows) {
+      window.renders++;
+      let list = document.getElementById('items');
+      if (!list) {
+        app.innerHTML = '<div id="post-list"><div class="flex flex-col gap-1">검색</div><div class="bg-muted" id="notices"></div><div id="items"></div></div>';
+        document.getElementById('notices').append(row(['notice1', '공지 1', '운영자']), row(['notice2', '공지 2', '운영자']));
+        list = document.getElementById('items');
+      }
+      const old = new Map([...list.children].map((el) => [el.dataset.id, el]));
+      rows.forEach((r, i) => {
+        const el = old.get(r[0]) ?? row(r);
+        el.dataset.id = r[0];
+        old.delete(r[0]);
+        if (list.children[i] !== el) list.insertBefore(el, list.children[i] ?? null);
+      });
+      for (const el of old.values()) el.remove();
+    }
+
+    async function load() {
+      const call = new AbortController();
+      const page = new URLSearchParams(location.search).get('p') ?? '1';
+      try {
+        const response = await fetch(LIST_API, {
+          method: 'QUERY', credentials: 'include', headers: { accept: 'application/sef', 'content-type': 'application/sef' },
+          signal: call.signal, body: new TextEncoder().encode(page),
+        });
+        await response.arrayBuffer();
+        call.abort(); // 코네는 응답을 읽자마자 요청을 중단한다
+        if (!response.ok) throw new Error('불러오지 못했습니다');
+        render(JSON.parse(decodeURIComponent(response.headers.get('x-rows'))));
+      } catch {
+        app.innerHTML = '<p id="error">게시글 목록을 불러오지 못했습니다</p>';
+      }
+    }
+
+    if (!location.search.includes('no-router')) {
+      document.documentElement.addEventListener('click', async (e) => {
+        const link = e.target.closest('a[href]');
+        if (!link || e.defaultPrevented) return;
+        e.preventDefault();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (link.href !== location.href) history.pushState(null, '', link.href);
+        window.routed = (window.routed ?? 0) + 1;
+        await load();
+      });
+      addEventListener('popstate', load);
+    }
+    render(FIRST_ROWS);
+  </script>
+  <div id="svelte-announcer"></div>
+</body>
+</html>

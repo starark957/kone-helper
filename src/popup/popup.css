@@ -216,7 +216,6 @@ main,
   transition: opacity 0.15s;
 }
 
-/* 자동 디코딩이 꺼져 있으면 흐리게 */
 .options:disabled {
   opacity: 0.55;
 }
@@ -252,7 +251,8 @@ main,
   cursor: pointer;
 }
 
-.list .row + .row {
+.list .row + .row,
+.list .row + .options {
   border-top: 1px solid var(--line);
 }
 
@@ -264,6 +264,22 @@ main,
 .list .desc {
   font-size: 12px;
   word-break: keep-all;
+}
+
+.row select {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: 13px/1.5 'Popup Sans', system-ui, sans-serif;
+  cursor: inherit;
+}
+
+.row select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* 디코딩 범위: 두 칸씩 두 줄 */

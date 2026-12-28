@@ -118,33 +118,55 @@
     return out;
   }
 
+  /** 응답의 글들. 모르는 형식이면 빈 배열 */
+  function articlesOf(bytes) {
+    try {
+      const articles = decode(bytes).get(ARTICLES);
+      return Array.isArray(articles) ? articles.filter((item) => item instanceof Map) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** 글의 주소에 쓰는 ID. 읽을 수 없으면 null */
+  function idOf(item) {
+    const uuid = item.get(ARTICLE_ID);
+    return uuid instanceof Uint8Array && uuid.length === 16 ? articleId(uuid) : null;
+  }
+
+  /** 응답에 있는 모든 글의 ID(화면의 순서대로) */
+  function articleIds(bytes) {
+    return articlesOf(bytes).map(idOf).filter(Boolean);
+  }
+
+  /** list-data.js가 Base64로 넘긴 응답을 바이트로 바꾼다. 잘못된 글자면 빈 값 */
+  function fromBase64(body) {
+    try {
+      return Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+    } catch {
+      return new Uint8Array();
+    }
+  }
+
   /**
    * 글 목록 응답을 읽는다. 모르는 형식이면 빈 배열이고, 작성자를 읽을 수 없는 글은 뺀다.
    * @param {Uint8Array} bytes
    * @returns {Array<{ article: string, id: string, nick: string }>}
    */
   function parse(bytes) {
-    let articles;
-    try {
-      articles = decode(bytes).get(ARTICLES);
-      if (!Array.isArray(articles)) return [];
-    } catch {
-      return [];
-    }
     const out = [];
-    for (const item of articles) {
-      if (!(item instanceof Map)) continue;
-      const uuid = item.get(ARTICLE_ID);
+    for (const item of articlesOf(bytes)) {
+      const article = idOf(item);
       const author = item.get(ARTICLE_AUTHOR);
-      if (!(uuid instanceof Uint8Array) || uuid.length !== 16 || !(author instanceof Map)) continue;
+      if (!article || !(author instanceof Map)) continue;
       const id = author.get(AUTHOR_ID);
       const nick = author.get(AUTHOR_NICK);
-      if (typeof id === 'string' && id && typeof nick === 'string') out.push({ article: articleId(uuid), id, nick: nick.trim() });
+      if (typeof id === 'string' && id && typeof nick === 'string') out.push({ article, id, nick: nick.trim() });
     }
     return out;
   }
 
-  const articleList = { parse, articleId };
+  const articleList = { parse, articleIds, articleId, fromBase64 };
 
   if (typeof module === 'object' && module.exports) module.exports = articleList;
   else root.B64D = Object.assign(root.B64D || {}, { articleList });
