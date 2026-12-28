@@ -55,6 +55,8 @@
     .text-ellipsis { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .who, .when { color: #6b7280; font-size: 13.5px; }
     .md\:hidden { display: none; }
+    /* 새로고침 표시는 창의 왼쪽 아래에 나온다. 설명 칸(380px의 0.8배)이 아니라 페이지 쪽에 보이게 옮긴다. */
+    .b64d-refresh { margin-left: 304px; }
 
     /* 다크 장면 */
     html.dark body { background: #0b0b0c; color: #e4e4e7; }
@@ -65,7 +67,7 @@
 
     /* 팝업(확장 아이콘을 눌렀을 때) */
     .popup {
-      position: absolute; top: 24px; right: 24px; width: 360px; height: 521px; border: 0;
+      position: absolute; top: 24px; right: 24px; width: 360px; height: 483px; border: 0;
       border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.12);
     }
     html.dark .page { zoom: 1.2; }
@@ -113,6 +115,10 @@
           <div class="who">${who}</div><div class="when">${when}</div></div></div></a>`;
     }
 
+    const listHead = '<div class="board">s/example · 전체글</div><div class="head"><div style="text-align:center">분류</div><div>제목</div><div>작성자</div><div>날짜</div></div>';
+    /** 자동 새로고침이 찾는 목록의 행(selectors.list.row) */
+    const liveRow = (...args) => `<div>${row(...args).replace('class="row"', 'class="row group/article"')}</div>`;
+
     const scenes = {
       post: () => caption('Base64를<br>읽을 수 있는 글로', '게시물을 열면 제목, 본문, 댓글의 Base64를 자동으로 풉니다. 주소는 바로 열 수 있는 카드가 되고, 풀린 글을 누르면 원문이 보입니다.')
         + post({
@@ -126,7 +132,7 @@
         ]) + '</div>',
 
       list: () => caption('글 목록의<br>제목까지', '게시판, 검색 결과, 홈 화면, 프로필에서 제목을 미리 풀어 둡니다. 열어 보지 않아도 어떤 글인지 압니다.')
-        + '<div class="board">s/example · 전체글</div><div class="head"><div style="text-align:center">분류</div><div>제목</div><div>작성자</div><div>날짜</div></div>'
+        + listHead
         + [
           row('번역', `[번역] ${enc('여름밤 단편 모음')} 1화`, '번역가A', '11.27'),
           row('번역', `${enc('비 오는 날의 편지')} 완결`, '번역가B', '11.27'),
@@ -139,6 +145,26 @@
           row('자료', `${enc('겨울 정원')} 등장인물 정리`, '정리왕', '11.23'),
           row('번역', `${enc('골목 끝 사진관')} 1화`, '번역가B', '11.23'),
         ].join('') + '</div>',
+
+      // 새 글은 store-shots.js가 __b64dAddPosts()로 올린다. 경계선과 펼치기는 확장이 한다.
+      refresh: () => {
+        chrome.storage.sync.set({ refreshSeconds: 300 }); // GIF의 프레임을 찍는 동안 코네에 새 글을 묻지 않게 한다
+        globalThis.__b64dAddPosts = () => document.getElementById('items').insertAdjacentHTML('afterbegin', [
+          liveRow('번역', `${enc('달빛 우체국')} 1화`, '번역가B', '14:32'),
+          liveRow('질문', '이 작가님 다음 작품 언제 나오나요?', '궁금이', '14:32'),
+          liveRow('번역', `[번역] ${enc('여름밤 단편 모음')} 2화`, '번역가A', '14:31'),
+        ].join(''));
+        return caption('새 글이<br>저절로', '게시판을 열어 두면 새로고침하지 않아도 새 글이 목록 위에 펼쳐집니다. 빨간 선 위가 새로 올라온 글입니다.')
+          + listHead + '<div id="post-list"><div id="items">'
+          + [
+            liveRow('잡담', '오늘 올라온 신작 목록 공유합니다', '지나가던', '14:18'),
+            liveRow('번역', `[번역] ${enc('여름밤 단편 모음')} 1화`, '번역가A', '13:55'),
+            liveRow('자료', `${enc('겨울 정원')} 등장인물 정리`, '정리왕', '13:40'),
+            liveRow('잡담', '주말 동안 읽을 작품 추천 받아요', '책벌레', '12:27'),
+            liveRow('번역', `${enc('비 오는 날의 편지')} 완결`, '번역가B', '11:52'),
+            liveRow('번역', `${enc('작은 서점 이야기')} 3화`, '번역가A', '11.27'),
+          ].join('') + '</div></div></div>';
+      },
 
       dark: () => caption('풀 곳과 색을<br>내 마음대로', '팝업에서 바꾸면 열린 탭에 바로 적용됩니다. 코네의 다크 모드에도 맞춥니다.')
         + post({
