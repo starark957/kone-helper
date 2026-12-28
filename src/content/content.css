@@ -440,6 +440,48 @@ span[data-b64d-memo]::after {
   background-color: var(--b64d-text-fill-hover);
 }
 
+/* 글 속의 주소: 칩 안의 링크. 상태는 링크 뒤의 작은 딱지로 보인다(글자는 replacer.js의 LINK_STATES와 같다). */
+.b64d.b64d-text a.b64d-link {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.b64d.b64d-text a.b64d-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.b64d.b64d-text a.b64d-link:focus-visible {
+  outline: 2px solid var(--b64d-hl);
+  outline-offset: 2px;
+}
+
+.b64d.b64d-text a.b64d-link[data-b64d-link]::after {
+  display: inline-block; /* 링크의 밑줄·취소선이 딱지에는 그어지지 않게 */
+  margin: 0 2px 0 5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #15803d;
+  color: #ffffff;
+  content: '유효';
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  vertical-align: middle;
+}
+
+.b64d.b64d-text a.b64d-link[data-b64d-link='dead'] {
+  text-decoration-line: line-through;
+}
+
+.b64d.b64d-text a.b64d-link[data-b64d-link='dead']::after {
+  background: #b91c1c;
+  content: '만료됨';
+}
+
 /* ── 주소로 풀린 결과(본문): 한 줄을 따로 차지하는 카드 ── */
 .b64d.b64d-card {
   display: flex;
