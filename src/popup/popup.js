@@ -8,6 +8,33 @@
   const switches = [...document.querySelectorAll('input[data-key]')];
   const colors = [...document.querySelectorAll('input[name="color"]')];
 
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+  function showTab(tab) {
+    for (const t of tabs) {
+      const selected = t === tab;
+      t.setAttribute('aria-selected', String(selected));
+      t.tabIndex = selected ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+    }
+  }
+
+  /** 탭은 누르거나 좌우 화살표로 바꾼다. 주소에 #users를 붙이면 메모·차단 탭부터 연다. */
+  function installTabs() {
+    for (const [i, tab] of tabs.entries()) {
+      tab.addEventListener('click', () => showTab(tab));
+      tab.addEventListener('keydown', (e) => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+        if (!step || e.altKey || e.ctrlKey || e.metaKey) return; // Alt+화살표는 브라우저의 뒤로·앞으로 가기다
+        e.preventDefault();
+        const next = tabs[(i + step + tabs.length) % tabs.length];
+        showTab(next);
+        next.focus();
+      });
+    }
+    showTab(tabs.find((t) => `#${t.getAttribute('aria-controls')}` === root.location.hash) ?? tabs[0]);
+  }
+
   function render(s) {
     enabled.checked = s.enabled;
     options.disabled = !s.enabled; // 꺼져 있으면 나머지 옵션은 흐리게 막는다
@@ -23,6 +50,7 @@
     const ul = document.getElementById(name);
     document.getElementById(`${name}-empty`).hidden = list.length > 0;
     ul.hidden = list.length === 0;
+    ul.classList.toggle('is-short', list.length <= 3);
     ul.replaceChildren(
       ...list.map((user) => {
         const span = (className, content) => {
@@ -73,6 +101,7 @@
   }
 
   async function init() {
+    installTabs();
     try {
       document.getElementById('version').textContent = `v${api.version()}`;
     } catch {
