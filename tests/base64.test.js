@@ -119,6 +119,40 @@ test.describe('바꿔야 하는 문자열', () => {
     assert.equal(only(`후타/${enc('안녕하세요')}/번역`).text, '안녕하세요');
   });
 
+  test('/로 붙은 태그 뒤의 Base64 안에 /가 있어도 잘리지 않는다', () => {
+    const url = 'https://gofile.io/d/Yh0H7sbH1?k=uxRa6';
+    const korean = '정말? 누구? 다운로드 번역본';
+    for (const original of [url, korean]) {
+      for (const token of [enc(original), enc(original).replace(/=+$/, '')]) {
+        assert.ok(token.includes('/'));
+        for (const text of [`후타/${token}`, `[MMD/${token}]`, `후타/${token}/번역`, `HD/${token}/v2`, `[후타/HD/MMD/${token}]`]) {
+          const m = only(text);
+          assert.equal(m.text, original, text);
+          assert.equal(text.slice(m.start, m.end), token);
+        }
+      }
+    }
+    // 짧은 것도, 한 덩어리에 여러 개가 있어도
+    assert.equal(only('후타/7KCV66eQPyE/IQ==', AREA.title).text, '정말?!?!');
+    const two = `HD/${enc(url).replace(/=+$/, '')}/${enc(korean)}`;
+    assert.deepEqual(findMatches(two).map((m) => m.text), [url, korean]);
+    const untagged = `${enc(url).replace(/=+$/, '')}/${enc(korean)}`;
+    assert.deepEqual(findMatches(untagged).map((m) => m.text), [url, korean]);
+  });
+
+  test('태그가 우연히 Base64로 풀려도(eng/ → zx?) 뒤의 Base64에 붙이지 않는다', () => {
+    for (const original of ['https://example.com', '안녕하세요 여러분', 'https://gofile.io/d/Yh0H7sbH1?k=uxRa6']) {
+      for (const tags of ['후타/eng/', 'foo/dlc/', '후타/eng/dlc/']) {
+        const m = only(`${tags}${enc(original)}`);
+        assert.equal(m.text, original, tags);
+        assert.equal(m.original, enc(original));
+      }
+    }
+    // 정말 물음표로 시작하는 글이면 앞을 떼지 않는다
+    assert.equal(only(`후타/${enc('OK? 받으세요 여러분')}`).text, 'OK? 받으세요 여러분');
+    assert.equal(only(`후타/${enc('릿지 다운로드')}`).text, '릿지 다운로드');
+  });
+
   test('패딩(=) 뒤에 /가 붙어도 (UmFk...==/후타, Qw==/Mg==)', () => {
     const text = '[Rm9vTWFrZXJIRA==/후타]';
     const m = only(text, AREA.title);
