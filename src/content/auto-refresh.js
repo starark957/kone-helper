@@ -14,7 +14,7 @@
   const { articleList, replacer, selectors } = root.B64D;
 
   /** 주기는 설정(refreshSeconds)에서 고른다. 실패하면 두 배씩, MAX_INTERVAL_MS까지 늘린다. */
-  const SECOND_MS = 1000;
+  const SECOND_MS = 1000; // E2E가 이 값을 줄여서 돌린다
   const MAX_INTERVAL_MS = 5 * 60_000;
   /** 기억할 목록 요청 수(list-data.js와 같다) */
   const MAX_REQUESTS = 10;
@@ -53,11 +53,13 @@
 
   /** 새로고침이 돌고 있는 주소. 멈춰 있으면 null */
   let running = null;
-  /** 마지막으로 돌던 주소 */
+  /** 마지막으로 돌던 주소. 다른 탭에 다녀온 것과 다른 화면에 다녀온 것을 구분한다. */
   let lastPage = null;
   let timer = 0;
   let lastTry = 0;
   let failures = 0;
+  /** 물어볼 요청을 찾지 못해 라우터에 바로 맡겼는지. 맡긴 뒤에도 찾지 못하면 응답을 읽지 못하는 것이다. */
+  let blind = false;
   /** 확인하는 동안 주소가 바뀌거나 사용자가 링크를 눌렀는지 알아보는 번호 */
   let turn = 0;
   let indicator = null;
@@ -83,8 +85,6 @@
     return /^\/s\/[^/]+\/?$/.test(location.pathname) && (p === null || p === '1') && !location.hash;
   }
 
-  // ── 새 글 보여 주기 ──
-
   function clearLine() {
     lineFade?.cancel();
     lineFade = null;
@@ -94,7 +94,8 @@
   function drawLine(el, side) {
     clearLine();
     el.setAttribute(LINE_ATTR, side);
-    lineFade = el.animate({ boxShadow: 'none' }, { delay: LINE_MS, duration: LINE_FADE_MS, fill: 'forwards' });
+    const faded = getComputedStyle(el).boxShadow.replace(/rgb\(.*?\)/, 'transparent'); // 'none'으로 바꾸면 선이 움직이며 사라진다
+    lineFade = el.animate({ boxShadow: faded }, { delay: LINE_MS, duration: LINE_FADE_MS, fill: 'forwards' });
     lineFade.onfinish = clearLine;
     holdLine();
   }
@@ -153,8 +154,6 @@
     rescan(); // 차단한 글을 먼저 가려야 펼칠 글과 높이를 안다
     reveal(rows.slice(0, count), rows.slice(count));
   }
-
-  // ── 새 글 확인하기 ──
 
   function onListData(e) {
     if (typeof e.detail !== 'string') return;
@@ -218,11 +217,15 @@
       const mine = ++turn;
       const ids = await ask(key);
       if (mine !== turn) return undefined; // 그사이에 멈췄거나 다시 예약했다
+      lastTry = Date.now(); // 답이 주기보다 늦게 와도 쉬지 않고 다시 묻지 않게 한다
+      blind = false;
       setFailures(ids ? 0 : failures + 1);
       if (!ids || ids.length === 0 || seen.has(ids[0]) || document.querySelector(BUSY)) return arm();
     } else {
       // 목록이 사라졌으면(오류 화면) 다시 받아 되돌린다
-      setFailures(rows.length > 0 ? 0 : failures + 1);
+      const hasRows = rows.length > 0;
+      setFailures(hasRows && !blind ? 0 : failures + 1);
+      blind = hasRows;
     }
     refreshPage();
     update();
@@ -264,9 +267,11 @@
     const hasList = page === at || document.querySelector(selectors.list.row) !== null;
     const next = options.autoRefresh && !document.hidden && at !== unsupported && isFirstPage() && hasList ? at : null;
     if (next === running) return;
+    if (next !== lastPage && !document.hidden) clearLine();
     // 다른 탭에 다녀온 것이면 남은 시간만 기다린다. 오래 있다 왔으면 바로 확인한다.
     if (next !== null && next !== lastPage) {
       lastTry = Date.now();
+      blind = false;
       setFailures(0);
     }
     if (next !== null) lastPage = next;
@@ -291,7 +296,14 @@
 
   function onMutations(records) {
     const isRow = (n) => n.nodeType === Node.ELEMENT_NODE && (n.matches(selectors.list.row) || n.querySelector(selectors.list.row));
-    if (records.some((r) => [...r.addedNodes].some(isRow))) readList();
+    if (records.some((r) => [...r.addedNodes].some(isRow))) {
+      readList();
+      if (failures > 0 && !blind) { // 오류 화면에서 되돌아왔다. 늘어난 간격을 기다리지 않는다
+        setFailures(0);
+        lastTry = Date.now();
+        if (timer) arm();
+      }
+    }
     update();
   }
 

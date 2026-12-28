@@ -805,7 +805,6 @@ a[data-b64d-new-line='below'] {
   box-shadow: 2px 0 0 #ef4444;
 }
 
-/* 돌고 있다는 표시. 화면 왼쪽 아래 */
 .b64d-refresh {
   position: fixed;
   bottom: calc(12px + env(safe-area-inset-bottom));

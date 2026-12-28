@@ -216,7 +216,6 @@ main,
   transition: opacity 0.15s;
 }
 
-/* 자동 디코딩이 꺼져 있으면 흐리게 */
 .options:disabled {
   opacity: 0.55;
 }

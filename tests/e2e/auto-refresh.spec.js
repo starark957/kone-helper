@@ -1,4 +1,4 @@
-// E2E: 글 목록 자동 새로고침. 새 글이 저절로 나타나는지, 켜고 끄는 설정, 멈춰야 하는 곳, 실패했을 때를 확인한다.
+// E2E: 글 목록 자동 새로고침. 새 글이 자동으로 나타나는지, 켜고 끄는 설정, 멈춰야 하는 곳, 실패했을 때를 확인한다.
 // 확장을 임시 폴더에 복사해 새로고침 주기만 짧게 바꿔서 연다. 외부 사이트에는 접속하지 않는다.
 'use strict';
 
@@ -29,7 +29,7 @@ let page;
 /** @type {import('@playwright/test').Page} */
 let popup;
 
-/** 서버에 있는 글 번호(최신순)와 받은 요청 수. fail이면 실패로, delay면 그만큼 늦게 답한다. */
+/** 서버에 있는 글 번호(최신순)와 받은 요청 수, 요청을 받은 시각. fail이면 실패로, delay면 그만큼 늦게, garbage면 읽을 수 없는 형식으로 답한다. */
 let server;
 
 const id = (n) => articleId(uuid(n));
@@ -39,6 +39,7 @@ const listOf = (p) => ({ 2: [2, 1], empty: [] })[p] ?? server.posts;
 
 async function reply(route) {
   server.requests++;
+  server.times.push(Date.now());
   if (server.delay) await new Promise((resolve) => setTimeout(resolve, server.delay));
   if (server.fail) return server.fail === 'offline' ? route.abort() : route.fulfill({ status: 500, headers: { 'access-control-allow-origin': 'https://kone.gg', 'access-control-allow-credentials': 'true' } });
   const posts = listOf(route.request().postData());
@@ -52,7 +53,7 @@ async function reply(route) {
       'x-rows': encodeURIComponent(JSON.stringify(rowsOf(posts))),
     },
     // 작성자가 없는 글도 섞는다
-    body: Buffer.from(encodeList(posts.map((n) => ({ uuid: uuid(n), author: n % 5 === 0 ? null : authorOf(n) })))),
+    body: server.garbage ? Buffer.from([1, 2, 3]) : Buffer.from(encodeList(posts.map((n) => ({ uuid: uuid(n), author: n % 5 === 0 ? null : authorOf(n) })))),
   });
 }
 
@@ -89,7 +90,7 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async () => {
-  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], requests: 0, fail: null, delay: 0 };
+  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], requests: 0, times: [], fail: null, delay: 0, garbage: false };
   popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
   page = await context.newPage();
@@ -145,7 +146,7 @@ const unfolding = () =>
 /** 경계선이 있는 행의 글과 선의 위치 */
 const line = () => page.locator(LINE).evaluateAll((els) => els.map((el) => [el.dataset.id, el.dataset.b64dNewLine]));
 
-test('새 글이 저절로 경계선 위에 펼쳐지며 나타나고, 원래 있던 행은 그대로 남는다', async () => {
+test('새 글이 자동으로 경계선 위에 펼쳐지며 나타나고, 원래 있던 행은 그대로 남는다', async () => {
   await open();
   await settle();
   await expect(page.locator(LINE)).toHaveCount(0);
@@ -369,6 +370,18 @@ test('경계선은 30초 동안 보이다가 사라지고, 다른 탭을 보는 
       return { state: animation.playState, time: animation.currentTime };
     }, time);
 
+  // 사라질 때는 제자리에서 색만 흐려진다
+  const shadow = await page.locator(LINE).evaluate((el) => {
+    const animation = el.getAnimations().find((a) => a.effect.getTiming().delay === 30_000);
+    animation.pause();
+    animation.currentTime = 30_400;
+    const { boxShadow } = getComputedStyle(el);
+    animation.currentTime = 0;
+    animation.play();
+    return boxShadow;
+  });
+  expect(shadow).toMatch(/^rgba\(239, 68, 68, 0\.\d+\) 0px -2px 0px 0px$/);
+
   await fade(28_000);
   await setHidden(true);
   await expect.poll(async () => (await fade()).state).toBe('paused');
@@ -404,13 +417,68 @@ test('인터넷이 끊긴 채 첫 새로고침 때가 되어도 목록이 남고
   await expect.poll(line).toEqual([[id(14), 'above']]);
 });
 
-test('페이지가 목록을 다시 받다가 실패해 오류 화면이 되면 저절로 되돌린다', async () => {
+test('페이지가 목록을 다시 받다가 실패해 오류 화면이 되면 자동으로 되돌린다', async () => {
   server.fail = 'error';
   await open();
   await expect(page.locator('#error')).toBeVisible();
   post(15);
   server.fail = null;
   await expect.poll(line, { timeout: 10_000 }).toEqual([[id(14), 'above']]);
+});
+
+test('오류 화면이 오래 이어졌어도 목록이 돌아오면 바로 원래 주기로 돈다', async () => {
+  await open();
+  await settle();
+  server.fail = 'error';
+  await page.evaluate(() => { document.getElementById('app').innerHTML = '<p id="error">게시글 목록을 불러오지 못했습니다</p>'; });
+  await page.waitForTimeout(INTERVAL_MS * 8); // 간격이 두 배씩 늘어난다
+  server.fail = null;
+  server.delay = INTERVAL_MS * 2;
+  const count = server.times.length;
+  await expect(page.locator('#items > div')).toHaveCount(10, { timeout: 10_000 });
+  await expect(indicator()).not.toHaveClass(/is-failing/, { timeout: 500 });
+  // 방금 받은 목록이므로 한 주기를 쉬고 묻는다
+  await expect.poll(() => server.times.length).toBeGreaterThan(count + 1);
+  expect(server.times[count + 1] - server.times[count]).toBeGreaterThan(server.delay + INTERVAL_MS / 2);
+  server.delay = 0;
+  post(15);
+  await expect.poll(line, { timeout: INTERVAL_MS * 5 }).toEqual([[id(14), 'above']]);
+});
+
+test('목록의 응답을 읽지 못하면 주기마다 페이지를 다시 그리지 않고 간격을 늘린다', async () => {
+  server.garbage = true;
+  await open();
+  await expect(indicator()).toHaveClass(/is-failing/);
+  await page.waitForTimeout(INTERVAL_MS * 10);
+  expect(await page.evaluate(() => window.routed)).toBeLessThan(6);
+  await expect(page.locator('#items > div')).toHaveCount(10);
+  server.garbage = false;
+  await expect(indicator()).not.toHaveClass(/is-failing/, { timeout: 15_000 });
+});
+
+test('답이 주기보다 늦게 와도 받은 뒤에 한 주기를 쉰다', async () => {
+  await open();
+  await settle();
+  await set({ refreshSeconds: 5 });
+  server.delay = SECOND_MS * 8;
+  await page.waitForTimeout(server.delay);
+  const from = server.times.length;
+  await expect.poll(() => server.times.length).toBeGreaterThan(from + 4);
+  const gaps = server.times.slice(from + 1).map((t, i) => t - server.times[from + i]);
+  expect(Math.min(...gaps)).toBeGreaterThan(server.delay + SECOND_MS * 4);
+});
+
+test('같은 글이 남는 다른 목록으로 옮겨도 경계선은 남지 않는다', async () => {
+  await open();
+  await settle();
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+  await set({ refreshSeconds: 300 }); // 다음 확인에서 지워지는 것이 아님을 본다
+  await page.evaluate(() => {
+    history.pushState({}, '', '?category=1');
+    for (const el of [...document.querySelectorAll('#items > div')].slice(5)) el.remove();
+  });
+  await expect(page.locator(LINE)).toHaveCount(0, { timeout: 2000 });
 });
 
 test('글을 읽고 돌아온 직후에 앞 화면의 목록을 기준으로 삼지 않는다', async () => {
