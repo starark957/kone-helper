@@ -15,6 +15,7 @@
   <div class="tabs" role="tablist" aria-label="설정 묶음">
     <button type="button" role="tab" id="tab-decode" aria-controls="decode" aria-selected="true">디코딩</button>
     <button type="button" role="tab" id="tab-users" aria-controls="users" aria-selected="false" tabindex="-1">메모·차단</button>
+    <button type="button" role="tab" id="tab-refresh" aria-controls="refresh" aria-selected="false" tabindex="-1">새로고침</button>
   </div>
 
   <main>
@@ -135,6 +136,28 @@
         </div>
       </div>
     </section>
+  </div>
+
+  <div id="refresh" role="tabpanel" aria-labelledby="tab-refresh" hidden>
+    <div class="card list">
+      <!-- 코네에 주기마다 요청한다는 것을 여기서 알린다 -->
+      <label class="row">
+        <span class="text">
+          <span class="title">글 목록 자동 새로고침</span>
+          <span class="desc">10초마다 확인해 새 글이 있으면 바로 보여 줍니다</span>
+        </span>
+        <span class="switch"><input type="checkbox" data-key="autoRefresh"><span class="slider" aria-hidden="true"></span></span>
+      </label>
+      <fieldset class="options" id="refresh-options">
+        <label class="row">
+          <span class="text">
+            <span class="title">새로고침 표시</span>
+            <span class="desc">돌고 있을 때 화면 왼쪽 아래에 아이콘을 보입니다</span>
+          </span>
+          <span class="switch"><input type="checkbox" data-key="refreshIndicator"><span class="slider" aria-hidden="true"></span></span>
+        </label>
+      </fieldset>
+    </div>
   </div>
   </main>
 

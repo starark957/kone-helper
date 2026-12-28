@@ -11,13 +11,7 @@
   const authors = new Map();
 
   function add(body) {
-    let bytes;
-    try {
-      bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
-    } catch {
-      return false;
-    }
-    const list = articleList.parse(bytes);
+    const list = articleList.parse(articleList.fromBase64(body));
     for (const { article, id, nick } of list) {
       authors.delete(article); // 다시 넣어 최근 것으로 만든다
       authors.set(article, { id, nick });
@@ -42,7 +36,7 @@
   /** 응답을 받기 시작한다. 새로 알게 된 작성자가 있을 때마다 cb를 부른다. */
   function start(cb) {
     document.addEventListener('b64d-list-data', (e) => {
-      if (typeof e.detail === 'string' && add(e.detail)) cb();
+      if (typeof e.detail === 'string' && add(e.detail.split(' ')[1])) cb(); // '요청 번호 응답'
     });
     document.dispatchEvent(new CustomEvent('b64d-list-ready'));
   }

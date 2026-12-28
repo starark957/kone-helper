@@ -27,6 +27,10 @@
     linkStatus: true,
     /** 차단한 사용자의 글·댓글 자리에 안내 문구도 남기지 않고 없애기 (꺼져 있으면 문구로 가린다) */
     blockNoTrace: false,
+    /** 글 목록을 주기마다 확인해 새 글을 저절로 보여 주기 */
+    autoRefresh: true,
+    /** 자동 새로고침이 도는 동안 화면 왼쪽 아래에 도는 아이콘 보이기 */
+    refreshIndicator: true,
   });
 
   const BOOLEAN_KEYS = Object.keys(DEFAULTS).filter((k) => typeof DEFAULTS[k] === 'boolean');

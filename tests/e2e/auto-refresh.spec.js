@@ -1,0 +1,363 @@
+// E2E: 글 목록 자동 새로고침. 새 글이 저절로 나타나는지, 켜고 끄는 설정, 멈춰야 하는 곳, 실패했을 때를 확인한다.
+// 확장을 임시 폴더에 복사해 새로고침 주기만 짧게 바꿔서 연다. 외부 사이트에는 접속하지 않는다.
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { test, expect, chromium } = require('@playwright/test');
+const { articleId } = require('../../src/lib/article-list.js');
+const { uuid, encodeList } = require('../fixtures/article-list.js');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const LIST_URL = 'https://kone.gg/s/live';
+const LIST_API = 'https://api.kone.gg/v1/article/list';
+const INTERVAL_MS = 400;
+/** 새로고침이 몇 번은 돌았을 시간 */
+const SOME_ROUNDS_MS = INTERVAL_MS * 4;
+const LINE = '[data-b64d-new-line]';
+
+let dir;
+/** @type {import('@playwright/test').BrowserContext} */
+let context;
+let extensionId;
+/** @type {import('@playwright/test').Page} */
+let page;
+/** @type {import('@playwright/test').Page} */
+let popup;
+
+/** 서버에 있는 글 번호(최신순)와 받은 요청 수. fail이면 실패로 답한다. */
+let server;
+
+const id = (n) => articleId(uuid(n));
+const authorOf = (n) => ({ id: `fake_${n}`, nick: `가짜${n}` });
+const rowsOf = (posts) => posts.map((n) => [id(n), `글 ${n}`, authorOf(n).nick]);
+const listOf = (p) => (p === '2' ? [2, 1] : server.posts);
+
+function reply(route) {
+  server.requests++;
+  if (server.fail) return server.fail === 'offline' ? route.abort() : route.fulfill({ status: 500, headers: { 'access-control-allow-origin': 'https://kone.gg', 'access-control-allow-credentials': 'true' } });
+  const posts = listOf(route.request().postData());
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/sef',
+    headers: {
+      'access-control-allow-origin': 'https://kone.gg',
+      'access-control-allow-credentials': 'true',
+      'access-control-expose-headers': 'x-rows',
+      'x-rows': encodeURIComponent(JSON.stringify(rowsOf(posts))),
+    },
+    // 작성자가 없는 글도 섞는다
+    body: Buffer.from(encodeList(posts.map((n) => ({ uuid: uuid(n), author: n % 5 === 0 ? null : authorOf(n) })))),
+  });
+}
+
+test.beforeAll(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kone-helper-e2e-'));
+  for (const name of ['manifest.json', 'icons', 'src']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
+  const file = path.join(dir, 'src', 'content', 'auto-refresh.js');
+  const code = fs.readFileSync(file, 'utf8');
+  const fast = code.replace('const INTERVAL_MS = 10_000;', `const INTERVAL_MS = ${INTERVAL_MS};`);
+  expect(fast).not.toBe(code);
+  fs.writeFileSync(file, fast);
+
+  context = await chromium.launchPersistentContext('', {
+    headless: false,
+    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
+  });
+  const fixture = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'live-list.html'), 'utf8');
+  await context.route((url) => /^(https?|wss?):$/.test(url.protocol), (route) => {
+    const url = new URL(route.request().url());
+    if (url.href === LIST_API) return reply(route);
+    if (url.origin === 'https://kone.gg' && url.pathname.startsWith('/s/')) {
+      const rows = JSON.stringify(rowsOf(listOf(url.searchParams.get('p'))));
+      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fixture.replace('FIRST_ROWS', () => rows) });
+    }
+    return route.abort('blockedbyclient');
+  });
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  extensionId = new URL(worker.url()).host;
+});
+
+test.afterAll(async () => {
+  await context?.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test.beforeEach(async () => {
+  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], requests: 0, fail: null };
+  popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
+  page = await context.newPage();
+});
+
+test.afterEach(async () => {
+  await popup.evaluate(() => chrome.storage.sync.clear());
+  await page.close();
+  await popup.close();
+});
+
+const indicator = () => page.locator('.b64d-refresh');
+const items = () => page.locator('#items > div').evaluateAll((els) => els.map((el) => el.dataset.id));
+const set = (values) => popup.evaluate((v) => chrome.storage.sync.set(v), values);
+
+async function open(url = LIST_URL) {
+  await page.goto(url);
+  await expect(page.locator('html')).toHaveAttribute('data-b64d', 'on');
+}
+
+/** 첫 새로고침이 끝나 확장이 목록 요청을 알게 될 때까지 기다린다. */
+async function settle() {
+  await expect.poll(() => page.evaluate(() => window.routed ?? 0)).toBe(1);
+  const before = server.requests;
+  await expect.poll(() => server.requests).toBeGreaterThan(before + 1);
+}
+
+/** 서버에 새 글을 올린다. */
+function post(...numbers) {
+  server.posts = [...numbers, ...server.posts].slice(0, 10);
+}
+
+/** 경계선이 있는 행의 글과 선의 위치 */
+const line = () => page.locator(LINE).evaluateAll((els) => els.map((el) => [el.dataset.id, el.dataset.b64dNewLine]));
+
+test('새 글이 저절로 경계선 위에 펼쳐지며 나타나고, 원래 있던 행은 그대로 남는다', async () => {
+  await open();
+  await settle();
+  await expect(page.locator(LINE)).toHaveCount(0);
+  await page.evaluate(() => {
+    window.first = document.querySelector('#items > div');
+    window.animated = [];
+    const original = Element.prototype.getAnimations;
+    const look = () => {
+      for (const el of document.querySelectorAll('#items > div')) {
+        if (original.call(el).length > 0 && !window.animated.includes(el.dataset.id)) window.animated.push(el.dataset.id);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+
+  post(16, 15);
+  await expect.poll(items).toEqual([16, 15, 14, 13, 12, 11, 10, 9, 8, 7].map(id));
+  expect(await line()).toEqual([[id(14), 'above']]);
+  await expect(page.locator(LINE)).toHaveCSS('box-shadow', /rgb\(239, 68, 68\)/);
+  expect(await page.evaluate(() => window.first === document.querySelectorAll('#items > div')[2])).toBe(true);
+  // 새 글만 펼쳐지고, 끝나면 아무 흔적도 남지 않는다
+  await expect.poll(() => page.evaluate(() => [...window.animated].sort())).toEqual([16, 15].map(id).sort());
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.effect.target.closest('#items')).length)).toBe(0);
+  const heights = await page.locator('#items > div').evaluateAll((els) => els.map((el) => el.offsetHeight));
+  expect(new Set(heights).size).toBe(1);
+  // 공지는 새 글이 아니다
+  await expect(page.locator(`#notices ${LINE}`)).toHaveCount(0);
+
+  // 또 올라오면 경계선이 그 전까지의 글 위로 옮겨 간다
+  post(17);
+  await expect.poll(line).toEqual([[id(16), 'above']]);
+});
+
+test('새 글이 없으면 확인만 하고 페이지는 다시 그리지 않는다', async () => {
+  await open();
+  await settle();
+  const before = await page.evaluate(() => [window.renders, window.routed]);
+  const requests = server.requests;
+  await expect.poll(() => server.requests).toBeGreaterThan(requests + 2);
+  expect(await page.evaluate(() => [window.renders, window.routed])).toEqual(before);
+
+  // 글이 지워져 다음 페이지의 글이 아래에 올라와도 새 글이 아니다
+  server.posts = [14, 12, 11, 10, 9, 8, 7, 6, 5, 4];
+  await page.waitForTimeout(SOME_ROUNDS_MS);
+  await page.locator('#page-1').click();
+  await expect.poll(items).toEqual(server.posts.map(id));
+  await expect(page.locator(LINE)).toHaveCount(0);
+});
+
+test('화면에 있던 글이 모두 밀려날 만큼 올라오면 경계선은 마지막 글 아래에 있다', async () => {
+  await open();
+  await settle();
+  post(26, 25, 24, 23, 22, 21, 20, 19, 18, 17);
+  await expect.poll(line).toEqual([[id(17), 'below']]);
+});
+
+test('아래로 내려 읽는 중이면 새 글이 들어와도 보던 자리가 움직이지 않는다', async () => {
+  await open();
+  await settle();
+  await page.evaluate(() => scrollTo(0, document.querySelectorAll('#items > div')[4].getBoundingClientRect().top + scrollY));
+  const top = (n) => page.locator(`[data-id="${id(n)}"]`).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const before = await top(9);
+  post(17, 16, 15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.effect.target.closest('#items')).length)).toBe(0);
+  expect(Math.abs((await top(9)) - before)).toBeLessThanOrEqual(1);
+});
+
+test('움직임 줄이기를 켠 사용자에게는 펼치지 않고 바로 보인다', async () => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open();
+  await settle();
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계속된다', async () => {
+  await open();
+  await expect(indicator()).toBeVisible();
+  const box = await indicator().boundingBox();
+  const size = page.viewportSize();
+  expect(box.x).toBeLessThan(40);
+  expect(box.y + box.height).toBeGreaterThan(size.height - 40);
+  await expect(indicator().locator('svg')).toHaveCSS('animation-iteration-count', 'infinite');
+  await settle();
+
+  await popup.bringToFront();
+  await popup.locator('#tab-refresh').click();
+  const auto = popup.locator('input[data-key="autoRefresh"]');
+  const show = popup.locator('input[data-key="refreshIndicator"]');
+  await expect(auto).toBeChecked();
+  await expect(show).toBeChecked();
+  await show.click();
+  await expect(indicator()).toHaveCount(0);
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+
+  await show.click();
+  await expect(indicator()).toHaveCount(1);
+  await auto.click();
+  await expect(show).toBeDisabled();
+  await expect(indicator()).toHaveCount(0);
+  await expect(page.locator(LINE)).toHaveCount(0);
+  await page.waitForTimeout(INTERVAL_MS);
+  const requests = server.requests;
+  post(16);
+  await page.waitForTimeout(SOME_ROUNDS_MS);
+  expect(server.requests).toBe(requests);
+
+  await auto.click();
+  await expect.poll(items).toContain(id(16));
+});
+
+test('자동 디코딩을 꺼도 새로고침은 동작한다', async () => {
+  await set({ enabled: false });
+  await page.goto(LIST_URL);
+  await settle();
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+});
+
+test('첫 페이지의 글 목록에서만 돌고, 다른 화면에 다녀오면 경계선이 사라진다', async () => {
+  await open();
+  await settle();
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+
+  for (const link of ['#page-2', '#post']) {
+    await page.locator(link).click();
+    await expect(indicator()).toHaveCount(0);
+    await page.waitForTimeout(INTERVAL_MS);
+    const requests = server.requests;
+    await page.waitForTimeout(SOME_ROUNDS_MS);
+    expect(server.requests, link).toBe(requests);
+  }
+  await expect(page.locator(LINE)).toHaveCount(0);
+
+  await page.locator('#page-1').click();
+  await expect(indicator()).toBeVisible();
+  await expect(page.locator(LINE)).toHaveCount(0);
+  post(16);
+  await expect.poll(line).toEqual([[id(15), 'above']]);
+});
+
+test('확인에 실패해도 보던 목록은 남고, 표시가 멈췄다가 다시 이어진다', async () => {
+  await open();
+  await settle();
+  for (const fail of ['offline', 'error']) {
+    server.fail = fail;
+    await expect(indicator()).toHaveClass(/is-failing/);
+    await expect(page.locator('#items > div')).toHaveCount(10);
+    server.fail = null;
+    await expect(indicator()).not.toHaveClass(/is-failing/, { timeout: 10_000 });
+  }
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+});
+
+test('다른 탭을 보는 동안에는 쉬고, 돌아오면 그사이의 새 글을 바로 보여 준다', async () => {
+  // Playwright에서는 모든 탭이 늘 보이는 상태라, 콘텐츠 스크립트의 실행 환경에서 document.hidden만 바꾼다
+  const cdp = await context.newCDPSession(page);
+  const worlds = [];
+  cdp.on('Runtime.executionContextCreated', ({ context: world }) => worlds.push(world));
+  await cdp.send('Runtime.enable');
+  await open();
+  await settle();
+  const world = worlds.filter((w) => w.origin === `chrome-extension://${extensionId}`).at(-1);
+  const setHidden = (hidden) =>
+    cdp.send('Runtime.evaluate', {
+      uniqueContextId: world.uniqueId,
+      expression: `Object.defineProperty(document, 'hidden', { configurable: true, value: ${hidden} }); document.dispatchEvent(new Event('visibilitychange'));`,
+    });
+  await setHidden(true);
+  await expect(indicator()).toHaveCount(0);
+  await page.waitForTimeout(INTERVAL_MS);
+  const requests = server.requests;
+  post(16, 15);
+  await page.waitForTimeout(SOME_ROUNDS_MS);
+  expect(server.requests).toBe(requests);
+
+  await setHidden(false);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+});
+
+test('인터넷이 끊긴 채 첫 새로고침 때가 되어도 목록이 남고, 이어지면 다시 돈다', async () => {
+  await open();
+  const cdp = await context.newCDPSession(page);
+  const offline = (yes) => cdp.send('Network.emulateNetworkConditions', { offline: yes, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await cdp.send('Network.enable');
+  await offline(true);
+  await expect(indicator()).toHaveClass(/is-failing/);
+  await expect(page.locator('#items > div')).toHaveCount(10);
+  post(15);
+  await offline(false);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+});
+
+test('페이지가 목록을 다시 받다가 실패해 오류 화면이 되면 저절로 되돌린다', async () => {
+  server.fail = 'error';
+  await open();
+  await expect(page.locator('#error')).toBeVisible();
+  post(15);
+  server.fail = null;
+  await expect.poll(line, { timeout: 10_000 }).toEqual([[id(14), 'above']]);
+});
+
+test('닉네임 메뉴가 열려 있는 동안은 기다린다', async () => {
+  await open();
+  await settle();
+  await page.locator(`[data-id="${id(13)}"] .align-middle`).click({ button: 'right' });
+  await expect(page.locator('.b64d-menu')).toBeVisible();
+  post(15);
+  await page.waitForTimeout(SOME_ROUNDS_MS);
+  await expect(page.locator('.b64d-menu')).toBeVisible();
+  expect(await items()).not.toContain(id(15));
+  await page.keyboard.press('Escape');
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+});
+
+test('흔적 없이 숨긴 사용자의 글만 새로 올라오면 경계선을 만들지 않는다', async () => {
+  await set({ blockNoTrace: true, 'block:fake_16': { nick: '가짜16', at: 1 } });
+  await open();
+  await settle();
+  post(16);
+  await expect.poll(items).toContain(id(16));
+  await expect(page.locator(LINE)).toHaveCount(0);
+  post(18, 17);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+});
+
+test('페이지가 링크를 처리하지 않으면 전체를 새로 열지 않고 그만둔다', async () => {
+  await open(`${LIST_URL}?no-router`);
+  const started = await page.evaluate(() => window.started);
+  await expect(indicator()).toHaveCount(0); // 첫 시도 뒤에 멈춘다
+  await page.waitForTimeout(SOME_ROUNDS_MS);
+  expect(await page.evaluate(() => window.started)).toBe(started);
+});

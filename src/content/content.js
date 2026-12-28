@@ -1,9 +1,9 @@
 // 코네 페이지에 주입되는 콘텐츠 스크립트.
-// 설정을 읽어 게시물 본문·제목, 글 목록 제목과 댓글을 디코딩하고, 차단한 사용자를 숨기고, 메모를 보여 준다. 화면이 다시 그려지면 재처리한다.
+// 설정을 읽어 게시물 본문·제목, 글 목록 제목과 댓글을 디코딩하고, 차단한 사용자를 숨기고, 메모를 보여 주고, 새 글을 저절로 보여 준다. 화면이 다시 그려지면 재처리한다.
 (function (root) {
   'use strict';
 
-  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus } = root.B64D;
+  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus, autoRefresh } = root.B64D;
 
   /** 처리가 무거울 때(긴 글 등) 다음 처리까지 기다리는 시간 */
   const THROTTLE_MS = 200;
@@ -149,6 +149,7 @@
     userMenu.close();
     updateMenu();
     scan();
+    autoRefresh.setOptions(next);
   }
 
   replacer.installClickHandler();
@@ -160,6 +161,7 @@
       blocked = blocklist.toIndex(list);
       memoList = memoEntries;
       applySettings(s);
+      autoRefresh.start(scan);
       listAuthors.start(scan); // 작성자 ID를 알게 되면 차단과 메모를 다시 맞춘다
       settings.onChange(applySettings);
       blocklist.onChange((next) => {
