@@ -143,10 +143,21 @@
     return host === 'kone.gg' || host.endsWith('.kone.gg');
   }
 
+  /** 풀린 주소로 가는 링크. 기본은 새 탭에서 열고, koneSameTab이면 코네 안 주소는 지금 탭에서 연다. */
+  function makeAnchor(className, url, koneSameTab) {
+    const a = el('a', className, url);
+    a.href = url;
+    if (!(koneSameTab && isKoneUrl(url))) {
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
+    a.title = url;
+    return a;
+  }
+
   /**
    * 주소로 풀린 결과: 한 줄을 따로 차지하는 카드.
    * [링크 표시] 주소·도메인 [복사][원문/결과 전환]
-   * 기본은 새 탭에서 열고, 설정(koneSameTab)이 켜져 있으면 코네 안 주소는 지금 탭에서 연다.
    */
   function makeLinkCard(span, m, { koneSameTab = false } = {}) {
     const url = m.text.trim();
@@ -157,13 +168,7 @@
     badge.append(icon('link'));
 
     const body = el('span', `${CLS}-body`);
-    const a = el('a', `${CLS}-url`, url);
-    a.href = url;
-    if (!(koneSameTab && isKoneUrl(url))) {
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-    }
-    a.title = url;
+    const a = makeAnchor(`${CLS}-url`, url, koneSameTab);
     const raw = el('span', `${CLS}-raw`, m.original);
     raw.hidden = true;
     raw.title = m.original;
@@ -180,10 +185,25 @@
     dead: { icon: 'unlink', label: '만료됨', title: '만료되었거나 삭제된 링크입니다' },
   };
 
-  /** 카드에 링크 상태를 표시한다. state: 'alive' | 'dead' */
-  function setLinkState(span, state) {
-    span.dataset.b64dLink = state;
-    renderCard(span);
+  /** 상태를 표시할 링크들: 카드와, 글자 결과 안의 링크 */
+  const LINK_TARGETS = `.${CLS}-card, .${CLS}-text a.${CLS}-link`;
+
+  function linkTargets(scope = document) {
+    return scope.querySelectorAll(LINK_TARGETS);
+  }
+
+  function linkUrl(target) {
+    return (target.classList.contains(`${CLS}-card`) ? target.dataset.b64dDecoded : target.textContent).trim();
+  }
+
+  /**
+   * 링크 상태를 표시한다. state: 'alive' | 'dead'
+   * 글 속의 링크는 상태 글자를 CSS(::after)로만 붙인다. 풀린 글을 복사할 때 섞이지 않게 하려는 것이다.
+   */
+  function setLinkState(target, state) {
+    target.dataset.b64dLink = state;
+    if (target.classList.contains(`${CLS}-card`)) renderCard(target);
+    else target.title = `${linkUrl(target)}\n${LINK_STATES[state].title}`;
   }
 
   /** 카드의 원문/결과 표시에 맞춰 아이콘·보조 문구·버튼 이름을 맞춘다. */
@@ -222,7 +242,8 @@
   /**
    * 디코딩 결과 요소를 만든다.
    * - 주소 결과(본문, linkify): 카드
-   * - 텍스트 결과: 클릭으로 원문/결과 전환. 링크 안에 있으면 클릭 전환 없이 툴팁만.
+   * - 텍스트 결과: 클릭하면 원문 말풍선. 링크 안에 있으면 클릭 없이 툴팁만.
+   *   글 속의 주소는 링크로 만든다(본문·댓글, linkify). 주소마다 카드로 나누지 않아 글의 줄과 순서가 그대로 남는다.
    */
   function makeDecoded(m, { linkify, inLink, koneSameTab }) {
     const span = document.createElement('span');
@@ -244,7 +265,13 @@
       span.setAttribute('aria-expanded', 'false');
     }
     span.title = tooltip(m, clickable);
-    span.textContent = m.text;
+    if (linkify && !inLink) {
+      for (const part of base64.splitLinks(m.text)) {
+        span.append(part.link ? makeAnchor(`${CLS}-link`, part.text, koneSameTab) : part.text);
+      }
+    } else {
+      span.textContent = m.text;
+    }
     return span;
   }
 
@@ -659,7 +686,7 @@
     }
 
     const span = target.closest(`.${CLS}[data-b64d-clickable]`);
-    if (!span) {
+    if (!span || target.closest(`a.${CLS}-link`)) { // 글 속의 링크는 주소만 연다
       closePopover();
       return;
     }
@@ -689,6 +716,6 @@
     root.addEventListener('resize', placePopover);
   }
 
-  const replacer = { decorateArea, decorateTextNode, reconcile, restoreAll, countAll, installClickHandler, setLinkState, icon };
+  const replacer = { decorateArea, decorateTextNode, reconcile, restoreAll, countAll, installClickHandler, linkTargets, linkUrl, setLinkState, icon };
   root.B64D = Object.assign(root.B64D || {}, { replacer });
 })(globalThis);

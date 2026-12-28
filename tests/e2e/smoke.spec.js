@@ -1548,6 +1548,61 @@ test.describe('링크 만료 표시', () => {
     await page.close();
   });
 
+  test('다른 글과 함께 인코딩된 주소도 링크가 되고 유효·만료가 표시된다', async () => {
+    const b64 = (text) => Buffer.from(text).toString('base64');
+    const mixed = `주소 ${URLS.dead}\n비밀번호: 1234`;
+    const several = `${URLS.alive}\n${URLS.other}\nhttps://kone.gg/s/e2e`;
+    const html = postFixtureHtml()
+      .replace(/(<p id="p-ko")/, `<p id="m-mixed">${b64(mixed)}</p><p id="m-several">${b64(several)}</p><p id="m-inlink"><a href="#x">${b64(mixed)}</a></p>\n$1`)
+      .replace('7JWI64WV7ZWY7IS47JqU</div>', `${b64(mixed)}</div>`);
+    const page = await open(ctx, html);
+    const links = (id_) => page.locator(`#${id_} .b64d-text a.b64d-link`);
+    /** 링크 뒤에 붙는 상태 글자 */
+    const state = (link) => link.evaluate((a) => getComputedStyle(a, '::after').content);
+
+    // 글은 그대로 두고 주소만 링크가 된다
+    await expect(links('m-mixed')).toHaveCount(1);
+    expect(await page.locator('#m-mixed').evaluate((p) => p.textContent)).toBe(mixed);
+    await expect(links('m-mixed')).toHaveAttribute('href', URLS.dead);
+    await expect(links('m-mixed')).toHaveAttribute('target', '_blank');
+    await expect(links('m-mixed')).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(links('m-several')).toHaveText([URLS.alive, URLS.other, 'https://kone.gg/s/e2e']);
+    // 이미 링크 안에 있으면 링크를 겹치지 않는다
+    await expect(page.locator('#m-inlink .b64d')).toHaveCount(1);
+    await expect(page.locator('#m-inlink a')).toHaveCount(1);
+
+    // 상태는 글자로 끼어들지 않고 표시만 된다
+    await expect.poll(() => state(links('m-mixed'))).toBe('"만료됨"');
+    await expect(links('m-mixed')).toHaveCSS('text-decoration-line', 'line-through');
+    await expect.poll(() => state(links('m-several').nth(0))).toBe('"유효"');
+    expect(await state(links('m-several').nth(1))).toBe('none');
+    expect(await page.locator('#m-mixed').evaluate((p) => p.textContent)).toBe(mixed);
+
+    // 링크를 누르면 새 탭이 열리고 원문 말풍선은 뜨지 않는다. 댓글이면 댓글 행의 클릭 처리로도 퍼지지 않는다
+    const comment = page.locator('#c-text a.b64d-link');
+    await page.evaluate(() => {
+      window.rowClicks = 0;
+      document.getElementById('post-comment').addEventListener('click', () => { window.rowClicks++; });
+    });
+    for (const link of [links('m-mixed'), comment]) {
+      const [tab] = await Promise.all([ctx.waitForEvent('page'), link.click()]);
+      await tab.close();
+      await expect(page.locator('.b64d-pop')).toHaveCount(0);
+    }
+    expect(await page.evaluate(() => window.rowClicks)).toBe(0);
+    // 나머지 글자를 누르면 지금까지처럼 원문이 나온다
+    await page.locator('#m-mixed .b64d').click({ position: { x: 8, y: 8 } });
+    await expect(page.locator('.b64d-pop-raw')).toHaveText(b64(mixed));
+    await page.keyboard.press('Escape');
+
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), theme === 'dark');
+      await page.locator('#m-several').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: test.info().outputPath(`links-in-text-${theme}.png`) });
+    }
+    await page.close();
+  });
+
   test('사이트 접근을 막으면 그 사이트에는 묻지 않고, 차례를 기다리는 동안 자동 디코딩을 끄면 남은 링크는 묻지 않는다', async () => {
     const popup = await ctx.newPage();
     await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
