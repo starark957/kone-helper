@@ -262,8 +262,11 @@ test('첫 페이지의 글 목록에서만 돌고, 다른 화면에 다녀오면
   }
   await expect(page.locator(LINE)).toHaveCount(0);
 
+  const renders = await page.evaluate(() => window.renders);
   await page.locator('#page-1').click();
   await expect(indicator()).toBeVisible();
+  // 돌아오면서 받는 목록에 새 글이 섞이지 않게, 다 그린 뒤에 올린다
+  await expect.poll(() => page.evaluate(() => window.renders)).toBeGreaterThan(renders);
   await expect(page.locator(LINE)).toHaveCount(0);
   post(16);
   await expect.poll(line).toEqual([[id(15), 'above']]);
