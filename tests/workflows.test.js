@@ -71,6 +71,9 @@ function step(file, job, name) {
   return s.script;
 }
 
+/** 이미 있는 초안을 만든 커밋 */
+const OLD_SHA = '0123456789abcdef0123456789abcdef01234567';
+
 /** 가짜 명령이 든 임시 폴더를 만들고 스크립트를 GitHub와 같은 bash -e로 실행한다. */
 function sandbox() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wf-'));
@@ -87,7 +90,8 @@ function sandbox() {
     '[ "$n" -ge "${FAKE_NPX_OK_AT:-1}" ]',
   ].join('\n'));
   fake('gh', [
-    // RELEASE_NOTES.md 내용 요청: FAKE_NOTES가 있으면 그 내용, 없으면 404처럼 실패
+    // RELEASE_NOTES.md 내용 요청: FAKE_NOTES가 있으면 그 내용, 없으면 404처럼 실패. 초안을 만든 예전 커밋(OLD_SHA)의 노트는 FAKE_OLD_NOTES
+    `case "$*" in *"contents/RELEASE_NOTES.md?ref=${OLD_SHA}"*) [ -n "\${FAKE_OLD_NOTES+x}" ] || exit 1; printf "%s" "$FAKE_OLD_NOTES"; exit 0 ;; esac`,
     'case "$*" in *contents/RELEASE_NOTES.md*) [ -n "${FAKE_NOTES+x}" ] || exit 1; printf "%s" "$FAKE_NOTES"; exit 0 ;; esac',
     'case "$1 $2" in',
     '  "api "*) [ -n "${FAKE_STATES:-}" ] && printf "%s\\n" "$FAKE_STATES"; exit 0 ;;',
@@ -313,6 +317,52 @@ test('release: 초안 노트는 RELEASE_NOTES.md에서 가져오고 자동 줄�
     assert.equal(r.code, 0, r.out);
     assert.match(r.calls[0], /^gh release edit v1\.2\.3 --target abc123 --notes-file /);
     assert.match(notesOf(r), /^- 고침\n\n- 커밋: abc123\n/);
+  } finally {
+    sb.cleanup();
+  }
+});
+
+test('release: 같은 버전이 다시 반영되면, 사용자가 고치지 않은 초안의 노트만 새로 쓴다', () => {
+  const script = step('release.yml', 'draft-release', '초안 Release 만들기·갱신');
+  const sb = sandbox();
+  const old = '# 1.2.3\n\n## 변경 사항\n- 고침\n\n### 알려진 한계\n- 없음\n';
+  const env = {
+    GH_REPO: 'o/r', VERSION: '1.2.3', SHA256: 'f00', FAKE_STATES: 'draft',
+    FAKE_OLD_NOTES: old, FAKE_NOTES: '# 1.2.3\n\n## 변경 사항\n- 고침\n- 하나 더 고침\n',
+  };
+  const auto = `- 커밋: ${OLD_SHA}\n- 스토어용 zip: Actions 실행 https://x/runs/1 의 artifact (SHA256 \`f00\`)\n`;
+  const written = `${old.replace('# 1.2.3\n\n', '')}\n${auto}`;
+  const refreshed = /^gh release edit v1\.2\.3 --target abc123 --notes-file (\S+)$/;
+  const kept = ['gh release edit v1.2.3 --target abc123'];
+  try {
+    // 워크플로가 쓴 그대로면 새 노트로 바꾼다. GitHub 화면에서 저장만 해도 줄바꿈이 CRLF가 된다
+    for (const body of [written, written.trimEnd(), written.replace(/\n/g, '\r\n')]) {
+      const r = sb.run(script, { ...env, FAKE_BODY: body });
+      assert.equal(r.code, 0, r.out);
+      assert.equal(r.calls.length, 1);
+      assert.match(r.calls[0], refreshed);
+      const notes = fs.readFileSync(refreshed.exec(r.calls[0])[1], 'utf8');
+      assert.match(notes, /^## 변경 사항\n- 고침\n- 하나 더 고침\n\n- 커밋: abc123\n- 스토어용 zip: /);
+    }
+
+    // 사용자가 한 줄이라도 고쳤거나, 어느 커밋의 노트인지 알 수 없으면 그대로 둔다
+    for (const [name, extra] of Object.entries({
+      '줄을 더함': { FAKE_BODY: `안내\n\n${written}` },
+      '줄을 지움': { FAKE_BODY: written.replace('- 없음\n', '') },
+      '자동 줄을 지움': { FAKE_BODY: written.replace(auto, '') },
+      '커밋 줄이 이상함': { FAKE_BODY: written.replace(OLD_SHA, 'x?ref=main') },
+      '예전 노트를 못 읽음': { FAKE_BODY: written, FAKE_OLD_NOTES: undefined },
+      '예전 노트가 다른 버전': { FAKE_BODY: written, FAKE_OLD_NOTES: old.replace('1.2.3', '1.2.2') },
+    })) {
+      const r = sb.run(script, { ...env, ...extra });
+      assert.equal(r.code, 0, `${name}: ${r.out}`);
+      assert.deepEqual(r.calls, kept, name);
+    }
+
+    // 새 노트를 읽지 못했으면 있던 노트를 지우지 않는다
+    const r = sb.run(script, { ...env, FAKE_BODY: written, FAKE_NOTES: undefined });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(r.calls, kept);
   } finally {
     sb.cleanup();
   }
