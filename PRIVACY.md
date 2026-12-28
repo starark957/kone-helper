@@ -1,6 +1,6 @@
 # 개인정보처리방침 (Privacy Policy)
 
-시행일: 2026-12-27
+시행일: 2026-12-28
 
 ## 한국어
 
@@ -8,12 +8,12 @@
 
 - **수집하는 정보:** 없습니다. 방문 기록, 페이지 내용, 개인 식별 정보 등 어떤 정보도 개발자가 수집하지 않습니다.
 - **처리 방식:** Base64 문장의 디코딩과 차단한 사용자의 글 숨기기, 메모 보이기는 모두 사용자의 브라우저 안에서만 이루어집니다. 글 목록의 작성자 ID도 코네 페이지가 이미 받은 응답에서 읽고, 따로 요청하지 않습니다. 아래의 "링크 만료 표시" 외에는 외부 서버로 어떤 데이터도 보내지 않습니다.
-- **링크 만료 표시:** 자동 디코딩이 켜져 있으면, 화면에 보이는 다운로드 링크가 남아 있는지 확인하려고 그 링크의 사이트(kio.ac, MEGA, transfer.it, PikPak, TeraBox, Pixeldrain, MediaFire, Google Drive)에 브라우저가 직접 접속합니다.
+- **링크 만료 표시:** 자동 디코딩과 링크 만료 표시가 켜져 있으면(기본값), 화면에 보이는 다운로드 링크가 남아 있는지 확인하려고 그 링크의 사이트(kio.ac, MEGA, transfer.it, PikPak, TeraBox, Pixeldrain, MediaFire, Google Drive)에 브라우저가 직접 접속합니다.
   - 이때 링크의 파일 ID가 전달되고, 보통의 웹 접속처럼 IP 주소와 브라우저 정보도 그 사이트에 보입니다. 쿠키와 보고 있던 페이지 주소, MEGA 링크의 복호화 키, 링크에 붙은 비밀번호는 보내지 않습니다.
   - 개발자의 서버는 거치지 않습니다. 확인 결과는 브라우저를 닫으면 지워지는 임시 저장소(`chrome.storage.session`)에만 둡니다.
-  - 팝업에서 자동 디코딩을 끄면 접속하지 않습니다. kio.ac, PikPak, TeraBox는 브라우저의 확장 프로그램 설정에서 사이트 접근을 막아도 접속하지 않습니다.
+  - 팝업에서 링크 만료 표시나 자동 디코딩을 끄면 접속하지 않습니다. kio.ac, PikPak, TeraBox는 브라우저의 확장 프로그램 설정에서 사이트 접근을 막아도 접속하지 않습니다.
 - **동작 범위:** kone.gg 페이지에서만 동작합니다. 다른 사이트의 내용은 링크 만료 표시를 위해 위 사이트들의 응답만 읽습니다.
-- **저장하는 정보:** 팝업에서 고른 설정(자동 디코딩 켜기·끄기, 디코딩 범위, 짧은 Base64 풀기, 링크 여는 방식, 디코딩 강조 색상, 흔적 없이 숨기기), 직접 차단한 코네 사용자의 ID·닉네임·차단한 시각, 직접 적은 메모와 메모 색, 그 대상의 ID·닉네임·적은 시각만 브라우저의 확장 저장소(`chrome.storage.sync`)에 저장합니다. 이 값은 브라우저 동기화 설정에 따라 사용자의 Google 계정에 동기화될 수 있으며, 개발자는 이 값에 접근할 수 없습니다. 차단을 해제하거나 메모를 지우면 그 항목은 저장소에서 지워집니다.
+- **저장하는 정보:** 팝업에서 고른 설정(자동 디코딩 켜기·끄기, 디코딩 범위, 짧은 Base64 풀기, 링크 여는 방식, 링크 만료 표시, 디코딩 강조 색상, 흔적 없이 숨기기), 직접 차단한 코네 사용자의 ID·닉네임·차단한 시각, 직접 적은 메모와 메모 색, 그 대상의 ID·닉네임·적은 시각만 브라우저의 확장 저장소(`chrome.storage.sync`)에 저장합니다. 이 값은 브라우저 동기화 설정에 따라 사용자의 Google 계정에 동기화될 수 있으며, 개발자는 이 값에 접근할 수 없습니다. 차단을 해제하거나 메모를 지우면 그 항목은 저장소에서 지워집니다.
 - **제3자 제공:** 개발자가 수집하는 정보가 없으므로 제공하거나 판매하는 정보도 없습니다. 링크 만료 표시를 위해 위 사이트들에 직접 접속하는 것이 유일한 외부 통신입니다.
 - **제한적 사용:** 사용자 데이터를 Chrome 웹 스토어 사용자 데이터 정책의 제한적 사용(Limited Use) 요건에 맞게 다룹니다. 링크의 파일 ID는 링크 만료 표시에만 쓰고, 광고나 신용도 판단에 쓰지 않습니다.
 
@@ -25,12 +25,12 @@
 
 - **Data collected:** None. The developer does not collect browsing history, page content, or personally identifiable information.
 - **Processing:** Decoding Base64, hiding posts from blocked users and showing your notes all happen locally in your browser. Author IDs in post lists are read from the response the Kone page has already received; no extra request is made. Apart from "link status" below, no data is sent to any external server.
-- **Link status:** While automatic decoding is on, your browser connects directly to the site of each download link visible on the page (kio.ac, MEGA, transfer.it, PikPak, TeraBox, Pixeldrain, MediaFire, Google Drive) to check whether it still exists.
+- **Link status:** While automatic decoding and link status are on (the default), your browser connects directly to the site of each download link visible on the page (kio.ac, MEGA, transfer.it, PikPak, TeraBox, Pixeldrain, MediaFire, Google Drive) to check whether it still exists.
   - The site receives the file ID in the link and, as with any web request, your IP address and browser information. Cookies, the address of the page you are viewing, MEGA decryption keys, and passwords attached to links are not sent.
   - Nothing passes through the developer's servers. Results are kept only in temporary storage (`chrome.storage.session`) that is cleared when the browser closes.
-  - No connection is made while automatic decoding is turned off in the popup. For kio.ac, PikPak, and TeraBox, you can also stop the connections by removing site access in the browser's extension settings.
+  - No connection is made while link status or automatic decoding is turned off in the popup. For kio.ac, PikPak, and TeraBox, you can also stop the connections by removing site access in the browser's extension settings.
 - **Scope:** The extension runs only on kone.gg pages. From other sites, it reads only the responses of the sites above, for link status.
-- **Stored data:** Only the options chosen in the popup (automatic decoding on/off, which areas to decode, short Base64, how links open, decoding highlight color, hiding blocked users without a trace), the ID, nickname and block time of the Kone users you chose to block, and the notes you write and their colors, with the ID, nickname and time of each are stored in the browser's extension storage (`chrome.storage.sync`). Depending on your browser sync settings it may be synced to your Google account; the developer has no access to it. Unblocking a user or deleting a note removes that entry from storage.
+- **Stored data:** Only the options chosen in the popup (automatic decoding on/off, which areas to decode, short Base64, how links open, link status, decoding highlight color, hiding blocked users without a trace), the ID, nickname and block time of the Kone users you chose to block, and the notes you write and their colors, with the ID, nickname and time of each are stored in the browser's extension storage (`chrome.storage.sync`). Depending on your browser sync settings it may be synced to your Google account; the developer has no access to it. Unblocking a user or deleting a note removes that entry from storage.
 - **Sharing:** Since the developer collects no data, none is shared or sold. The direct connections to the sites above for link status are the only external communication.
 - **Limited use:** The use of user data complies with the Chrome Web Store User Data Policy, including the Limited Use requirements. File IDs in links are used only for link status, never for advertising or creditworthiness.
 
