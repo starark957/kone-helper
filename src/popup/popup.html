@@ -15,10 +15,7 @@
   </header>
 
   <label class="card main-toggle">
-    <span class="text">
-      <span class="title">자동 디코딩</span>
-      <span class="desc">링크 사이트에 접속해 만료 여부도 확인합니다</span>
-    </span>
+    <span class="text"><span class="title">자동 디코딩</span></span>
     <span class="switch">
       <input type="checkbox" id="enabled">
       <span class="slider" aria-hidden="true"></span>
@@ -68,6 +65,14 @@
             <span class="desc">풀린 주소가 kone.gg면 새 탭을 열지 않습니다</span>
           </span>
           <span class="switch"><input type="checkbox" data-key="koneSameTab"><span class="slider" aria-hidden="true"></span></span>
+        </label>
+        <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
+        <label class="row">
+          <span class="text">
+            <span class="title">링크 만료 표시</span>
+            <span class="desc">링크 사이트에 접속해 만료 여부를 확인합니다</span>
+          </span>
+          <span class="switch"><input type="checkbox" data-key="linkStatus"><span class="slider" aria-hidden="true"></span></span>
         </label>
       </div>
     </section>
