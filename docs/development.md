@@ -14,7 +14,7 @@
     - 브랜치 이름(`release/<버전>`)과 버전이 같은지
     - `RELEASE_NOTES.md`의 첫 줄이 `# <버전>`이고 노트 내용이 있는지
   - Playwright 브라우저 설치는 러너 apt 저장소의 일시 오류에 대비해 3번까지 다시 시도합니다.
-- **배포:** `main`에 반영되면 Actions(`.github/workflows/release.yml`)가 테스트 뒤 zip을 만들어 그 실행의 artifact `kone-base64-decoder-<버전>`(90일 보관)으로 올리고, GitHub Release 초안 `v<버전>`을 만듭니다. 초안의 노트는 `RELEASE_NOTES.md`에서 첫 줄을 뺀 내용이고, 그 아래에 커밋과 스토어용 zip 줄이 붙습니다.
+- **배포:** `main`에 반영되면 Actions(`.github/workflows/release.yml`)가 테스트 뒤 zip을 만들어 그 실행의 artifact `kone-base64-decoder-<버전>`(90일 보관)으로 올리고, GitHub Release 초안 `v<버전>`을 만듭니다. 초안의 노트는 `RELEASE_NOTES.md`에서 첫 줄을 뺀 내용이고, 그 아래에 커밋과 스토어용 zip 줄이 붙습니다. 게시하기 전에 같은 버전을 다시 `main`에 반영하면 초안도 갱신되지만, 초안의 노트를 직접 고쳤다면 노트는 그대로 두고 대상 커밋만 바꿉니다.
   Release에는 zip을 붙이지 않습니다(불변 릴리스라 게시 뒤 첨부 파일을 뺄 수 없음). 초안을 게시할 때 태그가 생깁니다.
 - **스토어 자동 배포:** Release를 게시하면 Actions(`.github/workflows/store.yml`)가 그 태그로 다시 빌드·테스트한 zip을 Chrome 웹 스토어에 올리고 심사에 제출합니다. 승인되면 스토어가 자동으로 공개합니다.
   - 인증은 GitHub OIDC → Google Workload Identity Federation → 서비스 계정 가장으로 합니다. 저장소 secret이나 서비스 계정 키는 쓰지 않습니다.
