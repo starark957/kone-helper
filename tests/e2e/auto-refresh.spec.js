@@ -362,13 +362,14 @@ test('경계선은 30초 동안 보이다가 사라지고, 다른 탭을 보는 
 
   /** 경계선의 애니메이션. time을 주면 그 시각(ms)으로 옮긴다. */
   const fade = (time) =>
-    page.locator(LINE).evaluate((el, t) => {
+    page.locator(LINE).evaluate(async (el, t) => {
       const animation = el.getAnimations().find((a) => a.effect.getTiming().delay === 30_000);
       if (t !== undefined) animation.currentTime = t;
+      await animation.ready; // 멈추라고 한 뒤에도 실제로 멈출 때까지 한 프레임쯤 더 간다
       return { state: animation.playState, time: animation.currentTime };
     }, time);
 
-  await fade(29_000);
+  await fade(28_000);
   await setHidden(true);
   await expect.poll(async () => (await fade()).state).toBe('paused');
   const { time } = await fade();
@@ -384,7 +385,7 @@ test('경계선은 30초 동안 보이다가 사라지고, 다른 탭을 보는 
   // 사라진 뒤에도 다음 새 글에는 다시 생기고, 옮겨 갈 때마다 처음부터 센다
   post(16);
   await expect.poll(line).toEqual([[id(15), 'above']]);
-  await fade(29_000);
+  await fade(28_000);
   post(17);
   await expect.poll(line).toEqual([[id(16), 'above']]);
   expect((await fade()).time).toBeLessThan(10_000);
