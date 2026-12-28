@@ -49,6 +49,7 @@
   - 요청은 링크에서 뽑은 ID로 만든 정해진 주소로만 보냅니다. 페이지에 적힌 주소를 그대로 요청하지 않습니다.
   - kio.ac, PikPak, TeraBox는 응답을 다른 사이트에 열어 두지 않아 호스트 권한이 필요합니다. 기본으로 동작해야 하는 기능이라 필수 권한(`host_permissions`)으로 둡니다. 사이트를 더해 이 목록이 늘면, 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼집니다.
 - **스토어 자료:** 등록 문구와 개인정보 답변은 `store/listing.md`에 있습니다. 스크린샷과 홍보 타일은 `node scripts/store-shots.js`로 `store/images/`에 다시 만듭니다. 헤드리스 Chrome·Edge를 쓰고, 브라우저를 못 찾으면 `BROWSER` 환경 변수로 경로를 지정합니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 먼저 쓰고, 설치돼 있지 않으면 맑은 고딕을 씁니다.
+  - README의 자동 새로고침 GIF는 `node scripts/store-shots.js --frames <빈 폴더>`로 프레임을 찍고 `python scripts/refresh-gif.py <그 폴더>`로 묶어 만듭니다(Pillow 필요).
 - **아이콘:** `scripts/icons.html`을 브라우저로 열어 다시 그릴 수 있습니다(결과는 `icons/`).
 - **백업 파일:** 만들고 읽는 규칙은 `src/lib/backup.js`에 있습니다. 예전 버전이 읽을 수 없게 형식을 바꿀 때만 `FORMAT`을 올립니다.
   - 파일을 고르는 창이 뜨면 팝업이 닫히는 브라우저가 있어서, 가져오기는 팝업과 같은 화면을 탭(`popup.html?page#users`)으로 열어 거기서 합니다. `window.open`으로 연 탭에서는 `chrome.storage`를 쓸 수 없어서(2026-12-28, Playwright Chromium에서 확인) `chrome.tabs.create`로 엽니다.

@@ -2,6 +2,7 @@
 // store/shots.html의 장면을 헤드리스 Chromium(Edge·Chrome)으로 열어 찍는다. 외부 패키지 없이 Node 기본 기능만 쓴다.
 //   node scripts/store-shots.js            (브라우저 자동 탐색)
 //   BROWSER="C:\...\msedge.exe" node scripts/store-shots.js
+//   node scripts/store-shots.js --frames <빈 폴더>   (이미지 대신 자동 새로고침 GIF의 프레임. scripts/refresh-gif.py가 묶는다)
 'use strict';
 
 const fs = require('node:fs');
@@ -50,6 +51,11 @@ function findBrowser() {
   }
   throw new Error('Chromium 계열 브라우저를 찾지 못했습니다. BROWSER 환경 변수로 경로를 알려 주세요.');
 }
+
+/** GIF의 프레임 간격, 새 글이 올라오기 전의 시간, 전체 시간. 전체는 아이콘이 도는 시간(1.6초)의 배수라 이어서 반복된다. */
+const FRAME_MS = 50;
+const BEFORE_MS = 1600;
+const TOTAL_MS = 6400;
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
 
@@ -109,7 +115,30 @@ function cdp(wsUrl) {
   });
 }
 
+/** 애니메이션을 멈춰 두고 시각을 옮겨 가며 한 장씩 찍는다. 찍는 속도와 관계없이 실제 빠르기로 보인다. */
+async function captureFrames(page, clip, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  for (let t = 0, n = 0; t < TOTAL_MS; t += FRAME_MS, n++) {
+    await page.send('Runtime.evaluate', {
+      expression: `(async () => {
+        if (${t} === ${BEFORE_MS}) { __b64dAddPosts(); await new Promise((r) => setTimeout(r)); }
+        for (const a of document.getAnimations()) {
+          a.pause();
+          a.currentTime = a.effect.target.closest('.b64d-refresh') ? ${t} : ${t - BEFORE_MS};
+        }
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      })()`,
+      awaitPromise: true,
+    });
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip });
+    fs.writeFileSync(path.join(dir, `${String(n).padStart(3, '0')}.png`), Buffer.from(data, 'base64'));
+  }
+}
+
 async function main() {
+  const framesAt = process.argv.indexOf('--frames');
+  const framesDir = framesAt < 0 ? null : process.argv[framesAt + 1];
+  if (framesDir === undefined) throw new Error('--frames 뒤에 프레임을 넣을 폴더를 적어 주세요.');
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   const browser = findBrowser();
   const board = await serveBoard();
@@ -132,7 +161,7 @@ ${stub}`,
     });
     fs.mkdirSync(OUT, { recursive: true });
 
-    for (const s of SHOTS) {
+    for (const s of framesDir ? SHOTS.filter(({ board: b }) => b) : SHOTS) {
       const scale = s.scale ?? 1;
       const size = { width: s.w / scale, height: s.h / scale };
       await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: scale, mobile: false });
@@ -145,6 +174,10 @@ ${stub}`,
       await page.send('Page.navigate', { url: url.href });
       await loaded;
       await sleep(600); // 콘텐츠 스크립트 처리·폰트 로드
+      if (framesDir) {
+        await captureFrames(page, { x: 0, y: 0, ...size, scale: 1 }, framesDir);
+        continue;
+      }
       if (s.board) {
         const { result } = await page.send('Runtime.evaluate', {
           expression: `(async () => { __b64dAddPosts(); await new Promise((r) => setTimeout(r, 1500));

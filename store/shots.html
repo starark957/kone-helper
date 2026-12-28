@@ -148,6 +148,7 @@
 
       // 새 글은 store-shots.js가 __b64dAddPosts()로 올린다. 경계선과 펼치기는 확장이 한다.
       refresh: () => {
+        chrome.storage.sync.set({ refreshSeconds: 300 }); // GIF의 프레임을 찍는 동안 코네에 새 글을 묻지 않게 한다
         globalThis.__b64dAddPosts = () => document.getElementById('items').insertAdjacentHTML('afterbegin', [
           liveRow('번역', `${enc('달빛 우체국')} 1화`, '번역가B', '14:32'),
           liveRow('질문', '이 작가님 다음 작품 언제 나오나요?', '궁금이', '14:32'),
