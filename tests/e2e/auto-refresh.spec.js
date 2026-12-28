@@ -14,7 +14,7 @@ const LIST_URL = 'https://kone.gg/s/live';
 const LIST_API = 'https://api.kone.gg/v1/article/list';
 /** 확장의 1초를 이만큼으로 줄인다. */
 const SECOND_MS = 40;
-/** 기본 주기(10초) */
+/** 테스트에서 쓰는 주기(10초). 기본값(30초)은 기다리기에 길다. */
 const INTERVAL_MS = SECOND_MS * 10;
 /** 새로고침이 몇 번은 돌았을 시간 */
 const SOME_ROUNDS_MS = INTERVAL_MS * 4;
@@ -93,6 +93,7 @@ test.beforeEach(async () => {
   server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], requests: 0, times: [], fail: null, delay: 0, garbage: false };
   popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
+  await set({ refreshSeconds: 10 });
   page = await context.newPage();
 });
 
@@ -265,6 +266,7 @@ test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인�
   await open();
   await settle();
   await popup.bringToFront();
+  await popup.reload();
   await popup.locator('#tab-refresh').click();
   const seconds = popup.locator('#refresh-seconds');
   await expect(seconds).toHaveValue('10');
@@ -281,7 +283,7 @@ test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인�
   await expect.poll(line, { timeout: 3000 }).toEqual([[id(14), 'above']]);
   const from = server.requests;
   await page.waitForTimeout(INTERVAL_MS * 5);
-  expect(server.requests - from).toBeGreaterThan(5); // 기본 주기라면 많아야 5번
+  expect(server.requests - from).toBeGreaterThan(5); // 10초라면 많아야 5번
 
   await popup.reload();
   await expect(seconds).toHaveValue('5');
@@ -529,6 +531,58 @@ test('앞서 그만둔 확인의 늦은 답을 지금 확인의 답으로 받지
     return seen;
   }, SOME_ROUNDS_MS);
   expect(failed).toBe(false);
+});
+
+/** 글 n 위에서 ms 동안 마우스를 계속 움직인다. */
+async function wander(n, ms) {
+  const box = await page.locator(`[data-id="${id(n)}"]`).boundingBox();
+  for (let i = 0, end = Date.now() + ms; Date.now() < end; i++) {
+    await page.mouse.move(box.x + 20 + (i % 10), box.y + box.height / 2);
+    await page.waitForTimeout(20);
+  }
+}
+
+test('목록 위에서 마우스를 움직이는 동안은 목록을 밀지 않고, 멈추면 바로 보여 준다', async () => {
+  await open();
+  await settle();
+  const pointed = wander(13, SOME_ROUNDS_MS * 2);
+  post(15);
+  await pointed;
+  expect(await items()).not.toContain(id(15));
+  await expect.poll(line, { timeout: INTERVAL_MS * 3 }).toEqual([[id(14), 'above']]);
+});
+
+test('갤러리 보기에서 맨 위의 글이 흔적 없이 숨긴 글이어도, 마우스를 움직이는 동안 목록을 밀지 않는다', async () => {
+  await set({ blockNoTrace: true, 'block:fake_14': { nick: '가짜14', at: 1 } });
+  await open(`${LIST_URL}?gallery`);
+  await expect(page.locator(`[data-id="${id(14)}"]`)).toBeHidden();
+  await settle();
+  const pointed = wander(12, SOME_ROUNDS_MS);
+  post(16);
+  await pointed;
+  await expect(page.locator(`[data-id="${id(16)}"]`)).toHaveCount(0);
+  await expect.poll(line, { timeout: INTERVAL_MS * 3 }).toEqual([[id(13), 'above']]);
+});
+
+test('목록 밖에서 움직이거나 아래로 내려 읽는 중이면 기다리지 않는다', async () => {
+  await open();
+  await settle();
+  post(15);
+  const outside = (async () => {
+    for (let i = 0; i < 60; i++) {
+      await page.mouse.move(2 + (i % 2), 2);
+      await page.waitForTimeout(20);
+    }
+  })();
+  await expect.poll(line, { timeout: INTERVAL_MS * 3 }).toEqual([[id(14), 'above']]);
+  await outside;
+
+  // 맨 위의 글이 화면 밖에 있으면 브라우저가 보던 자리를 지킨다
+  await page.evaluate(() => scrollTo(0, document.querySelectorAll('#items > div')[4].getBoundingClientRect().top + scrollY));
+  const pointed = wander(9, SOME_ROUNDS_MS * 2);
+  post(16);
+  await expect.poll(line, { timeout: INTERVAL_MS * 4 }).toEqual([[id(15), 'above']]);
+  await pointed;
 });
 
 test('닉네임 메뉴가 열려 있는 동안은 기다린다', async () => {

@@ -38,6 +38,9 @@
     `${selectors.list.root} [role="checkbox"][aria-checked="true"]`,
   ].join(', ');
 
+  /** 목록 위에서 마우스가 이만큼 멈춰 있으면 글을 누르려는 것이 아니라고 본다. */
+  const AIM_MS = 3 * SECOND_MS;
+
   let options = { autoRefresh: false, refreshIndicator: false };
   /** content.js의 처리(디코딩, 차단, 메모). 새 행을 펼치기 전에 부른다. */
   let rescan = null;
@@ -57,6 +60,8 @@
   let lastPage = null;
   let timer = 0;
   let lastTry = 0;
+  /** 목록 위에서 마우스를 마지막으로 움직이거나 누른 시각. 목록을 벗어나면 0 */
+  let lastAim = 0;
   let failures = 0;
   /** 물어볼 요청을 찾지 못해 라우터에 바로 맡겼는지. 맡긴 뒤에도 찾지 못하면 응답을 읽지 못하는 것이다. */
   let blind = false;
@@ -201,8 +206,23 @@
     link.remove();
   }
 
+  /**
+   * 누르려던 글이 새 글에 밀려 다른 글을 누르지 않게 기다릴 시간(ms).
+   * 맨 위의 글이 화면 위로 지나갔으면 브라우저가 보던 자리를 지키므로(스크롤 앵커링) 기다리지 않는다.
+   */
+  function aimTime() {
+    const first = readRows().find(isShown);
+    if (!first || first.el.getBoundingClientRect().bottom <= 0) return 0;
+    return Math.max(0, lastAim + AIM_MS - Date.now());
+  }
+
+  function onPointer(e) {
+    lastAim = e.target instanceof Element && e.target.closest(selectors.list.root) ? Date.now() : 0;
+  }
+
   async function check() {
     timer = 0;
+    if (aimTime() > 0) return schedule(aimTime());
     lastTry = Date.now();
     // 주소만 바뀌고 행은 그대로였던 화면. 주소가 바뀐 직후에는 앞 화면의 행이 남아 있을 수 있어 여기서 읽는다.
     if (page !== here()) readList();
@@ -227,6 +247,7 @@
       setFailures(hasRows && !blind ? 0 : failures + 1);
       blind = hasRows;
     }
+    if (aimTime() > 0) return schedule(aimTime()); // 묻는 사이에 움직이기 시작했다
     refreshPage();
     update();
     return arm();
@@ -237,7 +258,12 @@
     timer = 0;
     if (running === null) return;
     const wait = Math.min(options.refreshSeconds * SECOND_MS * 2 ** failures, MAX_INTERVAL_MS);
-    timer = setTimeout(check, Math.max(0, lastTry + wait - Date.now()));
+    schedule(Math.max(0, lastTry + wait - Date.now()));
+  }
+
+  function schedule(ms) {
+    clearTimeout(timer);
+    timer = setTimeout(check, ms);
   }
 
   function setFailures(n) {
@@ -333,6 +359,8 @@
       setFailures(0);
       arm();
     });
+    document.addEventListener('pointermove', onPointer, { capture: true, passive: true });
+    document.addEventListener('pointerdown', onPointer, { capture: true, passive: true });
     root.addEventListener('popstate', postpone);
     root.addEventListener('submit', postpone, true);
     root.addEventListener('click', (e) => {

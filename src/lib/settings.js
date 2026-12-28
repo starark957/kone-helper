@@ -33,7 +33,7 @@
     /** 글 목록을 주기마다 확인해 새 글을 자동으로 보여 주기 */
     autoRefresh: true,
     /** 새 글을 확인하는 주기(초) */
-    refreshSeconds: 10,
+    refreshSeconds: 30,
     /** 자동 새로고침이 도는 동안 화면 왼쪽 아래에 도는 아이콘 보이기 */
     refreshIndicator: true,
   });

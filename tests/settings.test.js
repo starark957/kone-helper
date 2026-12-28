@@ -16,7 +16,7 @@ const DEFAULTS = {
   linkStatus: true,
   blockNoTrace: false,
   autoRefresh: true,
-  refreshSeconds: 10,
+  refreshSeconds: 30,
   refreshIndicator: true,
 };
 
@@ -70,7 +70,7 @@ test('색상은 정해진 이름만', () => {
 
 test('새로고침 주기는 정해진 값만, 팝업의 목록과 같다', () => {
   for (const n of settings.REFRESH_SECONDS) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, n);
-  for (const n of [0, 1, -5, 7, '30', null, Infinity]) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, 10);
+  for (const n of [0, 1, -5, 7, '30', null, Infinity]) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, 30);
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
   const options = [...html.matchAll(/<option value="(\d+)">(\d+)(초|분)</g)];
   assert.deepEqual(options.map((m) => Number(m[1])), settings.REFRESH_SECONDS);

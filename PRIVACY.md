@@ -12,7 +12,7 @@
   - 이때 링크의 파일 ID가 전달되고, 보통의 웹 접속처럼 IP 주소와 브라우저 정보도 그 사이트에 보입니다. 쿠키와 보고 있던 페이지 주소, MEGA 링크의 복호화 키, 링크에 붙은 비밀번호는 보내지 않습니다.
   - 개발자의 서버는 거치지 않습니다. 확인 결과는 브라우저를 닫으면 지워지는 임시 저장소(`chrome.storage.session`)에만 둡니다.
   - 팝업에서 링크 만료 표시나 자동 디코딩을 끄면 접속하지 않습니다. kio.ac, PikPak, TeraBox는 브라우저의 확장 프로그램 설정에서 사이트 접근을 막아도 접속하지 않습니다.
-- **글 목록 자동 새로고침:** 켜져 있으면(기본값), 게시판과 검색 결과의 첫 페이지를 보고 있는 동안 새 글이 있는지 팝업에서 고른 주기(5초~5분, 기본 10초)마다 코네(kone.gg)에 확인합니다.
+- **글 목록 자동 새로고침:** 켜져 있으면(기본값), 게시판과 검색 결과의 첫 페이지를 보고 있는 동안 새 글이 있는지 팝업에서 고른 주기(5초~5분, 기본 30초)마다 코네(kone.gg)에 확인합니다.
   - 코네 페이지가 목록을 받을 때 보낸 요청을 그대로 다시 보내거나, 페이지가 목록을 다시 받게 합니다. 그래서 페이지를 직접 새로고침할 때처럼 보고 있는 게시판이나 검색어, 코네의 쿠키(로그인 정보 포함), IP 주소와 브라우저 정보가 코네에 전달됩니다.
   - 코네가 아닌 곳에는 보내지 않습니다. 요청과 응답은 그 페이지가 열려 있는 동안만 메모리에 두고 저장하지 않습니다.
   - 다른 탭을 보는 동안에는 확인하지 않습니다. 팝업에서 글 목록 자동 새로고침을 끄면 확인하지 않습니다.
@@ -34,7 +34,7 @@
   - The site receives the file ID in the link and, as with any web request, your IP address and browser information. Cookies, the address of the page you are viewing, MEGA decryption keys, and passwords attached to links are not sent.
   - Nothing passes through the developer's servers. Results are kept only in temporary storage (`chrome.storage.session`) that is cleared when the browser closes.
   - No connection is made while link status or automatic decoding is turned off in the popup. For kio.ac, PikPak, and TeraBox, you can also stop the connections by removing site access in the browser's extension settings.
-- **Post list auto refresh:** While it is on (the default) and you are viewing the first page of a board or of search results, the extension checks Kone (kone.gg) for new posts at the interval chosen in the popup (5 seconds to 5 minutes, 10 seconds by default).
+- **Post list auto refresh:** While it is on (the default) and you are viewing the first page of a board or of search results, the extension checks Kone (kone.gg) for new posts at the interval chosen in the popup (5 seconds to 5 minutes, 30 seconds by default).
   - It repeats the request the Kone page sent to load the list, or has the page load the list again. As when you refresh the page yourself, Kone receives the board or search you are viewing, its own cookies (including your login), your IP address and browser information.
   - Nothing is sent anywhere other than Kone. The request and the response are kept only in memory while the page is open and are not stored.
   - No check is made while you are viewing another tab, or while post list auto refresh is turned off in the popup.

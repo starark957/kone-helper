@@ -34,7 +34,7 @@
       div.innerHTML = `<a class="group/article" href="/s/live/${id}">
         <div class="md:block"><div title="${title}" class="md:grid"><div class="min-w-0"><div class="flex items-center gap-1"><span class="text-ellipsis">${title}</span></div></div>
         <div class="flex min-w-0"><div class="shrink-0"><span class="align-middle">${author}</span></div></div></div></div></a>`;
-      return div;
+      return location.search.includes('gallery') ? div.firstElementChild : div; // 갤러리 보기에서는 행이 링크 자신이다
     }
 
     function render(rows) {
