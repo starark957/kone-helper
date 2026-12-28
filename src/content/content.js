@@ -9,6 +9,8 @@
   const THROTTLE_MS = 200;
   /** 마지막 처리가 이보다 빨랐으면 기다리지 않고 바로 처리한다(화면에 원문이 한 번도 안 보이게) */
   const CHEAP_SCAN_MS = 8;
+  /** 페이지를 다 받은 뒤에도 준비 신호(selectors.hydrated)가 없으면 이만큼 더 기다렸다가 시작한다 */
+  const HYDRATION_GRACE_MS = 2000;
 
   let current = settings.normalize(undefined);
   /** 차단한 사용자 색인 */
@@ -176,7 +178,34 @@
     });
   }
 
-  // 페이지 프레임워크(SvelteKit)의 하이드레이션이 끝난 뒤 시작한다.
-  if (document.readyState === 'complete') start();
-  else root.addEventListener('load', start, { once: true });
+  /**
+   * 페이지 프레임워크(SvelteKit)의 하이드레이션이 끝나면 cb를 한 번 부른다. 그 전에 글자를 바꾸면 페이지가 그린 것과 어긋난다.
+   * load는 기준이 못 된다: 느린 이미지 하나에도 늦어지고, 빠를 때는 하이드레이션보다 먼저 온다.
+   * 코네가 바뀌어 준비 신호가 없어지면 load를 기준으로 시작한다.
+   */
+  function whenHydrated(cb) {
+    const ready = () => document.querySelector(selectors.hydrated) !== null;
+    if (ready()) {
+      cb();
+      return;
+    }
+    let grace = 0;
+    const waitGrace = () => {
+      grace = setTimeout(finish, HYDRATION_GRACE_MS);
+    };
+    const waiter = new MutationObserver(() => {
+      if (ready()) finish();
+    });
+    function finish() {
+      waiter.disconnect();
+      root.removeEventListener('load', waitGrace);
+      clearTimeout(grace);
+      cb();
+    }
+    waiter.observe(document.documentElement, { childList: true, subtree: true });
+    if (document.readyState === 'complete') waitGrace();
+    else root.addEventListener('load', waitGrace, { once: true });
+  }
+
+  whenHydrated(start);
 })(globalThis);
