@@ -55,6 +55,11 @@
     .text-ellipsis { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .who, .when { color: #6b7280; font-size: 13.5px; }
     .md\:hidden { display: none; }
+    /* 닉네임 옆의 메모가 들어가게 작성자 칸을 넓힌다 */
+    .wide .head, .wide a.row > div > div[title] { grid-template-columns: 76px minmax(0, 1fr) 190px 50px; }
+    /* 코네처럼 구분선을 행 바깥에 둔다. 행에 있으면 차단한 글의 선도 함께 숨는다. */
+    .wide a.row { border-bottom: 0; }
+    .wide #items > div { border-bottom: 1px solid #eef0f3; }
     /* 새로고침 표시는 창의 왼쪽 아래에 나온다. 설명 칸(380px의 0.8배)이 아니라 페이지 쪽에 보이게 옮긴다. */
     .b64d-refresh { margin-left: 304px; }
 
@@ -164,6 +169,32 @@
             liveRow('번역', `${enc('비 오는 날의 편지')} 완결`, '번역가B', '11:52'),
             liveRow('번역', `${enc('작은 서점 이야기')} 3화`, '번역가A', '11.27'),
           ].join('') + '</div></div></div>';
+      },
+
+      // README의 대표 이미지: 새 글, 메모, 차단, 디코딩이 한 화면에 보인다
+      overview: () => {
+        const at = Date.now();
+        chrome.storage.sync.set({
+          'memonick:번역가A': { text: '번역 꼼꼼함', color: '#60bb83', at },
+          'memonick:정리왕': { text: '자료 정리 잘함', at },
+          'blocknick:지나가던': { at },
+        });
+        const userRow = (cat, title, who, when) => liveRow(cat, title, who, when)
+          .replace(`<div class="who">${who}</div>`, `<div class="who flex min-w-0"><span class="align-middle">${who}</span></div>`);
+        globalThis.__b64dAddPosts = () => document.getElementById('items').insertAdjacentHTML('afterbegin', [
+          userRow('질문', '이 작가님 다음 작품 언제 나오나요?', '궁금이', '14:32'),
+          userRow('번역', `[번역] ${enc('여름밤 단편 모음')} 2화`, '번역가A', '14:31'),
+        ].join(''));
+        return caption('코네를<br>더 편하게', '새 글은 저절로 나타나고, Base64는 읽을 수 있는 글로 바뀝니다. 닉네임 옆에 메모를 남기고, 보고 싶지 않은 글은 가립니다.')
+          + `<div class="wide">${listHead}<div id="post-list"><div id="items">`
+          + [
+            userRow('잡담', '주말 동안 읽을 작품 추천 받아요', '책벌레', '14:18'),
+            userRow('자료', `${enc('겨울 정원')} 등장인물 정리`, '정리왕', '13:55'),
+            userRow('잡담', '가려지는 글', '지나가던', '13:40'),
+            userRow('번역', `[번역] ${enc('여름밤 단편 모음')} 1화`, '번역가A', '12:27'),
+            userRow('번역', `${enc('비 오는 날의 편지')} 완결`, '번역가B', '11:52'),
+            userRow('질문', `${enc('이 작품 원제 아시는 분?')}`, '궁금이', '11.27'),
+          ].join('') + '</div></div></div></div>';
       },
 
       dark: () => caption('풀 곳과 색을<br>내 마음대로', '팝업에서 바꾸면 열린 탭에 바로 적용됩니다. 코네의 다크 모드에도 맞춥니다.')
