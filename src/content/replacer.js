@@ -9,7 +9,7 @@
   const CODE_INSIDE = 'code, pre, kbd, samp';
 
   /**
-   * 치환한 원래 텍스트 노드(앞부분으로 남김) → { prefix, parts }.
+   * 치환한 원래 텍스트 노드(앞부분으로 남김) → { before, prefix, parts }. before는 치환하기 전의 전체 내용이다.
    * 프레임워크가 그 노드의 내용만 바꾸면(prefix와 달라지면) 확장이 붙인 뒷부분(parts)이
    * 예전 내용으로 남으므로, 다음 처리 때 걷어내고 다시 처리한다.
    */
@@ -264,6 +264,7 @@
       return 0;
     }
     const inLink = !!node.parentElement.closest('a');
+    const before = node.data;
     const parts = [];
     for (let i = matches.length - 1; i >= 0; i--) {
       const m = matches[i];
@@ -279,7 +280,7 @@
       parts.push(decorated);
     }
     checked.set(node, node.data);
-    tracked.set(node, { prefix: node.data, parts });
+    tracked.set(node, { before, prefix: node.data, parts });
     return matches.length;
   }
 
@@ -463,6 +464,13 @@
     return bundle.entries.some((e) => !e.node.isConnected || e.node.data !== e.after);
   }
 
+  /** 원래 노드 뒤에 붙인 부분(결과 요소와 뒷글자)을 걷어낸다. 걷어낸 개수를 돌려준다. */
+  function removeParts(rec) {
+    const attached = rec.parts.filter((part) => part.isConnected);
+    for (const part of attached) part.remove();
+    return attached.length;
+  }
+
   /**
    * 프레임워크가 내용을 바꾼 원래 노드의 예전 뒷부분을 걷어낸다. 걷어낸 개수를 돌려준다.
    * 묶음은 노드 하나라도 바뀌었으면 묶음 전체를 되돌린다.
@@ -481,12 +489,7 @@
       if (!node.isConnected) {
         tracked.delete(node);
       } else if (node.data !== rec.prefix) {
-        for (const part of rec.parts) {
-          if (part.isConnected) {
-            part.remove();
-            removed++;
-          }
-        }
+        removed += removeParts(rec);
         tracked.delete(node);
       }
     }
@@ -512,6 +515,13 @@
     // 묶음은 여러 줄 원문을 한 텍스트 노드로 넣지 않고, 기록한 노드의 내용을 되돌린다.
     for (const bundle of [...bundles]) revertBundle(bundle);
     bundled.clear();
+    // 원래 노드에 내용을 통째로 돌려준다. 원문을 새 노드로 남기면, 프레임워크가 원래 노드의 내용만 바꿀 때 그 글자가 뒤에 남는다.
+    for (const [node, rec] of tracked) {
+      if (!node.isConnected) continue;
+      removeParts(rec);
+      if (node.data === rec.prefix) node.data = rec.before; // 프레임워크가 이미 바꾼 내용은 덮어쓰지 않는다
+    }
+    // 원래 노드가 문서에서 떨어져 나가고 결과만 남은 경우
     for (const el of scope.querySelectorAll(`.${CLS}`)) {
       el.replaceWith(document.createTextNode(el.dataset.b64dOriginal || ''));
     }
