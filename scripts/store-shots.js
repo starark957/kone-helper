@@ -17,19 +17,18 @@ const OUT = path.join(ROOT, 'store', 'images');
 const PORT = 9333;
 
 /**
- * 장면: 스크린샷 1280×800 7장(스토어에 올릴 5장은 store/listing.md에 있다), 작은 홍보 타일 440×280 1장.
+ * 장면: 한 장에 기능 하나를 보이는 스크린샷 1280×800 5장, 로고와 한 줄만 있는 작은 홍보 타일 440×280과 README 배너.
  * w·h는 이미지 크기이고, scale이 있으면 그만큼 작게 그려 키워 찍는다.
  * board가 있으면 게시판 주소로 열고, 새 글을 올려 자동 새로고침이 펼친 모습을 찍는다.
  */
 const SHOTS = [
-  { scene: 'post', file: 'screenshot-1-post.jpg', w: 1280, h: 800, scale: 1.25, click: '[data-b64d-clickable]', clickIndex: 3 },
+  { scene: 'post', file: 'screenshot-1-post.jpg', w: 1280, h: 800, scale: 1.25, click: '[data-b64d-clickable]', clickIndex: 2 },
   { scene: 'list', file: 'screenshot-2-list.jpg', w: 1280, h: 800, scale: 1.25 },
   { scene: 'refresh', file: 'screenshot-3-refresh.jpg', w: 1280, h: 800, scale: 1.25, board: true },
   { scene: 'links', file: 'screenshot-4-links.jpg', w: 1280, h: 800, scale: 1.25 },
   { scene: 'users', file: 'screenshot-5-users.jpg', w: 1280, h: 800, scale: 1.25, rightClick: '#comment-9002 a' },
-  { scene: 'overview', file: 'overview.jpg', w: 1280, h: 800, scale: 1.25, board: true },
-  { scene: 'dark', file: 'settings-dark.jpg', w: 1280, h: 800, dark: true, click: '.b64d-toggle', clickIndex: 0 },
   { scene: 'tile', file: 'promo-small-440x280.jpg', w: 440, h: 280 },
+  { scene: 'banner', file: 'banner.jpg', w: 1280, h: 400, scale: 1.6 },
 ];
 
 function findBrowser() {
@@ -140,7 +139,6 @@ async function main() {
   const framesAt = process.argv.indexOf('--frames');
   const framesDir = framesAt < 0 ? null : process.argv[framesAt + 1];
   if (framesDir === undefined) throw new Error('--frames 뒤에 프레임을 넣을 폴더를 적어 주세요.');
-  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   const browser = findBrowser();
   const board = await serveBoard();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'b64d-shots-'));
@@ -154,21 +152,12 @@ async function main() {
     const page = await cdp(await connect());
     await page.send('Page.enable');
     await page.send('Runtime.enable');
-    // 팝업 iframe에도 가짜 chrome.* 를 넣는다 (모든 프레임에서 문서보다 먼저 실행됨)
-    const stub = fs.readFileSync(path.join(ROOT, 'store', 'chrome-stub.js'), 'utf8');
-    await page.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: `globalThis.__b64dVersion = ${JSON.stringify(manifest.version)};
-${stub}`,
-    });
     fs.mkdirSync(OUT, { recursive: true });
 
     for (const s of framesDir ? SHOTS.filter(({ scene }) => scene === 'refresh') : SHOTS) {
       const scale = s.scale ?? 1;
       const size = { width: s.w / scale, height: s.h / scale };
       await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: scale, mobile: false });
-      await page.send('Emulation.setEmulatedMedia', {
-        features: [{ name: 'prefers-color-scheme', value: s.dark ? 'dark' : 'light' }],
-      });
       const url = s.board ? new URL(`http://127.0.0.1:${board.address().port}/s/example`) : pathToFileURL(path.join(ROOT, 'store', 'shots.html'));
       url.search = `?scene=${s.scene}`;
       const loaded = page.once('Page.loadEventFired');
