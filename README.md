@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icons/icon-128.png" width="96" height="96" alt="Kone Helper 아이콘">
+<img src="store/images/banner.jpg" alt="Kone Helper, 코네를 더 편하게">
 
 # Kone Helper
 
@@ -11,8 +11,6 @@
 Chrome, Edge, 삼성 인터넷 등 PC용 Chromium 계열 브라우저에서 쓸 수 있습니다.
 
 </div>
-
-![새 글, 메모, 차단, 풀린 Base64가 한 번에 보이는 코네 글 목록](store/images/overview.jpg)
 
 설치하면 코네 페이지에서 바로 동작합니다. 자동 새로고침, 디코딩, 링크 확인은 설정에서 따로 끌 수 있습니다.
 
@@ -88,8 +86,6 @@ Chrome, Edge, 삼성 인터넷 등 PC용 Chromium 계열 브라우저에서 쓸 
 | 새로고침 | 새로고침 표시 | 화면 왼쪽 아래에 도는 아이콘을 보입니다. | 켜짐 |
 
 코네 안에 보이는 카드와 메뉴는 코네의 라이트·다크 모드를 따르고, 설정 팝업은 브라우저나 운영체제의 테마를 따릅니다.
-
-![다크 모드 게시물과 설정 팝업 화면](store/images/settings-dark.jpg)
 
 ## 개인정보와 권한
 

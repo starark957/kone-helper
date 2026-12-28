@@ -11,27 +11,22 @@
     html, body { margin: 0; }
     /* 왼쪽은 설명, 오른쪽은 확장이 동작하는 페이지. 오른쪽 화면은 작은 미리 보기에서도 읽히게 키운다. */
     body {
-      display: flex; width: 1280px; height: 800px; overflow: hidden;
+      display: flex; width: 1024px; height: 640px; overflow: hidden;
       font: 15px/1.6 Pretendard, 'Malgun Gothic', system-ui, sans-serif;
       background: #fff; color: #1f2328;
     }
-    .caption { flex: none; width: 380px; padding: 56px 40px; background: #16181d; color: #fff; word-break: keep-all; }
+    .caption { zoom: 0.8; flex: none; width: 380px; padding: 56px 40px; background: #16181d; color: #fff; word-break: keep-all; }
     .caption .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; }
     .caption .brand img { width: 32px; height: 32px; }
     .caption h2 { margin: 150px 0 0; font-size: 42px; line-height: 1.28; font-weight: 700; letter-spacing: -1px; }
     .caption p { margin: 22px 0 0; font-size: 19px; line-height: 1.6; color: #b6bdc8; }
     .page { position: relative; flex: 1; min-width: 0; padding: 36px 40px 0; }
-    /* 밝은 장면은 1024×640으로 그려 1.25배로 찍는다(store-shots.js의 scale). 설명 칸은 어두운 장면과 같은 크기로 보이게 줄인다. */
-    html:not(.dark) body { width: 1024px; height: 640px; }
-    html:not(.dark) .caption { zoom: 0.8; }
+    /* 밝은 장면은 1024×640으로 그려 1.25배로 찍는다(store-shots.js의 scale). 설명 칸은 그만큼 줄여 그린다. */
 
     /* 게시물 */
     #post-article header h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.4; }
     .meta { color: #6b7280; font-size: 13px; padding-bottom: 14px; border-bottom: 1px solid #e5e7eb; margin-bottom: 18px; }
     .article-prose p { margin: 0 0 14px; font-size: 16px; }
-    .article-prose table { border-collapse: collapse; margin-top: 4px; }
-    .article-prose td { border: 1px solid #e5e7eb; padding: 8px 14px; font-size: 15px; }
-    .article-prose td:first-child { background: #f6f8fa; font-weight: 600; }
 
     /* 댓글 (코네 댓글 블록 구조를 본뜸: [id^="comment-"] .max-w-full > .whitespace-pre-wrap) */
     #post-comment { margin-top: 22px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
@@ -55,37 +50,14 @@
     .text-ellipsis { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .who, .when { color: #6b7280; font-size: 13.5px; }
     .md\:hidden { display: none; }
-    /* 닉네임 옆의 메모가 들어가게 작성자 칸을 넓힌다 */
-    .wide .head, .wide a.row > div > div[title] { grid-template-columns: 76px minmax(0, 1fr) 190px 50px; }
-    /* 코네처럼 구분선을 행 바깥에 둔다. 행에 있으면 차단한 글의 선도 함께 숨는다. */
-    .wide a.row { border-bottom: 0; }
-    .wide #items > div { border-bottom: 1px solid #eef0f3; }
     /* 새로고침 표시는 창의 왼쪽 아래에 나온다. 설명 칸(380px의 0.8배)이 아니라 페이지 쪽에 보이게 옮긴다. */
     .b64d-refresh { margin-left: 304px; }
 
-    /* 다크 장면 */
-    html.dark body { background: #0b0b0c; color: #e4e4e7; }
-    html.dark .caption { box-shadow: 1px 0 0 #2a2e35; }
-    html.dark .meta { border-color: #27272a; color: #9198a1; }
-    html.dark .article-prose td { border-color: #27272a; }
-    html.dark .article-prose td:first-child { background: #18181b; }
-
-    /* 팝업(확장 아이콘을 눌렀을 때) */
-    .popup {
-      position: absolute; top: 24px; right: 24px; width: 360px; height: 483px; border: 0;
-      border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.12);
-    }
-    html.dark .page { zoom: 1.2; }
-    html.dark .popup { zoom: 0.8333; }
-    html.dark #post-article { width: 372px; }
-
-    /* 홍보 타일 440×280 */
-    html.dark body.tile { display: block; width: 440px; height: 280px; padding: 34px 32px; background: #16181d; color: #fff; }
-    .tile .brand { display: flex; align-items: center; gap: 14px; }
-    .tile .brand img { width: 52px; height: 52px; }
-    .tile h1 { margin: 0; font-size: 34px; line-height: 1; letter-spacing: -1px; }
-    .tile .raw { margin: 34px 0 10px; font: 17px/1.4 Consolas, 'DejaVu Sans Mono', monospace; color: #7d8794; white-space: nowrap; }
-    .tile .article-prose p { margin: 0; font-size: 34px; line-height: 1.45; font-weight: 700; letter-spacing: -0.5px; }
+    /* 브랜드 이미지(홍보 타일, README 배너): 로고와 한 줄만 둔다. 기능을 적지 않아 기능이 늘어도 다시 만들지 않는다. */
+    body.cover { width: 100vw; height: 100vh; flex-direction: column; align-items: center; justify-content: center; background: #16181d; color: #fff; }
+    .cover .brand { display: flex; align-items: center; gap: 14px; font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -0.5px; }
+    .cover .brand img { width: 56px; height: 56px; }
+    .cover p { margin: 18px 0 0; font-size: 21px; line-height: 1.4; color: #b6bdc8; }
   </style>
 </head>
 <body>
@@ -124,94 +96,58 @@
     /** 자동 새로고침이 찾는 목록의 행(selectors.list.row) */
     const liveRow = (...args) => `<div>${row(...args).replace('class="row"', 'class="row group/article"')}</div>`;
 
+    const cover = () => '<div class="brand"><img src="../icons/icon-128.png" alt="">Kone Helper</div><p>코네를 더 편하게</p>';
+
+    // 스크린샷은 한 장에 기능 하나만 보인다. 다른 기능의 모습을 섞지 않아야 기능이 바뀔 때 그 한 장만 다시 만든다.
     const scenes = {
-      post: () => caption('Base64를<br>읽을 수 있는 글로', '게시물을 열면 제목, 본문, 댓글의 Base64를 자동으로 풉니다. 주소는 바로 열 수 있는 카드가 되고, 풀린 글을 누르면 원문이 보입니다.')
+      post: () => caption('Base64를<br>읽을 수 있는 글로', '게시물을 열면 자동으로 풀립니다.')
         + post({
           title: `[번역] ${enc('여름밤 단편 모음')} 1화`,
           body: `<p>원본 링크: ${enc('https://example.com/stories/summer-night')}</p>
-            <p>작가 후기: ${enc('끝까지 읽어 주셔서 감사합니다! 다음 화도 금방 올릴게요.')}</p>
-            <table><tr><td>판매처</td><td>${enc('C')}</td></tr><tr><td>분량</td><td>약 2만 자</td></tr></table>`,
+            <p>작가 후기: ${enc('끝까지 읽어 주셔서 감사합니다! 다음 화도 금방 올릴게요.')}</p>`,
         }) + comments([
-          ['책벌레', '25분 전', '이번 화도 잘 읽었습니다'],
           ['지나가던', '12분 전', `${enc('번역 감사합니다! 2화도 기다릴게요')}`],
         ]) + '</div>',
 
-      list: () => caption('글 목록의<br>제목까지', '게시판, 검색 결과, 홈 화면, 프로필에서 제목을 미리 풀어 둡니다. 열어 보지 않아도 어떤 글인지 압니다.')
+      list: () => caption('글 목록의<br>제목까지', '열어 보지 않아도 어떤 글인지 압니다.')
         + listHead
         + [
           row('번역', `[번역] ${enc('여름밤 단편 모음')} 1화`, '번역가A', '11.27'),
           row('번역', `${enc('비 오는 날의 편지')} 완결`, '번역가B', '11.27'),
-          row('자료', `판매처 ${enc('C')} 정리`, '정리왕', '11.26'),
           row('잡담', '오늘 올라온 신작 목록 공유합니다', '지나가던', '11.26'),
           row('번역', `${enc('작은 서점 이야기')} 3화`, '번역가A', '11.25'),
           row('질문', `${enc('이 작품 원제 아시는 분?')}`, '궁금이', '11.25'),
           row('잡담', '주말 동안 읽을 작품 추천 받아요', '책벌레', '11.24'),
           row('번역', `[번역] ${enc('겨울 정원')} 외전`, '번역가C', '11.24'),
-          row('자료', `${enc('겨울 정원')} 등장인물 정리`, '정리왕', '11.23'),
-          row('번역', `${enc('골목 끝 사진관')} 1화`, '번역가B', '11.23'),
         ].join('') + '</div>',
 
       // 새 글은 store-shots.js가 __b64dAddPosts()로 올린다. 경계선과 펼치기는 확장이 한다.
       refresh: () => {
         chrome.storage.sync.set({ refreshSeconds: 300 }); // GIF의 프레임을 찍는 동안 코네에 새 글을 묻지 않게 한다
         globalThis.__b64dAddPosts = () => document.getElementById('items').insertAdjacentHTML('afterbegin', [
-          liveRow('번역', `${enc('달빛 우체국')} 1화`, '번역가B', '14:32'),
+          liveRow('번역', '달빛 우체국 1화', '번역가B', '14:32'),
           liveRow('질문', '이 작가님 다음 작품 언제 나오나요?', '궁금이', '14:32'),
-          liveRow('번역', `[번역] ${enc('여름밤 단편 모음')} 2화`, '번역가A', '14:31'),
+          liveRow('번역', '[번역] 여름밤 단편 모음 2화', '번역가A', '14:31'),
         ].join(''));
-        return caption('새 글이<br>저절로', '게시판을 열어 두면 새로고침하지 않아도 새 글이 목록 위에 펼쳐집니다. 빨간 선 위가 새로 올라온 글입니다.')
+        return caption('새 글이<br>저절로', '새로고침하지 않아도 새 글이 목록 위에 나타납니다.')
           + listHead + '<div id="post-list"><div id="items">'
           + [
             liveRow('잡담', '오늘 올라온 신작 목록 공유합니다', '지나가던', '14:18'),
-            liveRow('번역', `[번역] ${enc('여름밤 단편 모음')} 1화`, '번역가A', '13:55'),
-            liveRow('자료', `${enc('겨울 정원')} 등장인물 정리`, '정리왕', '13:40'),
+            liveRow('번역', '[번역] 여름밤 단편 모음 1화', '번역가A', '13:55'),
+            liveRow('자료', '겨울 정원 등장인물 정리', '정리왕', '13:40'),
             liveRow('잡담', '주말 동안 읽을 작품 추천 받아요', '책벌레', '12:27'),
-            liveRow('번역', `${enc('비 오는 날의 편지')} 완결`, '번역가B', '11:52'),
-            liveRow('번역', `${enc('작은 서점 이야기')} 3화`, '번역가A', '11.27'),
+            liveRow('번역', '비 오는 날의 편지 완결', '번역가B', '11:52'),
+            liveRow('번역', '작은 서점 이야기 3화', '번역가A', '11.27'),
           ].join('') + '</div></div></div>';
       },
-
-      // README의 대표 이미지: 새 글, 메모, 차단, 디코딩이 한 화면에 보인다
-      overview: () => {
-        const at = Date.now();
-        chrome.storage.sync.set({
-          'memonick:번역가A': { text: '번역 꼼꼼함', color: '#60bb83', at },
-          'memonick:정리왕': { text: '자료 정리 잘함', at },
-          'blocknick:지나가던': { at },
-        });
-        const userRow = (cat, title, who, when) => liveRow(cat, title, who, when)
-          .replace(`<div class="who">${who}</div>`, `<div class="who flex min-w-0"><span class="align-middle">${who}</span></div>`);
-        globalThis.__b64dAddPosts = () => document.getElementById('items').insertAdjacentHTML('afterbegin', [
-          userRow('질문', '이 작가님 다음 작품 언제 나오나요?', '궁금이', '14:32'),
-          userRow('번역', `[번역] ${enc('여름밤 단편 모음')} 2화`, '번역가A', '14:31'),
-        ].join(''));
-        return caption('코네를<br>더 편하게', '새 글은 저절로 나타나고, Base64는 읽을 수 있는 글로 바뀝니다. 닉네임 옆에 메모를 남기고, 보고 싶지 않은 글은 가립니다.')
-          + `<div class="wide">${listHead}<div id="post-list"><div id="items">`
-          + [
-            userRow('잡담', '주말 동안 읽을 작품 추천 받아요', '책벌레', '14:18'),
-            userRow('자료', `${enc('겨울 정원')} 등장인물 정리`, '정리왕', '13:55'),
-            userRow('잡담', '가려지는 글', '지나가던', '13:40'),
-            userRow('번역', `[번역] ${enc('여름밤 단편 모음')} 1화`, '번역가A', '12:27'),
-            userRow('번역', `${enc('비 오는 날의 편지')} 완결`, '번역가B', '11:52'),
-            userRow('질문', `${enc('이 작품 원제 아시는 분?')}`, '궁금이', '11.27'),
-          ].join('') + '</div></div></div></div>';
-      },
-
-      dark: () => caption('풀 곳과 색을<br>내 마음대로', '팝업에서 바꾸면 열린 탭에 바로 적용됩니다. 코네의 다크 모드에도 맞춥니다.')
-        + post({
-          title: `[번역] ${enc('비 오는 날의 편지')} 완결`,
-          body: `<p>원본 링크: ${enc('https://example.com/stories/rainy-letter')}</p>
-            <p>다운로드: ${enc('https://example.com/files/rainy-letter.zip')}</p>
-            <p>역자 한마디: ${enc('오래 기다리셨습니다. 마지막 화입니다.')}</p>`,
-        }) + '<iframe class="popup" src="../src/popup/popup.html"></iframe></div>',
 
       links: () => {
         const links = ['https://kio.ac/c/example-summer-night', 'https://mega.nz/folder/EXAMPLE1', 'https://pixeldrain.com/u/example1'];
         globalThis.__b64dLinks = { [links[0]]: 'alive', [links[1]]: 'dead', [links[2]]: 'alive' };
-        return caption('만료된 링크를<br>누르기 전에', '남아 있는 다운로드 링크에는 초록 체크, 만료된 링크에는 빨간 카드가 보입니다. 확인할 때 그 링크의 사이트에 접속합니다.')
+        return caption('만료된 링크를<br>누르기 전에', '파일이 남아 있으면 초록 체크, 만료되었으면 빨간 카드가 보입니다.')
           + post({
-            title: `[번역] ${enc('여름밤 단편 모음')} 전편`,
-            body: `<p>다운로드: ${enc(links[0])}</p><p>예전 링크: ${enc(links[1])}</p><p>예비 링크: ${enc(links[2])}</p><p>역자 한마디: ${enc('만료되면 댓글로 알려 주세요.')}</p>`,
+            title: '[번역] 여름밤 단편 모음 전편',
+            body: `<p>다운로드: ${enc(links[0])}</p><p>예전 링크: ${enc(links[1])}</p><p>예비 링크: ${enc(links[2])}</p>`,
           }) + '</div>';
       },
 
@@ -222,8 +158,8 @@
           'memo:example_0': { nick: '책벌레', text: '작품 추천 잘해 줌', at },
           'block:example_1': { nick: '지나가던', at },
         });
-        return caption('우클릭으로<br>메모와 차단', '메모는 닉네임 옆에 보이고, 차단한 사용자의 글과 댓글은 가려집니다. 상대가 닉네임을 바꿔도 유지됩니다.')
-          + post({ title: `[번역] ${enc('작은 서점 이야기')} 3화`, body: `<p>${enc('이번 화도 재미있게 읽어 주세요!')}</p>` })
+        return caption('우클릭으로<br>메모와 차단', '메모는 닉네임 옆에 보이고, 차단한 사용자의 글과 댓글은 가려집니다.')
+          + post({ title: '[번역] 작은 서점 이야기 3화', body: '<p>이번 화도 재미있게 읽어 주세요!</p>' })
           + comments([
             ['책벌레', '25분 전', '이 작가의 다른 작품도 추천합니다'],
             ['지나가던', '18분 전', '가려지는 댓글'],
@@ -231,14 +167,11 @@
           ]) + '</div>';
       },
 
-      // 소개 문구 대신 하는 일을 그대로 보여 준다: 원문 → 풀린 글
-      tile: () => `<div class="brand"><img src="../icons/icon-128.png" alt=""><h1>Kone Helper</h1></div>
-        <div class="raw">${enc('코네를 바로 읽기')}</div>
-        <div id="post-article"><div class="article-prose"><p>${enc('코네를 바로 읽기')}</p></div></div>`,
+      tile: cover,
+      banner: cover,
     };
 
-    if (scene === 'dark' || scene === 'tile') document.documentElement.classList.add('dark');
-    if (scene === 'tile') document.body.classList.add('tile');
+    if (scenes[scene] === cover) document.body.classList.add('cover');
     document.body.insertAdjacentHTML('afterbegin', scenes[scene]());
   </script>
   <script src="../src/page/list-data.js"></script>
