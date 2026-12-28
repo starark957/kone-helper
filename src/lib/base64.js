@@ -14,7 +14,7 @@
   /**
    * 영역별 기준. 본문·제목 모두 4자부터 본다. 16자 미만의 짧은 덩어리는 더 엄격하게 본다(isCandidate, tryDecode):
    * - 패딩(=)이 있으면: 정규형이고 결과에 글자나 숫자가 있을 때
-   * - 패딩이 없으면: 8자 이상(패딩을 뗀 10·11·14·15자 포함)이고, 정규형이며, 결과가 자연스러운 글(looksNatural)일 때
+   * - 패딩이 없으면: BARE_SHORT_MIN_LENGTH자 이상이고, 정규형이며, 결과가 자연스러운 글(looksNatural)일 때
    * 제목은 결과를 한 줄로 만든다(tidy).
    * 설정에서 짧은 덩어리를 끄면 `{ ...AREA.body, allowShort: false }`처럼 넘겨 16자 이상만 본다.
    */
@@ -395,9 +395,7 @@
   }
 
   /**
-   * 줄바꿈으로 나뉜 Base64 구간을 찾아 통째로 디코딩한다.
-   * 마지막 줄이 본문의 일반 낱말이면 떼어 앞줄만 보고(한 줄만 남으면 제외), 모든 줄이 각자 풀리면
-   * 중첩 인코딩이거나 표준 너비(64·76)로 줄바꿈된 긴 ASCII 주소일 때만 잇는다.
+   * 줄바꿈으로 나뉜 Base64 구간을 찾아 통째로 디코딩한다. 판정 규칙은 wrappedLines와 decodeWrapped에 있다.
    * @returns {Array<{ start: number, end: number, original: string, decoded: { text: string, depth: number } }>}
    */
   function findWrapped(text, opts = AREA.body) {
@@ -414,10 +412,7 @@
   }
 
   /**
-   * 여러 노드에 나뉜 줄을 이어 붙인 문자열에서 줄바꿈으로 나뉜 Base64 구간만 찾는다(이슈 #26).
-   * 규칙은 findWrapped를 그대로 쓴다: 줄 너비 MIN_WRAP_WIDTH자 이상·4의 배수, 마지막 줄을 뺀 줄은 같은 너비,
-   * 마지막 줄이 일반 낱말로 보이면 떼고 앞줄만 판정(두 줄 이상 남을 때만), 모든 줄이 각자 풀리면
-   * allowShort 설정과 무관하게 잇지 않되 중첩 인코딩이거나 표준 너비(64·76)로 줄바꿈된 긴 ASCII 주소는 잇는다.
+   * 여러 노드에 나뉜 줄을 이어 붙인 문자열에서 줄바꿈으로 나뉜 Base64 구간만 찾는다(이슈 #26). 규칙은 findWrapped와 같다.
    * 빈 줄이 끼면 끊기며 첫 줄 앞·마지막 줄 뒤의 글은 허용한다.
    * 줄 목록(문자열 배열)을 주면 "\n"으로 이어 붙여 본다. 구간 위치는 이어 붙인 문자열 기준이다.
    * @param {string | string[]} textOrLines
