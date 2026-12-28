@@ -502,6 +502,59 @@
     }
   }
 
+  const CJK_CLASS = '\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Han}';
+  const CJK = new RegExp(`[${CJK_CLASS}]`, 'u');
+  /**
+   * 글 속의 주소 후보. 공백·따옴표·전각 괄호·`|`에서 끝난다.
+   * 쉼표·괄호·한글 뒤에 바로 이어진 `https://`는 다음 주소다. `/`나 `=` 뒤면 주소 안에 든 주소로 보고 나누지 않는다.
+   */
+  const LINK = new RegExp(
+    `(?<![A-Za-z0-9])https?://(?:(?!(?<=[${CJK_CLASS},;()\\[\\]{}'])https?://)[^\\s<>"“”\`|「」『』【】〈〉《》（）\\u200b-\\u200d\\u2060])+`,
+    'giu',
+  );
+  const CLOSING = { '(': ')', '[': ']', '{': '}' };
+
+  /** 주소 후보에서 뒤에 붙은 글, 문장 부호, 짝이 없는 괄호를 뗀다. */
+  function trimLink(candidate) {
+    let url = candidate;
+    // `…/abc비번1234`나 `…/abc)에서`처럼 영문·숫자·닫는 괄호 바로 뒤에 붙은 한글은 글로 본다.
+    // `…/w/한글문서`처럼 구분 기호 뒤에 오면 주소다.
+    const cjk = url.search(CJK);
+    if (cjk > 0 && /[A-Za-z0-9)\]}']/.test(url[cjk - 1])) url = url.slice(0, cjk);
+
+    /** 닫는 괄호 → 짝이 없는 개수 */
+    const unpaired = {};
+    for (const [open, close] of Object.entries(CLOSING)) {
+      unpaired[close] = url.split(close).length - url.split(open).length;
+    }
+    let end = url.length;
+    for (; end > 0; end--) {
+      const ch = url[end - 1];
+      if (ch in CLOSING) unpaired[CLOSING[ch]]++;
+      else if (unpaired[ch] > 0) unpaired[ch]--;
+      else if (!".,;:!?'’…。、，".includes(ch)) break;
+    }
+    return url.slice(0, end);
+  }
+
+  /**
+   * 글을 주소와 나머지로 나눈다. 순서대로 이어 붙이면 원래 글이 된다.
+   * @returns {Array<{ text: string, link: boolean }>}
+   */
+  function splitLinks(text) {
+    const parts = [];
+    let last = 0;
+    for (const m of text.matchAll(LINK)) {
+      const url = trimLink(m[0]);
+      if (!isHttpUrl(url)) continue;
+      if (m.index > last) parts.push({ text: text.slice(last, m.index), link: false });
+      parts.push({ text: url, link: true });
+      last = m.index + url.length;
+    }
+    if (last < text.length) parts.push({ text: text.slice(last), link: false });
+    return parts;
+  }
+
   const base64 = {
     CANDIDATE,
     AREA,
@@ -516,6 +569,7 @@
     findMatches,
     findJoined,
     isHttpUrl,
+    splitLinks,
   };
 
   if (typeof module === 'object' && module.exports) module.exports = base64;

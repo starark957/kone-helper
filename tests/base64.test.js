@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AREA, MAX_DEPTH, isCandidate, tryDecode, decodeDeep, findMatches, findJoined, isHttpUrl } = require('../src/lib/base64.js');
+const { AREA, MAX_DEPTH, isCandidate, tryDecode, decodeDeep, findMatches, findJoined, isHttpUrl, splitLinks } = require('../src/lib/base64.js');
 
 const enc = (s) => Buffer.from(s, 'utf8').toString('base64');
 const encUrl = (s) => Buffer.from(s, 'utf8').toString('base64url');
@@ -655,4 +655,35 @@ test.describe('줄바꿈된 Base64의 마지막 줄 판정과 긴 주소', () =>
     assert.equal(token.split('\n')[1].length, 4);
     assert.equal(only(token).text, text);
   });
+});
+
+test('splitLinks: 글에 섞인 주소만 나누고, 이어 붙이면 원래 글이다', () => {
+  const cases = [
+    ['주소 https://kio.ac/c/abc\nPW: 1234', ['https://kio.ac/c/abc']],
+    ['https://a.example/1\r\nhttps://b.example/2', ['https://a.example/1', 'https://b.example/2']],
+    ['https://a.example/1,https://b.example/2|HTTP://c.example/3', ['https://a.example/1', 'https://b.example/2', 'HTTP://c.example/3']],
+    // 뒤에 붙은 문장 부호와 짝이 없는 괄호는 뺀다
+    ['여기(https://a.example/1). 끝', ['https://a.example/1']],
+    ['위키 https://a.example/w/A_(b), 참고', ['https://a.example/w/A_(b)']],
+    ['「https://a.example/1」 "https://a.example/2"', ['https://a.example/1', 'https://a.example/2']],
+    // 주소의 일부인 기호는 남긴다
+    ['키 https://mega.nz/file/AbCdEfGh#a-b_c- 암호 1', ['https://mega.nz/file/AbCdEfGh#a-b_c-']],
+    ['https://a.example/s?a=1,2&b=3 비번', ['https://a.example/s?a=1,2&b=3']],
+    // 영문·숫자 바로 뒤에 붙은 한글은 글이고, 구분 기호 뒤의 한글은 주소다
+    ['https://a.example/abc비번1234', ['https://a.example/abc']],
+    ['문서 https://a.example/w/한글문서 참고', ['https://a.example/w/한글문서']],
+    ['(https://a.example/1)에서 받고 (https://b.example)은 예비', ['https://a.example/1', 'https://b.example']],
+    // 붙여 적은 주소들. 주소 안에 든 주소는 나누지 않는다
+    ['https://a.example/x비번https://b.example/y', ['https://a.example/x', 'https://b.example/y']],
+    ["(https://a.example/p),(https://b.example) 'https://c.example','https://d.example'", ['https://a.example/p', 'https://b.example', 'https://c.example', 'https://d.example']],
+    ['보관 https://web.example/2024/https://a.example/1', ['https://web.example/2024/https://a.example/1']],
+    // 주소가 아닌 것
+    ['그냥 글입니다', []],
+    ['https:// 다음에 xhttps://a.example/1 javascript:alert(1)', []],
+  ];
+  for (const [text, urls] of cases) {
+    const parts = splitLinks(text);
+    assert.equal(parts.map((p) => p.text).join(''), text);
+    assert.deepEqual(parts.filter((p) => p.link).map((p) => p.text), urls, text);
+  }
 });
