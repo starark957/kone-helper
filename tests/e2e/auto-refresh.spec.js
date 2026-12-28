@@ -122,6 +122,26 @@ function post(...numbers) {
   server.posts = [...numbers, ...server.posts].slice(0, 10);
 }
 
+/**
+ * 다른 탭을 보는 것처럼 만드는 함수를 돌려준다. 페이지를 열기 전에 부른다.
+ * Playwright에서는 모든 탭이 늘 보이는 상태라, 콘텐츠 스크립트의 실행 환경에서 document.hidden만 바꾼다.
+ */
+async function hideable() {
+  const cdp = await context.newCDPSession(page);
+  const worlds = [];
+  cdp.on('Runtime.executionContextCreated', ({ context: world }) => worlds.push(world));
+  await cdp.send('Runtime.enable');
+  return (hidden) =>
+    cdp.send('Runtime.evaluate', {
+      uniqueContextId: worlds.filter((w) => w.origin === `chrome-extension://${extensionId}`).at(-1).uniqueId,
+      expression: `Object.defineProperty(document, 'hidden', { configurable: true, value: ${hidden} }); document.dispatchEvent(new Event('visibilitychange'));`,
+    });
+}
+
+/** 펼쳐지고 있는 행의 수. 높이가 바뀌지 않는 경계선의 애니메이션은 세지 않는다. */
+const unfolding = () =>
+  page.evaluate(() => document.getAnimations().filter((a) => a.effect.getKeyframes().some((frame) => 'height' in frame)).length);
+
 /** 경계선이 있는 행의 글과 선의 위치 */
 const line = () => page.locator(LINE).evaluateAll((els) => els.map((el) => [el.dataset.id, el.dataset.b64dNewLine]));
 
@@ -132,10 +152,9 @@ test('새 글이 저절로 경계선 위에 펼쳐지며 나타나고, 원래 �
   await page.evaluate(() => {
     window.first = document.querySelector('#items > div');
     window.animated = [];
-    const original = Element.prototype.getAnimations;
     const look = () => {
       for (const el of document.querySelectorAll('#items > div')) {
-        if (original.call(el).length > 0 && !window.animated.includes(el.dataset.id)) window.animated.push(el.dataset.id);
+        if (el.getAnimations().some((a) => a.effect.getKeyframes().some((frame) => 'height' in frame)) && !window.animated.includes(el.dataset.id)) window.animated.push(el.dataset.id);
       }
       requestAnimationFrame(look);
     };
@@ -149,7 +168,7 @@ test('새 글이 저절로 경계선 위에 펼쳐지며 나타나고, 원래 �
   expect(await page.evaluate(() => window.first === document.querySelectorAll('#items > div')[2])).toBe(true);
   // 새 글만 펼쳐지고, 끝나면 아무 흔적도 남지 않는다
   await expect.poll(() => page.evaluate(() => [...window.animated].sort())).toEqual([16, 15].map(id).sort());
-  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.effect.target.closest('#items')).length)).toBe(0);
+  await expect.poll(unfolding).toBe(0);
   const heights = await page.locator('#items > div').evaluateAll((els) => els.map((el) => el.offsetHeight));
   expect(new Set(heights).size).toBe(1);
   // 공지는 새 글이 아니다
@@ -191,7 +210,7 @@ test('아래로 내려 읽는 중이면 새 글이 들어와도 보던 자리가
   const before = await top(9);
   post(17, 16, 15);
   await expect.poll(line).toEqual([[id(14), 'above']]);
-  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.effect.target.closest('#items')).length)).toBe(0);
+  await expect.poll(unfolding).toBe(0);
   expect(Math.abs((await top(9)) - before)).toBeLessThanOrEqual(1);
 });
 
@@ -201,7 +220,7 @@ test('움직임 줄이기를 켠 사용자에게는 펼치지 않고 바로 보�
   await settle();
   post(15);
   await expect.poll(line).toEqual([[id(14), 'above']]);
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  expect(await unfolding()).toBe(0);
 });
 
 test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계속된다', async () => {
@@ -319,19 +338,9 @@ test('확인에 실패해도 보던 목록은 남고, 표시가 멈췄다가 다
 });
 
 test('다른 탭을 보는 동안에는 쉬고, 돌아오면 그사이의 새 글을 바로 보여 준다', async () => {
-  // Playwright에서는 모든 탭이 늘 보이는 상태라, 콘텐츠 스크립트의 실행 환경에서 document.hidden만 바꾼다
-  const cdp = await context.newCDPSession(page);
-  const worlds = [];
-  cdp.on('Runtime.executionContextCreated', ({ context: world }) => worlds.push(world));
-  await cdp.send('Runtime.enable');
+  const setHidden = await hideable();
   await open();
   await settle();
-  const world = worlds.filter((w) => w.origin === `chrome-extension://${extensionId}`).at(-1);
-  const setHidden = (hidden) =>
-    cdp.send('Runtime.evaluate', {
-      uniqueContextId: world.uniqueId,
-      expression: `Object.defineProperty(document, 'hidden', { configurable: true, value: ${hidden} }); document.dispatchEvent(new Event('visibilitychange'));`,
-    });
   await setHidden(true);
   await expect(indicator()).toHaveCount(0);
   await page.waitForTimeout(INTERVAL_MS);
@@ -342,6 +351,43 @@ test('다른 탭을 보는 동안에는 쉬고, 돌아오면 그사이의 새 �
 
   await setHidden(false);
   await expect.poll(line).toEqual([[id(14), 'above']]);
+});
+
+test('경계선은 30초 동안 보이다가 사라지고, 다른 탭을 보는 동안은 시간을 세지 않는다', async () => {
+  const setHidden = await hideable();
+  await open();
+  await settle();
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+
+  /** 경계선의 애니메이션. time을 주면 그 시각(ms)으로 옮긴다. */
+  const fade = (time) =>
+    page.locator(LINE).evaluate((el, t) => {
+      const animation = el.getAnimations().find((a) => a.effect.getTiming().delay === 30_000);
+      if (t !== undefined) animation.currentTime = t;
+      return { state: animation.playState, time: animation.currentTime };
+    }, time);
+
+  await fade(29_000);
+  await setHidden(true);
+  await expect.poll(async () => (await fade()).state).toBe('paused');
+  const { time } = await fade();
+  expect(time).toBeLessThan(30_000);
+  await page.waitForTimeout(1500);
+  expect((await fade()).time).toBe(time);
+  await expect(page.locator(LINE)).toHaveCSS('box-shadow', /239, 68, 68/);
+
+  await setHidden(false);
+  await expect(page.locator(LINE)).toHaveCount(0);
+  await expect(page.locator(`[data-id="${id(14)}"]`)).toHaveCSS('box-shadow', 'none');
+
+  // 사라진 뒤에도 다음 새 글에는 다시 생기고, 옮겨 갈 때마다 처음부터 센다
+  post(16);
+  await expect.poll(line).toEqual([[id(15), 'above']]);
+  await fade(29_000);
+  post(17);
+  await expect.poll(line).toEqual([[id(16), 'above']]);
+  expect((await fade()).time).toBeLessThan(10_000);
 });
 
 test('인터넷이 끊긴 채 첫 새로고침 때가 되어도 목록이 남고, 이어지면 다시 돈다', async () => {

@@ -26,6 +26,9 @@
 
   /** 경계선. 원래 있던 첫 글의 위(above)에 긋고, 원래 있던 글이 화면에 없으면 마지막 새 글의 아래(below)에 긋는다. */
   const LINE_ATTR = 'data-b64d-new-line';
+  /** 경계선을 보이는 시간(다른 탭을 보는 동안은 세지 않는다)과 사라지는 시간 */
+  const LINE_MS = 30_000;
+  const LINE_FADE_MS = 800;
 
   /** 열려 있는 동안 목록을 바꾸면 하던 일이 끊기는 것: 닉네임 메뉴, 페이지의 대화 상자와 메뉴, 관리자가 고른 글 */
   const BUSY = [
@@ -44,6 +47,9 @@
   let seen = new Set();
   /** 목록 요청의 번호 → 받은 글 ID들. 번호의 요청은 list-data.js가 기억한다. */
   const requests = new Map();
+
+  /** 경계선을 LINE_MS 뒤에 지우는 애니메이션. 경계선이 없으면 null */
+  let lineFade = null;
 
   /** 새로고침이 돌고 있는 주소. 멈춰 있으면 null */
   let running = null;
@@ -80,7 +86,23 @@
   // ── 새 글 보여 주기 ──
 
   function clearLine() {
+    lineFade?.cancel();
+    lineFade = null;
     for (const el of document.querySelectorAll(`[${LINE_ATTR}]`)) el.removeAttribute(LINE_ATTR);
+  }
+
+  function drawLine(el, side) {
+    clearLine();
+    el.setAttribute(LINE_ATTR, side);
+    lineFade = el.animate({ boxShadow: 'none' }, { delay: LINE_MS, duration: LINE_FADE_MS, fill: 'forwards' });
+    lineFade.onfinish = clearLine;
+    holdLine();
+  }
+
+  /** 보지 못한 사이에 경계선이 사라지지 않게, 다른 탭을 보는 동안은 멈춘다. */
+  function holdLine() {
+    if (document.hidden) lineFade?.pause();
+    else lineFade?.play();
   }
 
   /** 경계선에 가까운 글부터 차례로 펼친다. 페이지의 속성을 바꾸지 않게 Web Animations로만 움직인다. */
@@ -105,10 +127,9 @@
   function reveal(fresh, rest) {
     const shown = fresh.filter(isShown);
     if (shown.length === 0) return;
-    clearLine();
     const old = rest.find(isShown);
-    if (old) old.el.setAttribute(LINE_ATTR, 'above');
-    else shown.at(-1).el.setAttribute(LINE_ATTR, 'below');
+    if (old) drawLine(old.el, 'above');
+    else drawLine(shown.at(-1).el, 'below');
     unfold(shown);
   }
 
@@ -291,7 +312,10 @@
     readList();
     update();
     new MutationObserver(onMutations).observe(document.body, { childList: true, subtree: true });
-    document.addEventListener('visibilitychange', update);
+    document.addEventListener('visibilitychange', () => {
+      holdLine();
+      update();
+    });
     root.navigation?.addEventListener('currententrychange', update); // 화면은 그대로이고 주소만 바뀔 때
     root.addEventListener('online', () => {
       setFailures(0);
