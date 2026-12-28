@@ -129,13 +129,13 @@ test('확장이 로드되고 확장 ID로 팝업이 열린다', async () => {
   const linkRow = page.locator('label.row', { hasText: '링크 만료 표시' });
   await expect(linkRow.locator('.desc')).toHaveText('링크 사이트에 접속해 만료 여부를 확인합니다');
   await expect(linkRow.locator('input[data-key="linkStatus"]')).toBeChecked();
-  await expect(page.locator('.group-title')).toHaveText(['디코딩 범위', '디코딩 옵션', '디코딩 강조 색상', '사용자 메모', '사용자 차단']);
+  await expect(page.locator('.group-title')).toHaveText(['디코딩 범위', '디코딩 옵션', '사용자 메모', '사용자 차단']);
   // 디코딩 범위: 게시물 제목 → 게시물 본문 → 게시물 댓글 → 글 목록 순서이고, 댓글은 기본으로 켜져 있다
   await expect(page.locator('.list').first().locator('label.row .title')).toHaveText(['게시물 제목', '게시물 본문', '게시물 댓글', '글 목록']);
   await expect(page.locator('.list').first().locator('input[data-key]')).toHaveCount(4);
   const keys = await page.locator('.list').first().locator('input[data-key]').evaluateAll((els) => els.map((e) => e.dataset.key));
   expect(keys).toEqual(['areaTitle', 'areaBody', 'areaComment', 'areaList']);
-  await expect(page.locator('label.row', { hasText: '글 목록' }).locator('.desc')).toHaveText('게시판, 검색, 홈 화면, 프로필의 글 제목');
+  await expect(page.locator('label.row', { hasText: '글 목록' })).toHaveAttribute('title', '게시판, 검색, 홈 화면, 프로필의 글 제목');
   await expect(page.locator('input[data-key="areaComment"]')).toBeChecked();
   await page.close();
 });
@@ -171,8 +171,8 @@ test('게시물의 Base64 문장이 디코딩되어 보인다', async () => {
   await expect(page.locator('#p-slash')).toContainText('[후타/');
   await expect(page.locator('#p-slash')).toContainText('https://example.com/Rm9vTWFrZXJIRA==');
 
-  // 확장 CSS(content.css)가 주입돼 강조선(inset box-shadow)이 그려진다
-  await expect(ko).not.toHaveCSS('box-shadow', 'none');
+  // 확장 CSS(content.css)가 주입돼 칩의 배경이 그려진다
+  await expect(ko).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
   // 일반 글은 그대로
   await expect(page.locator('#p-none .b64d')).toHaveCount(0);
@@ -620,6 +620,8 @@ test.describe('사용자 차단·메모', () => {
 
   /** 댓글 자신의 닉네임(답글의 닉네임은 뒤에 나온다) */
   const nickname = (id) => page.locator(`#${id} a.contents[href^="/u/"] span`).first();
+  /** 팝업의 탭을 연다('decode' 디코딩, 'users' 메모·차단). 이 묶음의 테스트는 메모·차단 탭에서 시작한다. */
+  const openTab = (name) => popup.locator(`#tab-${name}`).click();
   /** 팝업의 스위치를 누른다. */
   const toggle = (key) => popup.locator('label.row', { has: popup.locator(`[data-key="${key}"]`) }).click();
   const menuOf = (p) => p.locator('.b64d-menu');
@@ -663,7 +665,7 @@ test.describe('사용자 차단·메모', () => {
 
   test.beforeEach(async () => {
     popup = await context.newPage();
-    await popup.goto(`chrome-extension://${await getExtensionId()}/${MANIFEST.action.default_popup}`);
+    await popup.goto(`chrome-extension://${await getExtensionId()}/${MANIFEST.action.default_popup}#users`);
     page = await context.newPage();
     await page.goto(POST_URL);
     await expect(page.locator('html')).toHaveAttribute('data-b64d', 'on');
@@ -904,7 +906,9 @@ test.describe('사용자 차단·메모', () => {
     await expect(popup.locator('#blocked-empty')).toBeHidden();
 
     await popup.bringToFront(); // 뒤에 있는 탭은 화면 갱신이 느려 클릭이 늦어진다
+    await openTab('decode');
     await popup.locator('label.main-toggle').click(); // 자동 디코딩 끄기
+    await openTab('users');
     await expect(page.locator('.b64d')).toHaveCount(0);
     await expectCovered(page.locator('#row-text'));
 
@@ -1087,6 +1091,7 @@ test.describe('사용자 차단·메모', () => {
     // 예전 버전에서 메모 보이기와 차단한 사용자 가리기를 꺼 두었어도, 자동 디코딩을 꺼도 동작한다
     await expect(popup.locator('[data-key="userMemo"], [data-key="blockUsers"]')).toHaveCount(0);
     await popup.evaluate(() => chrome.storage.sync.set({ userMemo: false, blockUsers: false }));
+    await openTab('decode');
     await popup.locator('label.main-toggle').click();
     await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off'); // 저장이 끝난 뒤 새로 고친다
     await page.reload();
@@ -1114,6 +1119,50 @@ test.describe('사용자 차단·메모', () => {
       from.off('dialog', onDialog);
     }
   }
+
+  test('팝업은 탭으로 나뉘고, 목록이 길어도 Chrome 팝업의 최대 높이(600px)를 넘지 않는다', async () => {
+    const size = () => popup.evaluate(() => [document.body.offsetWidth, document.body.offsetHeight]);
+    const lists = popup.locator('.users');
+    await expect(popup.locator('#users')).toBeVisible(); // 주소의 #users로 열었다
+    await expect(popup.locator('#decode')).toBeHidden();
+    await expect(lists.first()).toBeHidden(); // 비어 있으면 안내 한 줄만
+    await popup.evaluate(() => {
+      const items = {};
+      for (let i = 0; i < 40; i++) {
+        items[`memo:fake_${i}`] = { at: i, nick: `가짜${i}`, text: '메모' };
+        items[`block:fake_${i}`] = { at: i, nick: `가짜${i}` };
+      }
+      return chrome.storage.sync.set(items);
+    });
+    await expect(popup.locator('#blocked li')).toHaveCount(40);
+    expect(await size()).toEqual([360, 600]);
+    for (const list of await lists.all()) {
+      const [visible, all] = await list.evaluate((el) => [el.clientHeight, el.scrollHeight]);
+      expect(visible).toBeGreaterThan(100);
+      expect(all).toBeGreaterThan(visible); // 목록 안에서 스크롤한다
+    }
+    const noTrace = await popup.locator('label.row', { hasText: '흔적 없이 숨기기' }).boundingBox();
+    expect(noTrace.y + noTrace.height).toBeLessThanOrEqual(600);
+
+    // 한쪽만 길면 짧거나 빈 쪽은 줄어들지 않는다
+    const heights = () => popup.locator('#users .list').evaluateAll((els) => els.slice(0, 2).map((el) => [el.clientHeight, el.scrollHeight]));
+    await popup.evaluate(() => chrome.storage.sync.remove(Array.from({ length: 38 }, (_, i) => `block:fake_${i}`)));
+    await expect(popup.locator('#blocked li')).toHaveCount(2);
+    await expect(popup.locator('#blocked li').nth(1)).toBeInViewport({ ratio: 1 });
+    for (const [visible, all] of await heights()) expect(visible).toBe(all);
+    await popup.evaluate(() => chrome.storage.sync.remove(['block:fake_38', 'block:fake_39']));
+    await expect(popup.locator('#blocked-empty')).toBeInViewport({ ratio: 1 });
+    for (const [visible, all] of await heights()) expect(visible).toBe(all);
+    expect(await size()).toEqual([360, 600]);
+
+    await popup.bringToFront();
+    await popup.locator('#tab-users').press('ArrowLeft');
+    await expect(popup.locator('#tab-decode')).toBeFocused();
+    await expect(popup.locator('#tab-decode')).toHaveAttribute('aria-selected', 'true');
+    await expect(popup.locator('#decode')).toBeVisible();
+    await expect(popup.locator('#users')).toBeHidden();
+    expect((await size())[1]).toBeLessThanOrEqual(600);
+  });
 
   test('저장 공간이 가득 차면 차단이나 메모를 지우라고 알린다', async () => {
     await popup.evaluate(() => {
@@ -1146,6 +1195,7 @@ test.describe('사용자 차단·메모', () => {
     await blockComment('comment-90001');
     await writeMemo(page, nickname('comment-90002'), '둘');
     await popup.bringToFront();
+    await openTab('decode');
     await popup.locator('label', { has: popup.locator('#enabled') }).click();
     await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off');
     await page.bringToFront();
@@ -1227,12 +1277,12 @@ test.describe('사용자 차단·메모', () => {
     const basic = await colors(preview);
     await menu.getByRole('button', { name: '빨강' }).click();
     await expect(menu.getByRole('button', { name: '빨강' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(menu.locator('.b64d-menu-hex')).toHaveValue('eb144c');
-    expect((await colors(preview))[0]).toBe('rgb(235, 20, 76)');
+    await expect(menu.locator('.b64d-menu-hex')).toHaveValue('cc272e');
+    expect((await colors(preview))[0]).toBe('rgb(204, 39, 46)');
     await save();
     await expect(link).toHaveAttribute('data-b64d-memo', '색깔');
-    await expect.poll(async () => (await colors(link, '::after'))[0]).toBe('rgb(235, 20, 76)');
-    await expect(popup.locator('#memos .dot')).toHaveCSS('background-color', 'rgb(235, 20, 76)');
+    await expect.poll(async () => (await colors(link, '::after'))[0]).toBe('rgb(204, 39, 46)');
+    await expect(popup.locator('#memos .dot')).toHaveCSS('background-color', 'rgb(204, 39, 46)');
 
     // 색상 코드: 세 자리도 되고, 잘못 적으면 저장하지 않는다
     await edit();
@@ -1246,7 +1296,8 @@ test.describe('사용자 차단·메모', () => {
 
     // 기본 색으로 되돌리면 페이지의 요소에 남기는 것이 없다
     await edit();
-    await menu.getByRole('button', { name: '기본 색으로' }).click();
+    await menu.getByRole('button', { name: '기본 색' }).click();
+    await expect(menu.getByRole('button', { name: '기본 색' })).toHaveAttribute('aria-pressed', 'true');
     await expect(menu.locator('.b64d-menu-hex')).toHaveValue('');
     await save();
     await expect.poll(() => colors(link, '::after')).toEqual(basic);
@@ -1255,7 +1306,7 @@ test.describe('사용자 차단·메모', () => {
 
     // 메모를 지우면 고른 색도 함께 없어진다
     await edit();
-    await menu.getByRole('button', { name: '파랑' }).click();
+    await menu.getByRole('button', { name: '하늘' }).click();
     await save();
     await expect(link).toHaveAttribute('style', /--b64d-memo-bg/);
     await popup.bringToFront();

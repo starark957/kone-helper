@@ -1,6 +1,7 @@
 /*
  * 디코딩된 구간 표시.
- * - 강조색(기본 파랑) = 확장이 풀어 준 것. 글자 결과는 칩 + 왼쪽 강조선, 주소 결과는 카드(왼쪽 강조선·강조색 표시).
+ * - 강조색(기본 파랑) = 확장이 풀어 준 것. 글자 결과는 강조색을 옅게 깐 칩, 주소 결과는 카드(강조색 아이콘).
+ * - 모서리는 팝업(popup.css)과 같다: 상자(카드·말풍선·메뉴) 10px, 상자 안의 버튼·입력 칸 6px, 글자에 붙는 작은 표시 4px.
  * - 코네는 다크 모드일 때 <html class="dark">를 쓴다(2026-11-27 확인). 이 클래스로 강조색의 밝기를 고른다.
  *   클래스가 바뀌면 라이트용 색으로 보일 뿐 글자는 계속 읽힌다.
  * - 카드의 테두리·배경은 글자색(currentColor)을 옅게 섞어 테마를 따로 알 필요가 없다.
@@ -21,6 +22,23 @@
   --b64d-text-fill: color-mix(in srgb, var(--b64d-hl) 40%, transparent);
   --b64d-text-fill-hover: color-mix(in srgb, var(--b64d-hl) 55%, transparent);
   --b64d-text-color: #eef4ff;
+}
+
+/* 페이지 위에 뜨는 상자(우클릭 메뉴, 원문 말풍선)의 색. 팝업의 색과 같다. */
+.b64d-menu,
+.b64d-pop {
+  --b64d-surface: #ffffff;
+  --b64d-surface-line: #d8dee4;
+  --b64d-surface-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  --b64d-surface-fg: #1f2328;
+}
+
+:root.dark .b64d-menu,
+:root.dark .b64d-pop {
+  --b64d-surface: #22262b;
+  --b64d-surface-line: #3d444d;
+  --b64d-surface-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --b64d-surface-fg: #e6edf3;
 }
 
 /*
@@ -127,49 +145,43 @@
   box-sizing: border-box;
   min-width: 200px;
   max-width: 280px;
-  padding: 4px 0;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 4px;
-  background: #ffffff;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-  color: #212121;
-  font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+  overflow: hidden; /* 항목의 배경이 둥근 모서리 밖으로 나오지 않게 */
+  padding: 0;
+  border: 1px solid var(--b64d-surface-line);
+  border-radius: 10px;
+  background: var(--b64d-surface);
+  box-shadow: var(--b64d-surface-shadow);
+  color: var(--b64d-surface-fg);
+  font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
   text-align: left;
-}
-
-:root.dark .b64d-menu {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: #2e2e2e;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
-  color: #ffffff;
 }
 
 .b64d-menu .b64d-menu-head,
 .b64d-menu .b64d-menu-name {
   overflow: hidden;
-  padding: 7px 16px;
-  color: color-mix(in srgb, currentColor 60%, transparent);
+  padding: 7px 12px;
+  color: color-mix(in srgb, currentColor 65%, transparent);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .b64d-menu .b64d-menu-head {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .b64d-menu .b64d-menu-name,
 .b64d-menu .b64d-menu-item {
   border: 0;
-  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-top: 1px solid var(--b64d-surface-line);
 }
 
 .b64d-menu .b64d-menu-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   margin: 0;
-  padding: 9px 16px;
+  padding: 9px 12px;
   border-radius: 0;
   background: transparent;
   color: inherit;
@@ -181,13 +193,23 @@
 .b64d-menu .b64d-menu-item:hover,
 .b64d-menu .b64d-menu-item:focus-visible {
   outline: none;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.b64d-menu .b64d-menu-item:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+
+:root.dark .b64d-menu .b64d-menu-item:focus-visible {
+  outline-color: #60a5fa;
 }
 
 .b64d-menu .b64d-ico {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -212,8 +234,8 @@
   box-sizing: border-box;
   width: 278px;
   margin: 0;
-  padding: 10px 16px;
-  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  padding: 12px;
+  border-top: 1px solid var(--b64d-surface-line);
 }
 
 .b64d-menu .b64d-menu-input {
@@ -222,14 +244,14 @@
   margin: 0;
   padding: 6px 8px;
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   font: inherit;
 }
 
 .b64d-menu .b64d-menu-input:focus {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid #2563eb;
   outline-offset: -1px;
 }
 
@@ -242,22 +264,41 @@
 .b64d-menu .b64d-menu-btn {
   margin: 0;
   padding: 5px 12px;
-  border: 0;
-  border-radius: 4px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  border: 1px solid var(--b64d-surface-line);
+  border-radius: 6px;
+  background: transparent;
   color: inherit;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 
-.b64d-menu .b64d-menu-btn:hover,
-.b64d-menu .b64d-menu-btn:focus-visible {
-  outline: none;
-  background: color-mix(in srgb, currentColor 24%, transparent);
+.b64d-menu .b64d-menu-btn:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
-/* 메모 색: 견본 열 개와 색상 코드 칸을 일곱 칸씩 두 줄로 놓는다 */
+.b64d-menu .b64d-menu-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* 저장: 메모 창에서 하려는 일이라 채운 버튼으로 둔다 */
+.b64d-menu .b64d-menu-btn[type='submit'] {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.b64d-menu .b64d-menu-btn[type='submit']:hover {
+  background: #1d4ed8;
+}
+
+.b64d-menu .b64d-menu-btn[type='submit']:disabled {
+  opacity: 0.6;
+}
+
+/* 메모 색: 견본 열 개(첫 칸은 기본 색)와 색상 코드 칸을 일곱 칸씩 두 줄로 놓는다 */
 .b64d-menu .b64d-menu-palette {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -270,17 +311,22 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--c);
   cursor: pointer;
 }
 
 .b64d-menu .b64d-menu-swatch[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--c);
+  box-shadow: 0 0 0 2px var(--b64d-surface), 0 0 0 3.5px var(--b64d-surface-fg);
 }
 
-:root.dark .b64d-menu .b64d-menu-swatch[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px #2e2e2e, 0 0 0 4px var(--c);
+/* 기본 색: 아래 메모의 기본 배경색과 같다 */
+.b64d-menu .b64d-menu-swatch[data-color=''] {
+  --c: #fde68a;
+}
+
+:root.dark .b64d-menu .b64d-menu-swatch[data-color=''] {
+  --c: #57430f;
 }
 
 .b64d-menu .b64d-menu-swatch:focus-visible {
@@ -298,12 +344,12 @@
   margin: 0;
   padding: 0 8px;
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 13px;
 }
 
 .b64d-menu .b64d-menu-code:focus-within {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid #2563eb;
   outline-offset: -1px;
 }
 
@@ -324,18 +370,6 @@
   box-shadow: none;
   color: inherit;
   font: inherit;
-}
-
-.b64d-menu .b64d-menu-reset {
-  display: flex;
-  align-items: center;
-  margin-right: auto;
-  padding: 5px 10px;
-}
-
-.b64d-menu .b64d-menu-reset .b64d-ico {
-  width: 16px;
-  height: 16px;
 }
 
 /*
@@ -413,13 +447,11 @@ span[data-b64d-memo]::after {
   min-width: 2.5em;
 }
 
-/* ── 글자로 풀린 결과(제목·목록 제목·본문 문장): 파란 칩 + 왼쪽 강조선 ── */
+/* ── 글자로 풀린 결과(제목·목록 제목·본문 문장): 강조색 칩 ── */
 .b64d.b64d-text {
-  padding: 0.05em 0.4em 0.05em 0.45em;
-  /* 왼쪽 모서리는 강조선(3px)과 같은 고정 값: em으로 두면 큰 제목에서 모서리가 선을 깎아 가늘어 보인다 */
-  border-radius: 3px 0.38em 0.38em 3px;
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
   background-color: var(--b64d-text-fill);
-  box-shadow: inset 3px 0 0 var(--b64d-hl);
   color: var(--b64d-text-color);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone; /* 두 줄로 넘어가도 줄마다 칩 모양 유지 */
@@ -494,11 +526,10 @@ span[data-b64d-memo]::after {
   box-sizing: border-box;
   max-width: 640px;
   margin: 6px 0;
-  padding: 8px 8px 8px 12px; /* 왼쪽 = 강조선 3px + 여백 9px */
+  padding: 8px;
   border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   border-radius: 10px;
   background: color-mix(in srgb, currentColor 5%, transparent);
-  box-shadow: inset 3px 0 0 var(--b64d-hl);
   line-height: 1.35;
   text-indent: 0;
   transition: border-color 0.15s;
@@ -528,7 +559,7 @@ span[data-b64d-memo]::after {
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--b64d-hl) 22%, transparent);
   color: var(--b64d-hl);
 }
@@ -664,7 +695,7 @@ span[data-b64d-memo]::after {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   opacity: 0.55;
@@ -712,22 +743,15 @@ span[data-b64d-memo]::after {
   gap: 10px;
   box-sizing: border-box;
   max-width: min(520px, calc(100vw - 16px));
-  padding: 8px 8px 8px 15px; /* 왼쪽 = 강조선 3px + 여백 12px */
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--b64d-surface-line);
   border-radius: 10px;
-  background: #ffffff;
-  box-shadow: inset 3px 0 0 var(--b64d-hl), 0 8px 24px rgba(15, 23, 42, 0.16);
-  color: #18181b;
+  background: var(--b64d-surface);
+  box-shadow: var(--b64d-surface-shadow);
+  color: var(--b64d-surface-fg);
   font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
   text-align: left;
   animation: b64d-pop-in 0.12s ease-out;
-}
-
-:root.dark .b64d-pop {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: #1c1f24;
-  box-shadow: inset 3px 0 0 var(--b64d-hl), 0 8px 24px rgba(0, 0, 0, 0.5);
-  color: #e4e4e7;
 }
 
 .b64d-pop .b64d-pop-text {
