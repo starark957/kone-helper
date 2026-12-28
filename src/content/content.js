@@ -19,6 +19,8 @@
   let memoList = [];
   let observer = null;
   let timer = 0;
+  /** 마지막 처리에 걸린 시간 */
+  let lastScanMs = 0;
 
   /**
    * 처리할 수 있는 영역 목록. 본문·댓글은 풀린 주소를 링크로 만들고,
@@ -95,14 +97,8 @@
       }
     });
     if (current.linkStatus) linkStatus.watch();
-    document.documentElement.dataset.b64dCount = String(replacer.countAll());
-    debug.scans++;
-    debug.lastScanMs = performance.now() - t0;
+    lastScanMs = performance.now() - t0;
   }
-
-  /** 테스트용 계측값 (처리 횟수, 마지막 처리 시간) */
-  const debug = { scans: 0, lastScanMs: 0 };
-  root.B64D.debug = debug;
 
   /** 바뀐 곳이 처리 대상 영역과 관련 있는지. 시계·조회수 같은 다른 곳의 변경은 무시한다. */
   function isRelevant(records) {
@@ -130,7 +126,7 @@
    */
   function onMutations(records) {
     if (timer || !isRelevant(records)) return;
-    if (debug.lastScanMs < CHEAP_SCAN_MS) scan();
+    if (lastScanMs < CHEAP_SCAN_MS) scan();
     else timer = setTimeout(scan, THROTTLE_MS);
   }
 
