@@ -43,7 +43,7 @@ Base64로 적힌 문장을 볼 때마다 복사해서 디코더 사이트에 붙
 · 게시판과 검색 결과의 첫 페이지를 열어 두면, 새 글이 올라왔을 때 새로고침하지 않아도 목록 위에 펼쳐집니다.
 · 새 글과 원래 있던 글 사이에 빨간 선이 생깁니다.
 · 돌고 있는 동안 화면 왼쪽 아래에서 아이콘이 돕니다. 아이콘만 끌 수도 있습니다.
-· 10초마다 확인하고, 다른 탭을 보는 동안에는 쉽니다.
+· 10초마다 확인하고, 다른 탭을 보는 동안에는 쉽니다. 주기는 5초부터 5분까지 고를 수 있습니다.
 
 ■ 사용자 차단
 · 닉네임(게시물 작성자, 댓글, 글 목록)을 우클릭해 '사용자 차단'을 누르면 그 사용자의 댓글과 글 목록(게시판, 검색 결과)의 글이 가려지고, 그 자리에 '차단한 사용자의 글', '차단한 사용자의 댓글'이라는 표시만 남습니다.
@@ -77,6 +77,7 @@ Base64로 적힌 문장을 볼 때마다 복사해서 디코더 사이트에 붙
 · 링크 만료 표시 켜기·끄기 (기본은 켜짐)
 · 디코딩 강조 색상: 파랑, 초록, 보라, 주황, 분홍, 회색
 · 글 목록 자동 새로고침, 새로고침 표시 켜기·끄기 (기본은 모두 켜짐)
+· 새 글 확인 주기: 5초, 10초, 30초, 1분, 3분, 5분 (기본은 10초)
 · 메모 목록 보기와 삭제, 메모·차단 목록 검색과 백업
 · 차단 목록 보기와 해제, 흔적 없이 숨기기 (기본은 꺼짐)
 
@@ -129,7 +130,7 @@ kone.gg의 게시물·댓글·글 목록을 읽기 편하게 만듭니다. Base6
 
 - `storage`
   ```
-  팝업 설정(자동 디코딩 켜기·끄기, 디코딩 범위, 짧은 Base64 풀기, 링크 여는 방식, 링크 만료 표시, 디코딩 강조 색상, 흔적 없이 숨기기, 글 목록 자동 새로고침, 새로고침 표시), 사용자가 직접 차단한 코네 사용자의 ID·닉네임·차단한 시각, 직접 적은 메모와 메모 색, 그 대상의 ID·닉네임·적은 시각을 저장하고, 바뀌면 열려 있는 코네 탭에 바로 적용하기 위해 사용합니다. 링크 만료 확인 결과는 같은 링크를 다시 묻지 않도록 브라우저를 닫으면 지워지는 임시 저장소에 둡니다.
+  팝업 설정(자동 디코딩 켜기·끄기, 디코딩 범위, 짧은 Base64 풀기, 링크 여는 방식, 링크 만료 표시, 디코딩 강조 색상, 흔적 없이 숨기기, 글 목록 자동 새로고침, 확인 주기, 새로고침 표시), 사용자가 직접 차단한 코네 사용자의 ID·닉네임·차단한 시각, 직접 적은 메모와 메모 색, 그 대상의 ID·닉네임·적은 시각을 저장하고, 바뀌면 열려 있는 코네 탭에 바로 적용하기 위해 사용합니다. 링크 만료 확인 결과는 같은 링크를 다시 묻지 않도록 브라우저를 닫으면 지워지는 임시 저장소에 둡니다.
   ```
 - 호스트 권한 (`https://kone.gg/*`, 콘텐츠 스크립트)
   ```
@@ -166,7 +167,7 @@ kone.gg의 게시물·댓글·글 목록을 읽기 편하게 만듭니다. Base6
 ```
 No login is required. Open a post on https://kone.gg/s/somisoft that contains Base64 text (e.g. "aHR0cHM6Ly9..."). It is replaced with the decoded text or a link card.
 Link cards for file hosts (kio.ac, MEGA, PikPak, TeraBox, etc.) show whether the file still exists. Host permissions are used only for this check.
-Keep the first page of a board (e.g. https://kone.gg/s/all) open: new posts appear above a red line without reloading. The extension checks Kone every 10 seconds, and the spinning icon at the bottom left shows that this is on.
+Keep the first page of a board (e.g. https://kone.gg/s/all) open: new posts appear above a red line without reloading. The extension checks Kone every 10 seconds by default, and the spinning icon at the bottom left shows that this is on.
 Right-click a nickname to block the user or write a note.
 Click the toolbar icon to change settings or turn decoding (and link checks) or auto refresh off.
 ```

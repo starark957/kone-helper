@@ -6,6 +6,9 @@
   /** 강조 색상 이름. 실제 색은 content.css의 [data-b64d-color]에 있다. */
   const COLORS = Object.freeze(['blue', 'green', 'purple', 'orange', 'pink', 'gray']);
 
+  /** 새 글을 확인하는 주기로 고를 수 있는 값(초). 팝업의 목록(popup.html)과 같다. */
+  const REFRESH_SECONDS = Object.freeze([5, 10, 30, 60, 180, 300]);
+
   const DEFAULTS = Object.freeze({
     /** 자동 디코딩 전체 켜기·끄기 */
     enabled: true,
@@ -29,6 +32,8 @@
     blockNoTrace: false,
     /** 글 목록을 주기마다 확인해 새 글을 저절로 보여 주기 */
     autoRefresh: true,
+    /** 새 글을 확인하는 주기(초) */
+    refreshSeconds: 10,
     /** 자동 새로고침이 도는 동안 화면 왼쪽 아래에 도는 아이콘 보이기 */
     refreshIndicator: true,
   });
@@ -41,6 +46,7 @@
     const out = {};
     for (const k of BOOLEAN_KEYS) out[k] = typeof src[k] === 'boolean' ? src[k] : DEFAULTS[k];
     out.color = COLORS.includes(src.color) ? src.color : DEFAULTS.color;
+    out.refreshSeconds = REFRESH_SECONDS.includes(src.refreshSeconds) ? src.refreshSeconds : DEFAULTS.refreshSeconds;
     return out;
   }
 
@@ -71,7 +77,7 @@
     });
   }
 
-  const settings = { COLORS, DEFAULTS, normalize, load, save, onChange };
+  const settings = { COLORS, REFRESH_SECONDS, DEFAULTS, normalize, load, save, onChange };
 
   if (typeof module === 'object' && module.exports) module.exports = settings;
   else root.B64D = Object.assign(root.B64D || {}, { settings });

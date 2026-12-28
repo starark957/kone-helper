@@ -144,11 +144,22 @@
       <label class="row">
         <span class="text">
           <span class="title">글 목록 자동 새로고침</span>
-          <span class="desc">10초마다 확인해 새 글이 있으면 바로 보여 줍니다</span>
+          <span class="desc">새 글이 올라왔는지 확인해 바로 보여 줍니다</span>
         </span>
         <span class="switch"><input type="checkbox" data-key="autoRefresh"><span class="slider" aria-hidden="true"></span></span>
       </label>
       <fieldset class="options" id="refresh-options">
+        <label class="row">
+          <span class="title">확인 주기</span>
+          <select id="refresh-seconds">
+            <option value="5">5초</option>
+            <option value="10">10초</option>
+            <option value="30">30초</option>
+            <option value="60">1분</option>
+            <option value="180">3분</option>
+            <option value="300">5분</option>
+          </select>
+        </label>
         <label class="row">
           <span class="text">
             <span class="title">새로고침 표시</span>

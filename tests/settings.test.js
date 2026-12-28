@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const settings = require('../src/lib/settings.js');
 
 const DEFAULTS = {
@@ -14,6 +16,7 @@ const DEFAULTS = {
   linkStatus: true,
   blockNoTrace: false,
   autoRefresh: true,
+  refreshSeconds: 10,
   refreshIndicator: true,
 };
 
@@ -39,6 +42,7 @@ test('저장된 값이 기본값보다 우선', () => {
     linkStatus: false,
     blockNoTrace: true,
     autoRefresh: false,
+    refreshSeconds: 60,
     refreshIndicator: false,
   };
   assert.deepEqual(settings.normalize(saved), saved);
@@ -62,6 +66,15 @@ test('잘못된 값은 기본값으로', () => {
 test('색상은 정해진 이름만', () => {
   for (const c of settings.COLORS) assert.equal(settings.normalize({ color: c }).color, c);
   assert.equal(settings.normalize({ color: '#ff0000' }).color, 'blue');
+});
+
+test('새로고침 주기는 정해진 값만, 팝업의 목록과 같다', () => {
+  for (const n of settings.REFRESH_SECONDS) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, n);
+  for (const n of [0, 1, -5, 7, '30', null, Infinity]) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, 10);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
+  const options = [...html.matchAll(/<option value="(\d+)">(\d+)(초|분)</g)];
+  assert.deepEqual(options.map((m) => Number(m[1])), settings.REFRESH_SECONDS);
+  for (const [, value, n, unit] of options) assert.equal(Number(value), n * (unit === '분' ? 60 : 1));
 });
 
 test('예전 개발판이 저장한 키(decodeTitles, linkify, minLength 등)는 버린다', () => {

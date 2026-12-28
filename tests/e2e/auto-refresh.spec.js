@@ -12,7 +12,10 @@ const { uuid, encodeList } = require('../fixtures/article-list.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const LIST_URL = 'https://kone.gg/s/live';
 const LIST_API = 'https://api.kone.gg/v1/article/list';
-const INTERVAL_MS = 400;
+/** 확장의 1초를 이만큼으로 줄인다. */
+const SECOND_MS = 40;
+/** 기본 주기(10초) */
+const INTERVAL_MS = SECOND_MS * 10;
 /** 새로고침이 몇 번은 돌았을 시간 */
 const SOME_ROUNDS_MS = INTERVAL_MS * 4;
 const LINE = '[data-b64d-new-line]';
@@ -58,7 +61,7 @@ test.beforeAll(async () => {
   for (const name of ['manifest.json', 'icons', 'src']) fs.cpSync(path.join(ROOT, name), path.join(dir, name), { recursive: true });
   const file = path.join(dir, 'src', 'content', 'auto-refresh.js');
   const code = fs.readFileSync(file, 'utf8');
-  const fast = code.replace('const INTERVAL_MS = 10_000;', `const INTERVAL_MS = ${INTERVAL_MS};`);
+  const fast = code.replace('const SECOND_MS = 1000;', `const SECOND_MS = ${SECOND_MS};`);
   expect(fast).not.toBe(code);
   fs.writeFileSync(file, fast);
 
@@ -236,6 +239,35 @@ test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계�
 
   await auto.click();
   await expect.poll(items).toContain(id(16));
+});
+
+test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인에도 바로 적용된다', async () => {
+  await open();
+  await settle();
+  await popup.bringToFront();
+  await popup.locator('#tab-refresh').click();
+  const seconds = popup.locator('#refresh-seconds');
+  await expect(seconds).toHaveValue('10');
+
+  await seconds.selectOption('5분'); // 줄인 시간으로 12초
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 300 });
+  await page.waitForTimeout(INTERVAL_MS);
+  const requests = server.requests;
+  post(15);
+  await page.waitForTimeout(SOME_ROUNDS_MS);
+  expect(server.requests).toBe(requests);
+
+  await seconds.selectOption('5초');
+  await expect.poll(line, { timeout: 3000 }).toEqual([[id(14), 'above']]);
+  const from = server.requests;
+  await page.waitForTimeout(INTERVAL_MS * 5);
+  expect(server.requests - from).toBeGreaterThan(5); // 기본 주기라면 많아야 5번
+
+  await popup.reload();
+  await expect(seconds).toHaveValue('5');
+  await popup.locator('#tab-refresh').click();
+  await popup.locator('input[data-key="autoRefresh"]').click();
+  await expect(seconds).toBeDisabled();
 });
 
 test('자동 디코딩을 꺼도 새로고침은 동작한다', async () => {

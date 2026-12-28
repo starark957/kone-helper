@@ -13,8 +13,8 @@
 
   const { articleList, replacer, selectors } = root.B64D;
 
-  /** 새 글을 확인하는 주기. 실패하면 두 배씩 늘린다. */
-  const INTERVAL_MS = 10_000;
+  /** 주기는 설정(refreshSeconds)에서 고른다. 실패하면 두 배씩, MAX_INTERVAL_MS까지 늘린다. */
+  const SECOND_MS = 1000;
   const MAX_INTERVAL_MS = 5 * 60_000;
   /** 기억할 목록 요청 수(list-data.js와 같다) */
   const MAX_REQUESTS = 10;
@@ -212,7 +212,7 @@
     clearTimeout(timer);
     timer = 0;
     if (running === null) return;
-    const wait = Math.min(INTERVAL_MS * 2 ** failures, MAX_INTERVAL_MS);
+    const wait = Math.min(options.refreshSeconds * SECOND_MS * 2 ** failures, MAX_INTERVAL_MS);
     timer = setTimeout(check, Math.max(0, lastTry + wait - Date.now()));
   }
 
@@ -275,10 +275,12 @@
   }
 
   function setOptions(next) {
+    const changed = options.refreshSeconds !== next.refreshSeconds;
     options = next;
     if (!rescan) return;
     if (!options.autoRefresh) clearLine();
     update();
+    if (changed && timer) arm(); // 확인하는 중이면(timer가 0) 끝난 뒤에 새 주기로 예약한다
     showIndicator();
   }
 
