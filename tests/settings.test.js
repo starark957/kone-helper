@@ -11,6 +11,7 @@ const DEFAULTS = {
   shortTokens: true,
   color: 'blue',
   koneSameTab: false,
+  linkStatus: true,
   blockNoTrace: false,
 };
 
@@ -33,6 +34,7 @@ test('저장된 값이 기본값보다 우선', () => {
     shortTokens: false,
     color: 'pink',
     koneSameTab: true,
+    linkStatus: false,
     blockNoTrace: true,
   };
   assert.deepEqual(settings.normalize(saved), saved);
@@ -72,6 +74,12 @@ test('예전 개발판이 저장한 키(decodeTitles, linkify, minLength 등)는
 
 test('1.3.0까지 있던 메모 보이기(userMemo)와 차단한 사용자 가리기(blockUsers)는 꺼 두었어도 버린다', () => {
   assert.deepEqual(settings.normalize({ userMemo: false, blockUsers: false }), DEFAULTS);
+});
+
+test('링크 만료 표시는 기본 켜짐: 1.4.0 전 개발판에서 꺼 두었던 값(linkCheck)은 이어받지 않는다', () => {
+  assert.equal(settings.normalize(undefined).linkStatus, true);
+  assert.deepEqual(settings.normalize({ linkCheck: false }), DEFAULTS);
+  assert.equal(settings.normalize({ linkStatus: false }).linkStatus, false);
 });
 
 test('설정과 관계없는 키(차단 목록)만 바뀌면 설정 변경으로 알리지 않는다', async () => {
