@@ -518,6 +518,42 @@ test.describe('여러 노드에 나뉜 Base64', () => {
   });
 });
 
+test('설정을 바꾸면 글 목록 제목이 원래 텍스트 노드로 돌아오고, 그 뒤 행이 재사용돼도 예전 글자가 남지 않는다', async () => {
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${await getExtensionId()}/${MANIFEST.action.default_popup}`);
+  const toggle = popup.locator('input[data-key="areaList"]');
+  const row = popup.locator('label.row', { has: toggle });
+  const list = await context.newPage();
+  /** 행마다 데스크톱·모바일 제목의 [글자, 자식 노드 수] */
+  const titles = () => list.locator('#list a.row').evaluateAll((rows) =>
+    rows.map((a) => [...a.querySelectorAll('span.text-ellipsis')].map((s) => [s.textContent, s.childNodes.length])));
+  const plain = (texts) => texts.map((t) => [[t, 1], [t, 1]]);
+  try {
+    await list.goto(LIST_URL);
+    const before = await list.locator('#list div[title]').evaluateAll((els) => els.map((e) => e.title));
+    await expect(list.locator('a[href$="/r1"] .b64d')).toHaveCount(2);
+
+    await row.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(list.locator('#list .b64d')).toHaveCount(0);
+    expect(await titles()).toEqual(plain(before));
+
+    await row.click();
+    await expect(toggle).toBeChecked();
+    await expect(list.locator('a[href$="/r1"] .b64d')).toHaveCount(2);
+
+    // 프레임워크가 행을 재사용해, 들고 있던 텍스트 노드의 내용만 바꾸는 경우
+    await list.locator('#next-reuse').click();
+    await expect.poll(async () => (await titles()).map((t) => t.map(([text]) => text))).toEqual(
+      ['재사용 재사용된 행', '바뀐 평범한 제목', 'C 다시', '넷째', '다섯째', '여섯째'].map((t) => [t, t]),
+    );
+  } finally {
+    await popup.evaluate(() => chrome.storage.sync.clear());
+    await list.close();
+    await popup.close();
+  }
+});
+
 test.describe('사용자 차단·메모', () => {
   /** @type {import('@playwright/test').Page} */
   let page;
