@@ -5,6 +5,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -14,13 +15,18 @@ const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'store', 'images');
 const PORT = 9333;
 
-/** 장면: 스크린샷 1280×800 5장, 작은 홍보 타일 440×280 1장. w·h는 이미지 크기이고, scale이 있으면 그만큼 작게 그려 키워 찍는다. */
+/**
+ * 장면: 스토어 스크린샷 1280×800 5장, README에만 쓰는 설정 화면 1장, 작은 홍보 타일 440×280 1장.
+ * w·h는 이미지 크기이고, scale이 있으면 그만큼 작게 그려 키워 찍는다.
+ * board가 있으면 게시판 주소로 열고, 새 글을 올려 자동 새로고침이 펼친 모습을 찍는다.
+ */
 const SHOTS = [
   { scene: 'post', file: 'screenshot-1-post.jpg', w: 1280, h: 800, scale: 1.25, click: '[data-b64d-clickable]', clickIndex: 3 },
   { scene: 'list', file: 'screenshot-2-list.jpg', w: 1280, h: 800, scale: 1.25 },
-  { scene: 'dark', file: 'screenshot-3-dark.jpg', w: 1280, h: 800, dark: true, click: '.b64d-toggle', clickIndex: 0 },
+  { scene: 'refresh', file: 'screenshot-3-refresh.jpg', w: 1280, h: 800, scale: 1.25, board: true },
   { scene: 'links', file: 'screenshot-4-links.jpg', w: 1280, h: 800, scale: 1.25 },
   { scene: 'users', file: 'screenshot-5-users.jpg', w: 1280, h: 800, scale: 1.25, rightClick: '#comment-9002 a' },
+  { scene: 'dark', file: 'settings-dark.jpg', w: 1280, h: 800, dark: true, click: '.b64d-toggle', clickIndex: 0 },
   { scene: 'tile', file: 'promo-small-440x280.jpg', w: 440, h: 280 },
 ];
 
@@ -43,6 +49,21 @@ function findBrowser() {
     }
   }
   throw new Error('Chromium 계열 브라우저를 찾지 못했습니다. BROWSER 환경 변수로 경로를 알려 주세요.');
+}
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+
+/** 자동 새로고침은 게시판 주소(/s/<이름>)에서만 돌아서, 그 장면은 파일 대신 이 서버로 연다. */
+function serveBoard() {
+  const server = http.createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://127.0.0.1');
+    const name = pathname === '/s/example' ? 'store/shots.html' : pathname.replace(/^\/s\//, '/store/');
+    fs.readFile(path.join(ROOT, name), (err, body) => {
+      res.writeHead(err ? 404 : 200, { 'content-type': TYPES[path.extname(name)] ?? 'application/octet-stream' });
+      res.end(err ? '' : body);
+    });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -91,6 +112,7 @@ function cdp(wsUrl) {
 async function main() {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   const browser = findBrowser();
+  const board = await serveBoard();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'b64d-shots-'));
   const proc = spawn(browser, [
     '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
@@ -117,12 +139,21 @@ ${stub}`,
       await page.send('Emulation.setEmulatedMedia', {
         features: [{ name: 'prefers-color-scheme', value: s.dark ? 'dark' : 'light' }],
       });
-      const url = pathToFileURL(path.join(ROOT, 'store', 'shots.html'));
+      const url = s.board ? new URL(`http://127.0.0.1:${board.address().port}/s/example`) : pathToFileURL(path.join(ROOT, 'store', 'shots.html'));
       url.search = `?scene=${s.scene}`;
       const loaded = page.once('Page.loadEventFired');
       await page.send('Page.navigate', { url: url.href });
       await loaded;
       await sleep(600); // 콘텐츠 스크립트 처리·폰트 로드
+      if (s.board) {
+        const { result } = await page.send('Runtime.evaluate', {
+          expression: `(async () => { __b64dAddPosts(); await new Promise((r) => setTimeout(r, 1500));
+            return Boolean(document.querySelector('[data-b64d-new-line]') && document.querySelector('.b64d-refresh')); })()`,
+          awaitPromise: true,
+          returnByValue: true,
+        });
+        if (!result.value) throw new Error(`${s.scene}: 경계선이나 새로고침 표시가 나오지 않았습니다.`);
+      }
       if (s.click) {
         const { result } = await page.send('Runtime.evaluate', {
           expression: `(() => { const el = document.querySelectorAll(${JSON.stringify(s.click)})[${s.clickIndex}];
@@ -155,6 +186,8 @@ ${stub}`,
     await page.send('Browser.close').catch(() => {});
     page.close();
   } finally {
+    board.close();
+    board.closeAllConnections();
     const exited = new Promise((r) => proc.once('exit', r));
     if (proc.exitCode === null) await Promise.race([exited, sleep(5000)]);
     if (proc.exitCode === null) proc.kill();

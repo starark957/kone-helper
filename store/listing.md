@@ -73,11 +73,12 @@
 | 스토어 아이콘 | `icons/icon-128.png` | 128×128 |
 | 스크린샷 1 | `store/images/screenshot-1-post.jpg` | 1280×800 |
 | 스크린샷 2 | `store/images/screenshot-2-list.jpg` | 1280×800 |
-| 스크린샷 3 | `store/images/screenshot-3-dark.jpg` | 1280×800 |
+| 스크린샷 3 | `store/images/screenshot-3-refresh.jpg` | 1280×800 |
 | 스크린샷 4 | `store/images/screenshot-4-links.jpg` | 1280×800 |
 | 스크린샷 5 | `store/images/screenshot-5-users.jpg` | 1280×800 |
 | 작은 프로모션 타일 | `store/images/promo-small-440x280.jpg` | 440×280 |
 
+스크린샷은 5장까지 올릴 수 있어, 설정 화면(`store/images/settings-dark.jpg`)은 README에만 씁니다.
 스크린샷의 게시물·목록은 예시 내용으로 만든 화면이고, 실제 코네 게시물은 쓰지 않았습니다.
 
 **공식 URL**: 비워 둡니다(Search Console로 소유 확인한 사이트만 고를 수 있음).
