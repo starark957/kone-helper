@@ -29,7 +29,7 @@ const SHOTS = [
   { scene: 'users', file: 'screenshot-5-users.jpg', w: 1280, h: 800, scale: 1.25, rightClick: '#comment-9002 a' },
   { scene: 'overview', file: 'overview.jpg', w: 1280, h: 800, scale: 1.25, board: true },
   { scene: 'dark', file: 'settings-dark.jpg', w: 1280, h: 800, dark: true, click: '.b64d-toggle', clickIndex: 0 },
-  { scene: 'tile', file: 'promo-small-440x280.jpg', w: 440, h: 280 },
+  { scene: 'tile', file: 'promo-small-440x280.jpg', w: 440, h: 280, board: true },
 ];
 
 function findBrowser() {

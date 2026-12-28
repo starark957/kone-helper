@@ -80,12 +80,20 @@
     html.dark #post-article { width: 372px; }
 
     /* 홍보 타일 440×280 */
-    html.dark body.tile { display: block; width: 440px; height: 280px; padding: 34px 32px; background: #16181d; color: #fff; }
-    .tile .brand { display: flex; align-items: center; gap: 14px; }
-    .tile .brand img { width: 52px; height: 52px; }
-    .tile h1 { margin: 0; font-size: 34px; line-height: 1; letter-spacing: -1px; }
-    .tile .raw { margin: 34px 0 10px; font: 17px/1.4 Consolas, 'DejaVu Sans Mono', monospace; color: #7d8794; white-space: nowrap; }
-    .tile .article-prose p { margin: 0; font-size: 34px; line-height: 1.45; font-weight: 700; letter-spacing: -0.5px; }
+    html.dark body.tile { display: block; width: 440px; height: 280px; padding: 26px 30px; background: #16181d; color: #fff; }
+    .tile .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; }
+    .tile .brand img { width: 32px; height: 32px; }
+    .tile h1 { margin: 12px 0 14px; font-size: 36px; line-height: 1.2; letter-spacing: -1px; }
+    /* 작게 줄여도 읽히게 분류와 날짜를 빼고 키운다 */
+    .tile #post-list { zoom: 1.2; }
+    .tile #items > div { border-bottom: 1px solid #2a2e35; }
+    .tile a.row { padding: 5px 0; border-bottom: 0; }
+    .tile a.row > div > div[title] { grid-template-columns: minmax(0, 1fr) auto; }
+    .tile a.row > div > div[title] > :is(:first-child, .when) { display: none; }
+    .tile .who { color: #b6bdc8; }
+    /* 확장이 메모 칸을 양옆으로 넓히는 만큼 오른쪽 끝이 구분선을 넘지 않게 한다 */
+    .tile a.row div[title] > div:has(span[data-b64d-memo]) { margin-inline: 0; }
+    .tile .b64d-refresh { display: none; }
   </style>
 </head>
 <body>
@@ -123,6 +131,10 @@
     const listHead = '<div class="board">s/example · 전체글</div><div class="head"><div style="text-align:center">분류</div><div>제목</div><div>작성자</div><div>날짜</div></div>';
     /** 자동 새로고침이 찾는 목록의 행(selectors.list.row) */
     const liveRow = (...args) => `<div>${row(...args).replace('class="row"', 'class="row group/article"')}</div>`;
+
+    /** 메모와 차단이 닉네임을 찾는 행(selectors.user.listAuthor) */
+    const userRow = (cat, title, who, when) => liveRow(cat, title, who, when)
+      .replace(`<div class="who">${who}</div>`, `<div class="who flex min-w-0"><span class="align-middle">${who}</span></div>`);
 
     const scenes = {
       post: () => caption('Base64를<br>읽을 수 있는 글로', '게시물을 열면 제목, 본문, 댓글의 Base64를 자동으로 풉니다. 주소는 바로 열 수 있는 카드가 되고, 풀린 글을 누르면 원문이 보입니다.')
@@ -179,8 +191,6 @@
           'memonick:정리왕': { text: '자료 정리 잘함', at },
           'blocknick:지나가던': { at },
         });
-        const userRow = (cat, title, who, when) => liveRow(cat, title, who, when)
-          .replace(`<div class="who">${who}</div>`, `<div class="who flex min-w-0"><span class="align-middle">${who}</span></div>`);
         globalThis.__b64dAddPosts = () => document.getElementById('items').insertAdjacentHTML('afterbegin', [
           userRow('질문', '이 작가님 다음 작품 언제 나오나요?', '궁금이', '14:32'),
           userRow('번역', `[번역] ${enc('여름밤 단편 모음')} 2화`, '번역가A', '14:31'),
@@ -231,10 +241,17 @@
           ]) + '</div>';
       },
 
-      // 소개 문구 대신 하는 일을 그대로 보여 준다: 원문 → 풀린 글
-      tile: () => `<div class="brand"><img src="../icons/icon-128.png" alt=""><h1>Kone Helper</h1></div>
-        <div class="raw">${enc('코네를 바로 읽기')}</div>
-        <div id="post-article"><div class="article-prose"><p>${enc('코네를 바로 읽기')}</p></div></div>`,
+      // 대표 이미지(overview)를 작게 줄인 것: 새 글의 경계선, 풀린 제목, 메모
+      tile: () => {
+        chrome.storage.sync.set({ 'memonick:번역가A': { text: '번역 꼼꼼함', color: '#60bb83', at: Date.now() } });
+        globalThis.__b64dAddPosts = () => document.getElementById('items').insertAdjacentHTML('afterbegin',
+          userRow('번역', `${enc('여름밤 단편')} 2화`, '번역가A', '14:31'));
+        return `<div class="brand"><img src="../icons/icon-128.png" alt="">Kone Helper</div><h1>코네를 더 편하게</h1>
+          <div id="post-list"><div id="items">`
+          + userRow('잡담', '작품 추천 받아요', '책벌레', '14:18')
+          + userRow('번역', `${enc('비 오는 날의 편지')} 완결`, '번역가B', '11:52')
+          + '</div></div>';
+      },
     };
 
     if (scene === 'dark' || scene === 'tile') document.documentElement.classList.add('dark');
