@@ -6,18 +6,21 @@
 
   const CLASS = 'b64d-menu';
 
-  /** 메모 색 견본. 이 밖의 색은 색상 코드로 적는다. */
+  /**
+   * 메모 색 견본. 첫 칸은 기본 색(null, 색은 content.css)이고, 이 밖의 색은 색상 코드로 적는다.
+   * 닉네임 옆의 작은 글자라 밝은 화면과 어두운 화면 모두에서 읽히도록 밝기를 비슷하게 맞췄다. 빨강만 눈에 띄게 짙다.
+   */
   const MEMO_COLORS = Object.freeze([
-    ['주황', '#ff6900'],
-    ['노랑', '#fcb900'],
-    ['민트', '#7bdcb5'],
-    ['초록', '#00d084'],
-    ['하늘', '#8ed1fc'],
-    ['파랑', '#0693e3'],
-    ['회색', '#abb8c3'],
-    ['빨강', '#eb144c'],
-    ['분홍', '#f78da7'],
-    ['보라', '#9900ef'],
+    ['기본 색', null],
+    ['빨강', '#cc272e'],
+    ['살구', '#f6a47f'],
+    ['연두', '#a8d578'],
+    ['초록', '#60bb83'],
+    ['청록', '#6bcac9'],
+    ['하늘', '#79c0f1'],
+    ['보라', '#aa95e8'],
+    ['분홍', '#ee94bf'],
+    ['회색', '#acb2b9'],
   ]);
 
   /** 지금 메모 목록. 아직 읽지 못했으면(null) 우클릭을 가로채지 않는다. */
@@ -83,7 +86,7 @@
   }
 
   /**
-   * 메모 색을 고르는 칸: 견본, 색상 코드, 기본 색으로 되돌리는 버튼.
+   * 메모 색을 고르는 칸: 견본, 색상 코드.
    * onChange는 색이 바뀔 때마다 '#rrggbb'나 null(기본 색)을 받는다.
    */
   function colorPicker(initial, onChange) {
@@ -93,8 +96,8 @@
     palette.setAttribute('aria-label', '메모 색');
     const swatches = MEMO_COLORS.map(([name, value]) => {
       const btn = button('swatch');
-      btn.style.setProperty('--c', value);
-      btn.dataset.color = value;
+      if (value) btn.style.setProperty('--c', value);
+      btn.dataset.color = value ?? '';
       btn.title = name;
       btn.setAttribute('aria-label', name);
       btn.addEventListener('click', () => pick(value));
@@ -109,16 +112,10 @@
     hex.setAttribute('aria-label', '색상 코드');
     code.append(hex);
     palette.append(...swatches, code);
-    const reset = button('btn');
-    reset.classList.add(`${CLASS}-reset`);
-    reset.title = '기본 색으로';
-    reset.setAttribute('aria-label', '기본 색으로');
-    reset.append(replacer.icon('dropOff'));
-    reset.addEventListener('click', () => pick(null));
 
     function update(next) {
       color = next;
-      for (const btn of swatches) btn.setAttribute('aria-pressed', String(btn.dataset.color === color));
+      for (const btn of swatches) btn.setAttribute('aria-pressed', String(btn.dataset.color === (color ?? '')));
       onChange(color);
     }
     function pick(next) {
@@ -133,7 +130,7 @@
       update(next);
     });
     pick(initial);
-    return { palette, reset, value: () => color };
+    return { palette, value: () => color };
   }
 
   /** 메뉴 자리에 메모 입력 칸을 연다. */
@@ -159,7 +156,7 @@
     const submit = button('btn', '저장');
     submit.type = 'submit';
     const buttons = el('div', 'buttons');
-    buttons.append(picker.reset, cancel, submit);
+    buttons.append(cancel, submit);
     // ID 없이 새로 적거나 닉네임으로 저장된 메모를 고칠 때
     const byNick = current ? current.id === null : user.id === null;
     const note = byNick ? '닉네임이 같은 사람에게도 보입니다. ' : '';

@@ -1,14 +1,16 @@
 // 코네 페이지에 주입되는 콘텐츠 스크립트.
-// 설정을 읽어 게시물 본문·제목, 글 목록 제목과 댓글을 디코딩하고, 차단한 사용자를 숨기고, 메모를 보여 준다. 화면이 다시 그려지면 재처리한다.
+// 설정을 읽어 게시물 본문·제목, 글 목록 제목과 댓글을 디코딩하고, 차단한 사용자를 숨기고, 메모를 보여 주고, 새 글을 자동으로 보여 준다. 화면이 다시 그려지면 재처리한다.
 (function (root) {
   'use strict';
 
-  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus } = root.B64D;
+  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus, autoRefresh } = root.B64D;
 
   /** 처리가 무거울 때(긴 글 등) 다음 처리까지 기다리는 시간 */
   const THROTTLE_MS = 200;
   /** 마지막 처리가 이보다 빨랐으면 기다리지 않고 바로 처리한다(화면에 원문이 한 번도 안 보이게) */
   const CHEAP_SCAN_MS = 8;
+  /** 페이지를 다 받은 뒤에도 준비 신호(selectors.hydrated)가 없으면 이만큼 더 기다렸다가 시작한다 */
+  const HYDRATION_GRACE_MS = 2000;
 
   let current = settings.normalize(undefined);
   /** 차단한 사용자 색인 */
@@ -17,6 +19,8 @@
   let memoList = [];
   let observer = null;
   let timer = 0;
+  /** 마지막 처리에 걸린 시간 */
+  let lastScanMs = 0;
 
   /**
    * 처리할 수 있는 영역 목록. 본문·댓글은 풀린 주소를 링크로 만들고,
@@ -92,15 +96,9 @@
         }
       }
     });
-    linkStatus.watch();
-    document.documentElement.dataset.b64dCount = String(replacer.countAll());
-    debug.scans++;
-    debug.lastScanMs = performance.now() - t0;
+    if (current.linkStatus) linkStatus.watch();
+    lastScanMs = performance.now() - t0;
   }
-
-  /** 테스트용 계측값 (처리 횟수, 마지막 처리 시간) */
-  const debug = { scans: 0, lastScanMs: 0 };
-  root.B64D.debug = debug;
 
   /** 바뀐 곳이 처리 대상 영역과 관련 있는지. 시계·조회수 같은 다른 곳의 변경은 무시한다. */
   function isRelevant(records) {
@@ -128,7 +126,7 @@
    */
   function onMutations(records) {
     if (timer || !isRelevant(records)) return;
-    if (debug.lastScanMs < CHEAP_SCAN_MS) scan();
+    if (lastScanMs < CHEAP_SCAN_MS) scan();
     else timer = setTimeout(scan, THROTTLE_MS);
   }
 
@@ -151,6 +149,7 @@
     userMenu.close();
     updateMenu();
     scan();
+    autoRefresh.setOptions(next);
   }
 
   replacer.installClickHandler();
@@ -162,6 +161,7 @@
       blocked = blocklist.toIndex(list);
       memoList = memoEntries;
       applySettings(s);
+      autoRefresh.start(scan);
       listAuthors.start(scan); // 작성자 ID를 알게 되면 차단과 메모를 다시 맞춘다
       settings.onChange(applySettings);
       blocklist.onChange((next) => {
@@ -176,7 +176,34 @@
     });
   }
 
-  // 페이지 프레임워크(SvelteKit)의 하이드레이션이 끝난 뒤 시작한다.
-  if (document.readyState === 'complete') start();
-  else root.addEventListener('load', start, { once: true });
+  /**
+   * 페이지 프레임워크(SvelteKit)의 하이드레이션이 끝나면 cb를 한 번 부른다. 그 전에 글자를 바꾸면 페이지가 그린 것과 어긋난다.
+   * load는 기준이 못 된다: 느린 이미지 하나에도 늦어지고, 빠를 때는 하이드레이션보다 먼저 온다.
+   * 코네가 바뀌어 준비 신호가 없어지면 load를 기준으로 시작한다.
+   */
+  function whenHydrated(cb) {
+    const ready = () => document.querySelector(selectors.hydrated) !== null;
+    if (ready()) {
+      cb();
+      return;
+    }
+    let grace = 0;
+    const waitGrace = () => {
+      grace = setTimeout(finish, HYDRATION_GRACE_MS);
+    };
+    const waiter = new MutationObserver(() => {
+      if (ready()) finish();
+    });
+    function finish() {
+      waiter.disconnect();
+      root.removeEventListener('load', waitGrace);
+      clearTimeout(grace);
+      cb();
+    }
+    waiter.observe(document.documentElement, { childList: true, subtree: true });
+    if (document.readyState === 'complete') waitGrace();
+    else root.addEventListener('load', waitGrace, { once: true });
+  }
+
+  whenHydrated(start);
 })(globalThis);

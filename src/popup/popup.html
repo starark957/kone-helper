@@ -7,115 +7,164 @@
 </head>
 <body>
   <header class="top">
-    <img src="../../icons/icon-48.png" width="32" height="32" alt="">
-    <div>
-      <h1>Kone Helper</h1>
-      <p class="version" id="version"></p>
-    </div>
+    <img src="../../icons/icon-48.png" width="24" height="24" alt="">
+    <h1>Kone Helper</h1>
+    <span class="version" id="version"></span>
   </header>
 
-  <label class="card main-toggle">
-    <span class="text">
-      <span class="title">자동 디코딩</span>
-      <span class="desc">링크 사이트에 접속해 만료 여부도 확인합니다</span>
-    </span>
-    <span class="switch">
-      <input type="checkbox" id="enabled">
-      <span class="slider" aria-hidden="true"></span>
-    </span>
-  </label>
+  <div class="tabs" role="tablist" aria-label="설정 묶음">
+    <button type="button" role="tab" id="tab-decode" aria-controls="decode" aria-selected="true">디코딩</button>
+    <button type="button" role="tab" id="tab-users" aria-controls="users" aria-selected="false" tabindex="-1">메모·차단</button>
+    <button type="button" role="tab" id="tab-refresh" aria-controls="refresh" aria-selected="false" tabindex="-1">새로고침</button>
+  </div>
 
-  <!-- 자동 디코딩이 꺼져 있으면 아래 옵션은 흐리게 막아 둔다(popup.js) -->
-  <fieldset class="options" id="options">
+  <main>
+  <div id="decode" role="tabpanel" aria-labelledby="tab-decode">
+    <label class="card main-toggle">
+      <span class="text"><span class="title">자동 디코딩</span></span>
+      <span class="switch">
+        <input type="checkbox" id="enabled">
+        <span class="slider" aria-hidden="true"></span>
+      </span>
+    </label>
+
+    <!-- 자동 디코딩이 꺼져 있으면 아래 옵션은 흐리게 막아 둔다(popup.js) -->
+    <fieldset class="options" id="options">
+      <section class="group">
+        <h2 class="group-title">디코딩 범위</h2>
+        <div class="card list grid">
+          <label class="row">
+            <span class="text"><span class="title">게시물 제목</span></span>
+            <span class="switch"><input type="checkbox" data-key="areaTitle"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="text"><span class="title">게시물 본문</span></span>
+            <span class="switch"><input type="checkbox" data-key="areaBody"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="text"><span class="title">게시물 댓글</span></span>
+            <span class="switch"><input type="checkbox" data-key="areaComment"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="row" title="게시판, 검색, 홈 화면, 프로필의 글 제목">
+            <span class="text"><span class="title">글 목록</span></span>
+            <span class="switch"><input type="checkbox" data-key="areaList" aria-description="게시판, 검색, 홈 화면, 프로필의 글 제목"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">디코딩 옵션</h2>
+        <div class="card list">
+          <label class="row" title="Qw==처럼 16자보다 짧은 것">
+            <span class="text"><span class="title">짧은 Base64도 풀기</span></span>
+            <span class="switch"><input type="checkbox" data-key="shortTokens" aria-description="Qw==처럼 16자보다 짧은 것"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="text"><span class="title">코네 주소는 지금 탭에서 열기</span></span>
+            <span class="switch"><input type="checkbox" data-key="koneSameTab"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
+          <label class="row">
+            <span class="text">
+              <span class="title">링크 만료 표시</span>
+              <span class="desc">링크 사이트에 접속해 만료 여부를 확인합니다</span>
+            </span>
+            <span class="switch"><input type="checkbox" data-key="linkStatus"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <div class="row colors">
+            <span class="title" id="color-title">디코딩 강조 색상</span>
+            <div class="swatches" role="radiogroup" aria-labelledby="color-title">
+              <label class="swatch" title="파랑"><input type="radio" name="color" value="blue" aria-label="파랑"><span style="--c: #2563eb"></span></label>
+              <label class="swatch" title="초록"><input type="radio" name="color" value="green" aria-label="초록"><span style="--c: #16a34a"></span></label>
+              <label class="swatch" title="보라"><input type="radio" name="color" value="purple" aria-label="보라"><span style="--c: #7c3aed"></span></label>
+              <label class="swatch" title="주황"><input type="radio" name="color" value="orange" aria-label="주황"><span style="--c: #ea580c"></span></label>
+              <label class="swatch" title="분홍"><input type="radio" name="color" value="pink" aria-label="분홍"><span style="--c: #db2777"></span></label>
+              <label class="swatch" title="회색"><input type="radio" name="color" value="gray" aria-label="회색"><span style="--c: #64748b"></span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </fieldset>
+
+  </div>
+
+  <!-- 메모와 차단은 자동 디코딩과 따로 동작하므로 탭을 나눈다 -->
+  <div id="users" role="tabpanel" aria-labelledby="tab-users" hidden>
+    <input type="search" class="search" id="search" placeholder="닉네임, 사용자 ID, 메모 검색" aria-label="메모와 차단 목록 검색" autocomplete="off" spellcheck="false" hidden>
+
     <section class="group">
-      <h2 class="group-title">디코딩 범위</h2>
+      <h2 class="group-title">사용자 메모</h2>
       <div class="card list">
-        <label class="row">
-          <span class="text"><span class="title">게시물 제목</span></span>
-          <span class="switch"><input type="checkbox" data-key="areaTitle"><span class="slider" aria-hidden="true"></span></span>
-        </label>
-        <label class="row">
-          <span class="text"><span class="title">게시물 본문</span></span>
-          <span class="switch"><input type="checkbox" data-key="areaBody"><span class="slider" aria-hidden="true"></span></span>
-        </label>
-        <label class="row">
-          <span class="text"><span class="title">게시물 댓글</span></span>
-          <span class="switch"><input type="checkbox" data-key="areaComment"><span class="slider" aria-hidden="true"></span></span>
-        </label>
-        <label class="row">
-          <span class="text">
-            <span class="title">글 목록</span>
-            <span class="desc">게시판, 검색, 홈 화면, 프로필의 글 제목</span>
-          </span>
-          <span class="switch"><input type="checkbox" data-key="areaList"><span class="slider" aria-hidden="true"></span></span>
-        </label>
+        <p class="users-empty desc" id="memos-empty">코네에서 닉네임을 우클릭하면 메모할 수 있습니다</p>
+        <ul class="users" id="memos" aria-label="메모한 사용자" hidden></ul>
       </div>
     </section>
 
     <section class="group">
-      <h2 class="group-title">디코딩 옵션</h2>
+      <h2 class="group-title">사용자 차단</h2>
       <div class="card list">
+        <p class="users-empty desc" id="blocked-empty">코네에서 닉네임을 우클릭하면 차단할 수 있습니다</p>
+        <ul class="users" id="blocked" aria-label="차단한 사용자" hidden></ul>
         <label class="row">
-          <span class="text">
-            <span class="title">짧은 Base64도 풀기</span>
-            <span class="desc">Qw==처럼 16자보다 짧은 것</span>
-          </span>
-          <span class="switch"><input type="checkbox" data-key="shortTokens"><span class="slider" aria-hidden="true"></span></span>
-        </label>
-        <label class="row">
-          <span class="text">
-            <span class="title">코네 주소는 지금 탭에서 열기</span>
-            <span class="desc">풀린 주소가 kone.gg면 새 탭을 열지 않습니다</span>
-          </span>
-          <span class="switch"><input type="checkbox" data-key="koneSameTab"><span class="slider" aria-hidden="true"></span></span>
+          <span class="text"><span class="title">흔적 없이 숨기기</span></span>
+          <span class="switch"><input type="checkbox" data-key="blockNoTrace"><span class="slider" aria-hidden="true"></span></span>
         </label>
       </div>
     </section>
 
-    <section class="group">
-      <h2 class="group-title" id="color-title">디코딩 강조 색상</h2>
-      <div class="card swatches" role="radiogroup" aria-labelledby="color-title">
-        <label class="swatch" title="파랑"><input type="radio" name="color" value="blue" aria-label="파랑"><span style="--c: #2563eb"></span></label>
-        <label class="swatch" title="초록"><input type="radio" name="color" value="green" aria-label="초록"><span style="--c: #16a34a"></span></label>
-        <label class="swatch" title="보라"><input type="radio" name="color" value="purple" aria-label="보라"><span style="--c: #7c3aed"></span></label>
-        <label class="swatch" title="주황"><input type="radio" name="color" value="orange" aria-label="주황"><span style="--c: #ea580c"></span></label>
-        <label class="swatch" title="분홍"><input type="radio" name="color" value="pink" aria-label="분홍"><span style="--c: #db2777"></span></label>
-        <label class="swatch" title="회색"><input type="radio" name="color" value="gray" aria-label="회색"><span style="--c: #64748b"></span></label>
+    <section class="group backup">
+      <div class="card list">
+        <div class="row">
+          <span class="text">
+            <span class="title">백업</span>
+            <span class="desc" id="backup-status" role="status"></span>
+          </span>
+          <span class="buttons">
+            <button type="button" id="export">내보내기</button>
+            <button type="button" id="import">가져오기</button>
+          </span>
+          <input type="file" id="import-file" accept=".json,application/json" aria-label="백업 파일" hidden>
+        </div>
       </div>
     </section>
-  </fieldset>
+  </div>
 
-  <!-- 메모와 차단은 자동 디코딩과 따로 동작하므로 위의 fieldset 밖에 둔다 -->
-  <section class="group">
-    <h2 class="group-title">사용자 메모</h2>
+  <div id="refresh" role="tabpanel" aria-labelledby="tab-refresh" hidden>
     <div class="card list">
-      <div class="users-head" aria-hidden="true"><span>메모 대상</span><span>적은 메모</span></div>
-      <p class="users-empty desc" id="memos-empty">코네에서 닉네임을 우클릭하면 메모할 수 있습니다</p>
-      <ul class="users" id="memos" aria-label="메모한 사용자" hidden></ul>
-    </div>
-  </section>
-
-  <section class="group">
-    <h2 class="group-title">사용자 차단</h2>
-    <div class="card list">
-      <div class="users-head" aria-hidden="true"><span>차단한 사용자</span><span>사용자 ID</span></div>
-      <p class="users-empty desc" id="blocked-empty">코네에서 닉네임을 우클릭하면 차단할 수 있습니다</p>
-      <ul class="users" id="blocked" aria-label="차단한 사용자" hidden></ul>
       <label class="row">
-        <span class="text">
-          <span class="title">흔적 없이 숨기기</span>
-          <span class="desc">차단했다는 표시도 남기지 않고 완전히 없앱니다</span>
-        </span>
-        <span class="switch"><input type="checkbox" data-key="blockNoTrace"><span class="slider" aria-hidden="true"></span></span>
+        <span class="text"><span class="title">글 목록 자동 새로고침</span></span>
+        <span class="switch"><input type="checkbox" data-key="autoRefresh"><span class="slider" aria-hidden="true"></span></span>
       </label>
+      <fieldset class="options" id="refresh-options">
+        <label class="row">
+          <span class="title">확인 주기</span>
+          <select id="refresh-seconds">
+            <option value="5">5초</option>
+            <option value="10">10초</option>
+            <option value="30">30초</option>
+            <option value="60">1분</option>
+            <option value="180">3분</option>
+            <option value="300">5분</option>
+          </select>
+        </label>
+        <label class="row">
+          <span class="text">
+            <span class="title">새로고침 표시</span>
+            <span class="desc">화면 왼쪽 아래에 도는 아이콘을 보입니다</span>
+          </span>
+          <span class="switch"><input type="checkbox" data-key="refreshIndicator"><span class="slider" aria-hidden="true"></span></span>
+        </label>
+      </fieldset>
     </div>
-  </section>
+  </div>
+  </main>
 
   <script src="../lib/browser-api.js"></script>
   <script src="../lib/settings.js"></script>
   <script src="../lib/user-entries.js"></script>
   <script src="../lib/blocklist.js"></script>
   <script src="../lib/memos.js"></script>
+  <script src="../lib/backup.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -28,11 +28,11 @@ importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js');
     }
   }
 
-  /** 자동 디코딩을 껐거나 사용자가 브라우저 설정에서 그 사이트의 접근을 막았으면 묻지 않는다. */
+  /** 자동 디코딩이나 링크 만료 표시를 껐거나, 사용자가 브라우저 설정에서 그 사이트의 접근을 막았으면 묻지 않는다. */
   async function isOn(target) {
     const origin = linkCheck.originOf(target);
     const [s, allowed] = await Promise.all([settings.load(), origin ? api.hasOrigins([origin]) : true]);
-    return s.enabled && allowed;
+    return s.enabled && s.linkStatus && allowed;
   }
 
   async function lookUp(target, key, remember) {

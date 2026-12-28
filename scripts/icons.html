@@ -18,6 +18,7 @@
 </head>
 <body>
   <p>icons/ 폴더의 PNG를 만드는 페이지입니다. 지금 쓰는 것은 <strong>2. 바깥 회색 테두리</strong>(<code>outer</code>)이고, 나머지는 비교용입니다.
+     16px만은 테두리를 그리면 번져 보여서, 테두리 없이 픽셀에 맞춘 K를 따로 그립니다(<code>drawSmall</code>).
      <code>window.iconData[변형][크기]</code>에 base64 PNG가 들어 있습니다.
      실제 크기 옆의 큰 그림은 16px을 8배로 키워 픽셀을 그대로 보여준 것입니다.</p>
   <div id="out"></div>
@@ -33,7 +34,25 @@
     };
     const SIZES = [16, 32, 48, 128];
 
+    /** 16px: 1px 테두리는 원을 따라 번지므로 빼고, K의 세로획과 위아래 끝을 픽셀 경계에 맞춘다. */
+    function drawSmall(v) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 16;
+      const g = c.getContext('2d');
+      g.fillStyle = v.fill;
+      g.beginPath();
+      g.arc(8, 8, 8, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = v.ink;
+      g.fillRect(4, 3, 3, 10);
+      g.beginPath();
+      for (const [x, y] of [[7, 7], [9.2, 3], [12.6, 3], [9.8, 7.9], [12.9, 13], [9.4, 13], [7, 9]]) g.lineTo(x, y);
+      g.fill();
+      return c;
+    }
+
     function draw(size, v) {
+      if (size === 16) return drawSmall(v);
       const c = document.createElement('canvas');
       c.width = c.height = size;
       const g = c.getContext('2d');

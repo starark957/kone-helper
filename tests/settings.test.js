@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const settings = require('../src/lib/settings.js');
 
 const DEFAULTS = {
@@ -11,7 +13,11 @@ const DEFAULTS = {
   shortTokens: true,
   color: 'blue',
   koneSameTab: false,
+  linkStatus: true,
   blockNoTrace: false,
+  autoRefresh: true,
+  refreshSeconds: 30,
+  refreshIndicator: true,
 };
 
 test('빈 값이면 기본값 (1.0.0과 같은 동작)', () => {
@@ -33,7 +39,11 @@ test('저장된 값이 기본값보다 우선', () => {
     shortTokens: false,
     color: 'pink',
     koneSameTab: true,
+    linkStatus: false,
     blockNoTrace: true,
+    autoRefresh: false,
+    refreshSeconds: 60,
+    refreshIndicator: false,
   };
   assert.deepEqual(settings.normalize(saved), saved);
 });
@@ -58,6 +68,15 @@ test('색상은 정해진 이름만', () => {
   assert.equal(settings.normalize({ color: '#ff0000' }).color, 'blue');
 });
 
+test('새로고침 주기는 정해진 값만, 팝업의 목록과 같다', () => {
+  for (const n of settings.REFRESH_SECONDS) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, n);
+  for (const n of [0, 1, -5, 7, '30', null, Infinity]) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, 30);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
+  const options = [...html.matchAll(/<option value="(\d+)">(\d+)(초|분)</g)];
+  assert.deepEqual(options.map((m) => Number(m[1])), settings.REFRESH_SECONDS);
+  for (const [, value, n, unit] of options) assert.equal(Number(value), n * (unit === '분' ? 60 : 1));
+});
+
 test('예전 개발판이 저장한 키(decodeTitles, linkify, minLength 등)는 버린다', () => {
   const s = settings.normalize({
     enabled: false,
@@ -72,6 +91,12 @@ test('예전 개발판이 저장한 키(decodeTitles, linkify, minLength 등)는
 
 test('1.3.0까지 있던 메모 보이기(userMemo)와 차단한 사용자 가리기(blockUsers)는 꺼 두었어도 버린다', () => {
   assert.deepEqual(settings.normalize({ userMemo: false, blockUsers: false }), DEFAULTS);
+});
+
+test('링크 만료 표시는 기본 켜짐: 1.4.0 전 개발판에서 꺼 두었던 값(linkCheck)은 이어받지 않는다', () => {
+  assert.equal(settings.normalize(undefined).linkStatus, true);
+  assert.deepEqual(settings.normalize({ linkCheck: false }), DEFAULTS);
+  assert.equal(settings.normalize({ linkStatus: false }).linkStatus, false);
 });
 
 test('설정과 관계없는 키(차단 목록)만 바뀌면 설정 변경으로 알리지 않는다', async () => {

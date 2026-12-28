@@ -14,7 +14,7 @@
     - 브랜치 이름(`release/<버전>`)과 버전이 같은지
     - `RELEASE_NOTES.md`의 첫 줄이 `# <버전>`이고 노트 내용이 있는지
   - Playwright 브라우저 설치는 러너 apt 저장소의 일시 오류에 대비해 3번까지 다시 시도합니다.
-- **배포:** `main`에 반영되면 Actions(`.github/workflows/release.yml`)가 테스트 뒤 zip을 만들어 그 실행의 artifact `kone-base64-decoder-<버전>`(90일 보관)으로 올리고, GitHub Release 초안 `v<버전>`을 만듭니다. 초안의 노트는 `RELEASE_NOTES.md`에서 첫 줄을 뺀 내용이고, 그 아래에 커밋과 스토어용 zip 줄이 붙습니다.
+- **배포:** `main`에 반영되면 Actions(`.github/workflows/release.yml`)가 테스트 뒤 zip을 만들어 그 실행의 artifact `kone-base64-decoder-<버전>`(90일 보관)으로 올리고, GitHub Release 초안 `v<버전>`을 만듭니다. 초안의 노트는 `RELEASE_NOTES.md`에서 첫 줄을 뺀 내용이고, 그 아래에 커밋과 스토어용 zip 줄이 붙습니다. 게시하기 전에 같은 버전을 다시 `main`에 반영하면 초안도 갱신되지만, 초안의 노트를 직접 고쳤다면 노트는 그대로 두고 대상 커밋만 바꿉니다.
   Release에는 zip을 붙이지 않습니다(불변 릴리스라 게시 뒤 첨부 파일을 뺄 수 없음). 초안을 게시할 때 태그가 생깁니다.
 - **스토어 자동 배포:** Release를 게시하면 Actions(`.github/workflows/store.yml`)가 그 태그로 다시 빌드·테스트한 zip을 Chrome 웹 스토어에 올리고 심사에 제출합니다. 승인되면 스토어가 자동으로 공개합니다.
   - 인증은 GitHub OIDC → Google Workload Identity Federation → 서비스 계정 가장으로 합니다. 저장소 secret이나 서비스 계정 키는 쓰지 않습니다.
@@ -34,15 +34,26 @@
   - 같은 브랜치에서 `RELEASE_NOTES.md`를 이번 버전의 노트로 바꿉니다(첫 줄 `# <x.y.z>`, 사용자에게 보이는 변경만). 릴리스 PR 승인 때 노트도 함께 검토합니다.
 - **패키징:** `npm run pack` → `dist/kone-base64-decoder-<버전>.zip`. manifest.json, icons/, src/만 넣습니다. 버전은 manifest.json과 package.json을 함께 올립니다.
 - **구조:** 코네 화면 구조에 의존하는 선택자는 `src/content/selectors.js` 한 곳에 모았습니다. 감지·디코딩 로직은 `src/lib/base64.js`에 있고 DOM에 의존하지 않습니다.
-- **글 목록의 작성자 ID:** 목록 화면에는 닉네임만 나오므로, 코네 페이지가 받은 목록 응답(`api.kone.gg/v1/article/list`)에서 ID를 읽습니다. 확장이 따로 요청하지는 않습니다.
+- **글 목록의 작성자 ID:** 목록 화면에는 닉네임만 나오므로, 코네 페이지가 받은 목록 응답(`api.kone.gg/v1/article/list`)에서 ID를 읽습니다. 이 일로 따로 요청하지는 않습니다.
   - `src/page/list-data.js`가 페이지의 실행 환경(`world: MAIN`)에서 페이지가 읽는 응답을 함께 읽어 넘기고, `src/content/list-authors.js`가 받아 `src/lib/article-list.js`로 읽습니다. 처음 연 화면의 응답은 HTML에 들어 있고, 그다음부터는 `fetch`로 옵니다.
   - 응답은 코네가 쓰는 이진 형식입니다. 게시판 위쪽의 공지는 이 응답에 없습니다. 읽지 못하거나 화면의 닉네임과 다르면 ID를 쓰지 않고 닉네임으로 찾습니다. 코네가 형식을 바꿔도 전처럼 동작하게 하려는 것입니다.
-- **링크 만료 표시:** 사이트별 주소 해석과 판단 규칙은 `src/lib/link-check.js`에 있습니다. `src/content/link-status.js`가 화면에 들어온 카드를 서비스 워커(`src/background.js`)에 묻고, 서비스 워커가 사이트에 요청합니다.
+- **글 목록 자동 새로고침:** `src/content/auto-refresh.js`가 게시판·검색의 첫 페이지에서 설정한 주기(`refreshSeconds`, 기본 30초)마다 새 글을 확인합니다. 확인하지 못하거나 응답을 읽지 못하면 간격을 두 배씩 최대 5분까지 늘립니다.
+  - `src/page/list-data.js`가 기억해 둔 페이지의 목록 요청을 그대로 다시 보내, 맨 위가 처음 보는 글인지 봅니다. 코네에 스스로 요청하는 것은 이것뿐입니다.
+  - 새 글이 있으면 지금 주소로 가는 링크를 만들어 눌러, 코네의 라우터(SvelteKit)가 데이터를 다시 받게 합니다. 화면을 새로 열지 않고, 글 ID가 같은 행은 그대로 남습니다(2026-12-28 실제 사이트에서 확인).
+  - 바로 라우터에 맡기지 않는 까닭: 받지 못하면 보던 목록이 오류 화면으로 바뀌고, 받을 때마다 진행 막대가 지나갑니다. 다만 처음 연 화면은 목록이 HTML에 들어 있어 다시 보낼 요청이 없으므로, 첫 번째는 라우터에 바로 맡깁니다.
+  - 맨 위의 글이 보일 때 목록 위에서 마우스를 움직이고 있으면, 3초 동안 멈출 때까지 미룹니다. 아래로 내려 읽는 중에는 브라우저가 보던 자리를 지키므로 미루지 않습니다.
+  - 글 화면 아래의 목록에서는 돌지 않습니다. 라우터가 읽던 글과 댓글까지 다시 받기 때문입니다.
+  - E2E(`tests/e2e/auto-refresh.spec.js`)는 확장을 임시 폴더에 복사해 1초의 길이(`SECOND_MS`)만 줄여서 엽니다.
+- **링크 만료 표시:** 사이트별 주소 해석과 판단 규칙은 `src/lib/link-check.js`에 있습니다. `src/content/link-status.js`가 화면에 들어온 카드를 서비스 워커(`src/background.js`)에 묻고, 서비스 워커가 사이트에 요청합니다. 팝업에서 끄면(`linkStatus`) 콘텐츠 스크립트는 묻지 않고, 서비스 워커도 요청하지 않습니다.
   - 확실한 응답만 유효·만료로 보고, 나머지(차단 화면, 오류, 모르는 형식)는 표시하지 않습니다. 사이트가 응답 형식을 바꾸면 표시가 사라질 뿐 잘못 표시하지 않게 하려는 것입니다.
   - 요청은 링크에서 뽑은 ID로 만든 정해진 주소로만 보냅니다. 페이지에 적힌 주소를 그대로 요청하지 않습니다.
   - kio.ac, PikPak, TeraBox는 응답을 다른 사이트에 열어 두지 않아 호스트 권한이 필요합니다. 기본으로 동작해야 하는 기능이라 필수 권한(`host_permissions`)으로 둡니다. 사이트를 더해 이 목록이 늘면, 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼집니다.
 - **스토어 자료:** 등록 문구와 개인정보 답변은 `store/listing.md`에 있습니다. 스크린샷과 홍보 타일은 `node scripts/store-shots.js`로 `store/images/`에 다시 만듭니다. 헤드리스 Chrome·Edge를 쓰고, 브라우저를 못 찾으면 `BROWSER` 환경 변수로 경로를 지정합니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 먼저 쓰고, 설치돼 있지 않으면 맑은 고딕을 씁니다.
+  - README의 자동 새로고침 GIF는 `node scripts/store-shots.js --frames <빈 폴더>`로 프레임을 찍고 `python scripts/refresh-gif.py <그 폴더>`로 묶어 만듭니다(Pillow 필요).
 - **아이콘:** `scripts/icons.html`을 브라우저로 열어 다시 그릴 수 있습니다(결과는 `icons/`).
-- **팝업 폰트:** Pretendard JP에서 팝업에 쓰는 글자만 남긴 가변 폰트 `src/popup/fonts/popup-sans.woff2`(약 70KB)입니다.
+- **백업 파일:** 만들고 읽는 규칙은 `src/lib/backup.js`에 있습니다. 예전 버전이 읽을 수 없게 형식을 바꿀 때만 `FORMAT`을 올립니다.
+  - 파일을 고르는 창이 뜨면 팝업이 닫히는 브라우저가 있어서, 가져오기는 팝업과 같은 화면을 탭(`popup.html?page#users`)으로 열어 거기서 합니다. `window.open`으로 연 탭에서는 `chrome.storage`를 쓸 수 없어서(2026-12-28, Playwright Chromium에서 확인) `chrome.tabs.create`로 엽니다.
+- **팝업 폰트:** Pretendard JP에서 팝업에 쓰는 글자만 남긴 가변 폰트 `src/popup/fonts/popup-sans.woff2`(약 80KB)입니다.
+  - 사용자가 적은 글(닉네임, 메모, 검색어)은 이 폰트에 없는 글자가 섞일 수 있어 시스템 글꼴로 보입니다.
   - OFL에 따라 수정본 이름은 "Popup Sans"입니다.
   - 팝업 문구를 바꾸면 `python scripts/subset-font.py <PretendardJPVariable.woff2>`로 다시 만듭니다(fonttools, brotli 필요).

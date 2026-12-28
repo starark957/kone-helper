@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parse, articleId } = require('../src/lib/article-list.js');
+const { parse, articleIds, articleId, fromBase64 } = require('../src/lib/article-list.js');
 const { uuid, encodeList } = require('./fixtures/article-list.js');
 
 const LIST = [
@@ -33,4 +33,15 @@ test('모르는 형식이면 아무것도 읽지 않는다', () => {
   assert.deepEqual(parse(Uint8Array.from([0x41, 1, 0x10, 0, 0x99, 0])), []); // 모르는 종류
   assert.deepEqual(parse(Uint8Array.from([0x41, 1, 0x10, 0, 0x40, 0x41, 0xff, 0xff, 0xff, 0xff, 0x7f])), []); // 지나치게 큰 개수
   assert.deepEqual(parse(Uint8Array.from(Array(500).fill(0x40))), []); // 지나치게 깊음
+});
+
+test('글 ID는 작성자가 없는 글까지 화면의 순서대로 읽고, 모르는 형식이면 빈 배열이다', () => {
+  assert.deepEqual(articleIds(encodeList(LIST)), [1, 2, 3].map((n) => articleId(uuid(n))));
+  assert.deepEqual(articleIds(encodeList([])), []);
+  assert.deepEqual(articleIds(encodeList(LIST).subarray(0, 50)), []);
+});
+
+test('Base64로 받은 응답을 바이트로 바꾸고, 잘못된 글자면 빈 값이다', () => {
+  assert.deepEqual(fromBase64(Buffer.from([0, 1, 255]).toString('base64')), Uint8Array.from([0, 1, 255]));
+  assert.deepEqual(fromBase64('%%'), new Uint8Array());
 });

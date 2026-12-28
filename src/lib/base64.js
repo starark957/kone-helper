@@ -14,7 +14,7 @@
   /**
    * 영역별 기준. 본문·제목 모두 4자부터 본다. 16자 미만의 짧은 덩어리는 더 엄격하게 본다(isCandidate, tryDecode):
    * - 패딩(=)이 있으면: 정규형이고 결과에 글자나 숫자가 있을 때
-   * - 패딩이 없으면: 8자 이상(패딩을 뗀 10·11·14·15자 포함)이고, 정규형이며, 결과가 자연스러운 글(looksNatural)일 때
+   * - 패딩이 없으면: BARE_SHORT_MIN_LENGTH자 이상이고, 정규형이며, 결과가 자연스러운 글(looksNatural)일 때
    * 제목은 결과를 한 줄로 만든다(tidy).
    * 설정에서 짧은 덩어리를 끄면 `{ ...AREA.body, allowShort: false }`처럼 넘겨 16자 이상만 본다.
    */
@@ -395,9 +395,7 @@
   }
 
   /**
-   * 줄바꿈으로 나뉜 Base64 구간을 찾아 통째로 디코딩한다.
-   * 마지막 줄이 본문의 일반 낱말이면 떼어 앞줄만 보고(한 줄만 남으면 제외), 모든 줄이 각자 풀리면
-   * 중첩 인코딩이거나 표준 너비(64·76)로 줄바꿈된 긴 ASCII 주소일 때만 잇는다.
+   * 줄바꿈으로 나뉜 Base64 구간을 찾아 통째로 디코딩한다. 판정 규칙은 wrappedLines와 decodeWrapped에 있다.
    * @returns {Array<{ start: number, end: number, original: string, decoded: { text: string, depth: number } }>}
    */
   function findWrapped(text, opts = AREA.body) {
@@ -414,10 +412,7 @@
   }
 
   /**
-   * 여러 노드에 나뉜 줄을 이어 붙인 문자열에서 줄바꿈으로 나뉜 Base64 구간만 찾는다(이슈 #26).
-   * 규칙은 findWrapped를 그대로 쓴다: 줄 너비 MIN_WRAP_WIDTH자 이상·4의 배수, 마지막 줄을 뺀 줄은 같은 너비,
-   * 마지막 줄이 일반 낱말로 보이면 떼고 앞줄만 판정(두 줄 이상 남을 때만), 모든 줄이 각자 풀리면
-   * allowShort 설정과 무관하게 잇지 않되 중첩 인코딩이거나 표준 너비(64·76)로 줄바꿈된 긴 ASCII 주소는 잇는다.
+   * 여러 노드에 나뉜 줄을 이어 붙인 문자열에서 줄바꿈으로 나뉜 Base64 구간만 찾는다(이슈 #26). 규칙은 findWrapped와 같다.
    * 빈 줄이 끼면 끊기며 첫 줄 앞·마지막 줄 뒤의 글은 허용한다.
    * 줄 목록(문자열 배열)을 주면 "\n"으로 이어 붙여 본다. 구간 위치는 이어 붙인 문자열 기준이다.
    * @param {string | string[]} textOrLines
@@ -460,24 +455,70 @@
         continue;
       }
       // `/`는 Base64 글자이기도 해서 `후타/UmFk...==`처럼 구분자로 붙으면 한 덩어리로 잡힌다.
-      // 통째로 풀리지 않을 때만 `/`로 나눠 조각마다 다시 본다. 주소의 경로는 나누지 않는다.
-      // 긴 Base64 덩어리(바이너리 등)를 나누면 짧은 조각이 우연히 풀릴 수 있어서, 조각은 패딩(=)이 있거나
-      // SPLIT_PART_MIN_LENGTH자 이상일 때만 본다.
+      // 통째로 풀리지 않을 때만 `/`로 나눠 다시 본다(findInParts). 주소의 경로는 나누지 않는다.
       if (original.includes('/') && !inUrl(text, m.index)) {
-        let start = m.index;
-        for (const part of original.split('/')) {
-          const d = part.endsWith('=') || part.length >= SPLIT_PART_MIN_LENGTH ? decodeDeep(part, opts) : null;
-          if (d) push(start, part, d);
-          start += part.length + 1;
-        }
+        for (const p of findInParts(original.split('/'), opts)) push(m.index + p.offset, p.original, p.decoded);
       }
     }
     if (wrapped.length > 0) out.sort((a, b) => a.start - b.start);
     return out;
   }
 
-  /** `/`로 나눈 조각 중 패딩 없는 것은 이 길이부터 본다(findMatches). */
+  /** `/`로 나눈 조각 중 패딩 없는 것은 이 길이부터 본다(findInParts). */
   const SPLIT_PART_MIN_LENGTH = 8;
+  /** 앞뒤에서 태그로 보고 떼어 보는 조각 수(빈 조각 포함). 조각이 아주 많은 덩어리에서도 시도 횟수를 묶어 둔다. */
+  const MAX_TAG_PARTS = 4;
+
+  /**
+   * `/`로 나눈 조각들에서 Base64를 찾는다.
+   * Base64 안에도 `/`가 있을 수 있어(`후타/aHR0…/az11…`) 조각을 하나씩만 보면 주소나 문장이 중간에서 잘린다.
+   * 앞뒤의 조각을 적게 뗀 것부터 이어 붙여 풀어 보고, 풀리면 남은 양쪽을 따로 본다. 풀리지 않으면 조각마다 본다.
+   * 긴 Base64 덩어리(바이너리 등)를 나누면 짧은 조각이 우연히 풀릴 수 있어서, 패딩(=)이 있거나
+   * SPLIT_PART_MIN_LENGTH자 이상일 때만 본다.
+   * @param {number} [minDropped] 몇 조각을 뗀 것부터 볼지. 덩어리 전체는 findMatches에서 이미 풀어 봤으므로 1이고, 남은 양쪽은 0부터 본다.
+   * @returns {Array<{ offset: number, original: string, decoded: { text: string, depth: number } }>} offset은 첫 조각 기준
+   */
+  function findInParts(parts, opts, minDropped = 1) {
+    const decode = (s) => (s.endsWith('=') || s.length >= SPLIT_PART_MIN_LENGTH ? decodeDeep(s, opts) : null);
+    /** 조각 i의 시작 위치 */
+    const offsets = [];
+    let length = 0;
+    for (const part of parts) {
+      offsets.push(length);
+      length += part.length + 1;
+    }
+    const shift = (found, by) => found.map((f) => ({ ...f, offset: f.offset + by }));
+
+    for (let dropped = minDropped; dropped <= Math.min(MAX_TAG_PARTS, parts.length - 2); dropped++) {
+      for (let first = dropped; first >= 0; first--) { // 태그는 주로 앞에 붙는다
+        let from = first;
+        const to = parts.length - (dropped - first);
+        if (parts[from] === '' || parts[to - 1] === '') continue; // 구분자 `/`를 Base64의 글자로 보지 않는다
+        let original = parts.slice(from, to).join('/');
+        let decoded = decode(original);
+        if (!decoded) continue;
+        // 세 글자 태그는 우연히 풀려 앞에 붙기도 한다(`eng/` → `zx?`). 떼어도 풀리면 태그로 본다.
+        // 뗀 결과가 공백으로 시작하면 원래 물음표가 든 글이다(`OK? 받으세요`).
+        while (from + 1 < to && parts[from].length === 3 && /^[ -~]{2}\?/.test(decoded.text)) {
+          const rest = parts.slice(from + 1, to).join('/');
+          const restDecoded = decode(rest);
+          if (!restDecoded || /^\s/.test(restDecoded.text)) break;
+          from++;
+          original = rest;
+          decoded = restDecoded;
+        }
+        return [
+          ...findInParts(parts.slice(0, from), opts, 0),
+          { offset: offsets[from], original, decoded },
+          ...(to < parts.length ? shift(findInParts(parts.slice(to), opts, 0), offsets[to]) : []),
+        ];
+      }
+    }
+    return parts.flatMap((original, i) => {
+      const decoded = decode(original);
+      return decoded ? [{ offset: offsets[i], original, decoded }] : [];
+    });
+  }
 
   /**
    * text의 index 위치에서 시작하는 덩어리가 주소의 일부인지:
@@ -502,6 +543,59 @@
     }
   }
 
+  const CJK_CLASS = '\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Han}';
+  const CJK = new RegExp(`[${CJK_CLASS}]`, 'u');
+  /**
+   * 글 속의 주소 후보. 공백·따옴표·전각 괄호·`|`에서 끝난다.
+   * 쉼표·괄호·한글 뒤에 바로 이어진 `https://`는 다음 주소다. `/`나 `=` 뒤면 주소 안에 든 주소로 보고 나누지 않는다.
+   */
+  const LINK = new RegExp(
+    `(?<![A-Za-z0-9])https?://(?:(?!(?<=[${CJK_CLASS},;()\\[\\]{}'])https?://)[^\\s<>"“”\`|「」『』【】〈〉《》（）\\u200b-\\u200d\\u2060])+`,
+    'giu',
+  );
+  const CLOSING = { '(': ')', '[': ']', '{': '}' };
+
+  /** 주소 후보에서 뒤에 붙은 글, 문장 부호, 짝이 없는 괄호를 뗀다. */
+  function trimLink(candidate) {
+    let url = candidate;
+    // `…/abc비번1234`나 `…/abc)에서`처럼 영문·숫자·닫는 괄호 바로 뒤에 붙은 한글은 글로 본다.
+    // `…/w/한글문서`처럼 구분 기호 뒤에 오면 주소다.
+    const cjk = url.search(CJK);
+    if (cjk > 0 && /[A-Za-z0-9)\]}']/.test(url[cjk - 1])) url = url.slice(0, cjk);
+
+    /** 닫는 괄호 → 짝이 없는 개수 */
+    const unpaired = {};
+    for (const [open, close] of Object.entries(CLOSING)) {
+      unpaired[close] = url.split(close).length - url.split(open).length;
+    }
+    let end = url.length;
+    for (; end > 0; end--) {
+      const ch = url[end - 1];
+      if (ch in CLOSING) unpaired[CLOSING[ch]]++;
+      else if (unpaired[ch] > 0) unpaired[ch]--;
+      else if (!".,;:!?'’…。、，".includes(ch)) break;
+    }
+    return url.slice(0, end);
+  }
+
+  /**
+   * 글을 주소와 나머지로 나눈다. 순서대로 이어 붙이면 원래 글이 된다.
+   * @returns {Array<{ text: string, link: boolean }>}
+   */
+  function splitLinks(text) {
+    const parts = [];
+    let last = 0;
+    for (const m of text.matchAll(LINK)) {
+      const url = trimLink(m[0]);
+      if (!isHttpUrl(url)) continue;
+      if (m.index > last) parts.push({ text: text.slice(last, m.index), link: false });
+      parts.push({ text: url, link: true });
+      last = m.index + url.length;
+    }
+    if (last < text.length) parts.push({ text: text.slice(last), link: false });
+    return parts;
+  }
+
   const base64 = {
     CANDIDATE,
     AREA,
@@ -516,6 +610,7 @@
     findMatches,
     findJoined,
     isHttpUrl,
+    splitLinks,
   };
 
   if (typeof module === 'object' && module.exports) module.exports = base64;

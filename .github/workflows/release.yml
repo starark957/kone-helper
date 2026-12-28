@@ -117,12 +117,18 @@ jobs:
 
           # 노트: RELEASE_NOTES.md(첫 줄 "# <버전>"을 뺀 나머지) 아래에 커밋·스토어용 zip 줄을 붙인다.
           # 파일이 없거나 다른 버전의 노트면 경고하고 자동 줄만 쓴다(main 대상 PR에서 check-version.js가 미리 막는다).
+          notes_at() { # $1: 커밋. 그 커밋의 노트를 출력한다. 읽지 못했거나 다른 버전의 노트면 실패
+            local src
+            src="$(mktemp)"
+            gh api -H "Accept: application/vnd.github.raw+json" \
+              "repos/$GH_REPO/contents/RELEASE_NOTES.md?ref=$1" > "$src" 2>/dev/null || return 1
+            [ "$(head -n 1 "$src" | tr -d '\r' | sed 's/^\xEF\xBB\xBF//')" = "# $VERSION" ] || return 1
+            tail -n +2 "$src" | tr -d '\r' | sed '/./,$!d'
+          }
           NOTES="$(mktemp)"
-          SRC="$(mktemp)"
-          if gh api -H "Accept: application/vnd.github.raw+json" \
-              "repos/$GH_REPO/contents/RELEASE_NOTES.md?ref=$GITHUB_SHA" > "$SRC" 2>/dev/null \
-            && [ "$(head -n 1 "$SRC" | tr -d '\r' | sed 's/^\xEF\xBB\xBF//')" = "# $VERSION" ]; then
-            tail -n +2 "$SRC" | tr -d '\r' | sed '/./,$!d' > "$NOTES"
+          HAS_NOTES=0
+          if notes_at "$GITHUB_SHA" > "$NOTES"; then
+            HAS_NOTES=1
             printf '\n' >> "$NOTES"
           else
             echo "::warning::RELEASE_NOTES.md가 없거나 첫 줄이 \"# $VERSION\"이 아니어서 자동 노트만 씁니다."
@@ -140,13 +146,22 @@ jobs:
             echo "::notice::$TAG Release가 이미 게시돼 있어 아무것도 하지 않습니다(버전을 올리지 않은 main 반영)."
             echo "- $TAG 는 이미 게시돼 있어 변경 없음" >> "$GITHUB_STEP_SUMMARY"
           elif grep -qx draft <<<"$STATES"; then
-            # 노트가 이 워크플로가 쓴 자동 문구(커밋·스토어용 zip 줄)뿐일 때만 새로 쓴다.
-            # 사용자가 릴리스 노트를 넣었으면 그대로 두고 대상 커밋만 바꾼다.
-            CURRENT="$(gh release view "$TAG" --json body --jq .body)"
-            OTHER="$(grep -cv -E '^(- 커밋: |- 스토어용 zip: |[[:space:]]*$)' <<<"$CURRENT" || true)"
-            if [ "$OTHER" = 0 ]; then
+            # 초안의 노트가 이 워크플로가 쓴 그대로일 때만 새로 쓴다. 사용자가 고쳤으면 그대로 두고 대상 커밋만 바꾼다.
+            # 그대로인지는 자동 줄을 뺀 내용이, 초안에 적힌 커밋의 RELEASE_NOTES.md와 같은지로 판단한다.
+            CURRENT="$(gh release view "$TAG" --json body --jq .body | tr -d '\r')"
+            WRITTEN="$(grep -v -E '^- (커밋|스토어용 zip): ' <<<"$CURRENT" || true)"
+            UNTOUCHED=0
+            if [ -z "${WRITTEN//[[:space:]]/}" ]; then
+              UNTOUCHED=1 # 자동 줄뿐이다
+            elif [ "$HAS_NOTES" = 1 ]; then
+              OLD_SHA="$(sed -n 's/^- 커밋: \([0-9a-f]\{40\}\)$/\1/p' <<<"$CURRENT" | tail -n 1)"
+              if [ -n "$OLD_SHA" ] && OLD_NOTES="$(notes_at "$OLD_SHA")" && [ "$WRITTEN" = "$OLD_NOTES" ]; then
+                UNTOUCHED=1
+              fi
+            fi
+            if [ "$UNTOUCHED" = 1 ]; then
               gh release edit "$TAG" --target "$GITHUB_SHA" --notes-file "$NOTES"
-              echo "::notice::$TAG 초안의 대상 커밋과 자동 노트를 갱신했습니다."
+              echo "::notice::$TAG 초안의 대상 커밋과 노트를 갱신했습니다."
             else
               gh release edit "$TAG" --target "$GITHUB_SHA"
               echo "::notice::$TAG 초안의 대상 커밋을 갱신했습니다. 사용자가 쓴 노트는 그대로 둡니다(커밋 줄이 있다면 예전 값입니다)."

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AREA, MAX_DEPTH, isCandidate, tryDecode, decodeDeep, findMatches, findJoined, isHttpUrl } = require('../src/lib/base64.js');
+const { AREA, MAX_DEPTH, isCandidate, tryDecode, decodeDeep, findMatches, findJoined, isHttpUrl, splitLinks } = require('../src/lib/base64.js');
 
 const enc = (s) => Buffer.from(s, 'utf8').toString('base64');
 const encUrl = (s) => Buffer.from(s, 'utf8').toString('base64url');
@@ -117,6 +117,40 @@ test.describe('바꿔야 하는 문자열', () => {
     assert.equal(m.text, 'FooMakerHD');
     assert.equal(only('[MMD/Rm9vTWFrZXJIRA==]', AREA.title).text, 'FooMakerHD');
     assert.equal(only(`후타/${enc('안녕하세요')}/번역`).text, '안녕하세요');
+  });
+
+  test('/로 붙은 태그 뒤의 Base64 안에 /가 있어도 잘리지 않는다', () => {
+    const url = 'https://gofile.io/d/Yh0H7sbH1?k=uxRa6';
+    const korean = '정말? 누구? 다운로드 번역본';
+    for (const original of [url, korean]) {
+      for (const token of [enc(original), enc(original).replace(/=+$/, '')]) {
+        assert.ok(token.includes('/'));
+        for (const text of [`후타/${token}`, `[MMD/${token}]`, `후타/${token}/번역`, `HD/${token}/v2`, `[후타/HD/MMD/${token}]`]) {
+          const m = only(text);
+          assert.equal(m.text, original, text);
+          assert.equal(text.slice(m.start, m.end), token);
+        }
+      }
+    }
+    // 짧은 것도, 한 덩어리에 여러 개가 있어도
+    assert.equal(only('후타/7KCV66eQPyE/IQ==', AREA.title).text, '정말?!?!');
+    const two = `HD/${enc(url).replace(/=+$/, '')}/${enc(korean)}`;
+    assert.deepEqual(findMatches(two).map((m) => m.text), [url, korean]);
+    const untagged = `${enc(url).replace(/=+$/, '')}/${enc(korean)}`;
+    assert.deepEqual(findMatches(untagged).map((m) => m.text), [url, korean]);
+  });
+
+  test('태그가 우연히 Base64로 풀려도(eng/ → zx?) 뒤의 Base64에 붙이지 않는다', () => {
+    for (const original of ['https://example.com', '안녕하세요 여러분', 'https://gofile.io/d/Yh0H7sbH1?k=uxRa6']) {
+      for (const tags of ['후타/eng/', 'foo/dlc/', '후타/eng/dlc/']) {
+        const m = only(`${tags}${enc(original)}`);
+        assert.equal(m.text, original, tags);
+        assert.equal(m.original, enc(original));
+      }
+    }
+    // 정말 물음표로 시작하는 글이면 앞을 떼지 않는다
+    assert.equal(only(`후타/${enc('OK? 받으세요 여러분')}`).text, 'OK? 받으세요 여러분');
+    assert.equal(only(`후타/${enc('릿지 다운로드')}`).text, '릿지 다운로드');
   });
 
   test('패딩(=) 뒤에 /가 붙어도 (UmFk...==/후타, Qw==/Mg==)', () => {
@@ -655,4 +689,35 @@ test.describe('줄바꿈된 Base64의 마지막 줄 판정과 긴 주소', () =>
     assert.equal(token.split('\n')[1].length, 4);
     assert.equal(only(token).text, text);
   });
+});
+
+test('splitLinks: 글에 섞인 주소만 나누고, 이어 붙이면 원래 글이다', () => {
+  const cases = [
+    ['주소 https://kio.ac/c/abc\nPW: 1234', ['https://kio.ac/c/abc']],
+    ['https://a.example/1\r\nhttps://b.example/2', ['https://a.example/1', 'https://b.example/2']],
+    ['https://a.example/1,https://b.example/2|HTTP://c.example/3', ['https://a.example/1', 'https://b.example/2', 'HTTP://c.example/3']],
+    // 뒤에 붙은 문장 부호와 짝이 없는 괄호는 뺀다
+    ['여기(https://a.example/1). 끝', ['https://a.example/1']],
+    ['위키 https://a.example/w/A_(b), 참고', ['https://a.example/w/A_(b)']],
+    ['「https://a.example/1」 "https://a.example/2"', ['https://a.example/1', 'https://a.example/2']],
+    // 주소의 일부인 기호는 남긴다
+    ['키 https://mega.nz/file/AbCdEfGh#a-b_c- 암호 1', ['https://mega.nz/file/AbCdEfGh#a-b_c-']],
+    ['https://a.example/s?a=1,2&b=3 비번', ['https://a.example/s?a=1,2&b=3']],
+    // 영문·숫자 바로 뒤에 붙은 한글은 글이고, 구분 기호 뒤의 한글은 주소다
+    ['https://a.example/abc비번1234', ['https://a.example/abc']],
+    ['문서 https://a.example/w/한글문서 참고', ['https://a.example/w/한글문서']],
+    ['(https://a.example/1)에서 받고 (https://b.example)은 예비', ['https://a.example/1', 'https://b.example']],
+    // 붙여 적은 주소들. 주소 안에 든 주소는 나누지 않는다
+    ['https://a.example/x비번https://b.example/y', ['https://a.example/x', 'https://b.example/y']],
+    ["(https://a.example/p),(https://b.example) 'https://c.example','https://d.example'", ['https://a.example/p', 'https://b.example', 'https://c.example', 'https://d.example']],
+    ['보관 https://web.example/2024/https://a.example/1', ['https://web.example/2024/https://a.example/1']],
+    // 주소가 아닌 것
+    ['그냥 글입니다', []],
+    ['https:// 다음에 xhttps://a.example/1 javascript:alert(1)', []],
+  ];
+  for (const [text, urls] of cases) {
+    const parts = splitLinks(text);
+    assert.equal(parts.map((p) => p.text).join(''), text);
+    assert.deepEqual(parts.filter((p) => p.link).map((p) => p.text), urls, text);
+  }
 });

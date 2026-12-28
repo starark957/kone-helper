@@ -9,7 +9,7 @@
   const CODE_INSIDE = 'code, pre, kbd, samp';
 
   /**
-   * 치환한 원래 텍스트 노드(앞부분으로 남김) → { prefix, parts }.
+   * 치환한 원래 텍스트 노드(앞부분으로 남김) → { before, prefix, parts }. before는 치환하기 전의 전체 내용이다.
    * 프레임워크가 그 노드의 내용만 바꾸면(prefix와 달라지면) 확장이 붙인 뒷부분(parts)이
    * 예전 내용으로 남으므로, 다음 처리 때 걷어내고 다시 처리한다.
    */
@@ -36,11 +36,10 @@
   const HIDDEN_ATTR = 'data-b64d-hidden';
   /**
    * 넓은 줄 후보: Base64 글자로만 된 MIN_WRAP_WIDTH자 이상 줄을 가진 노드.
-   * 영역의 새 노드 중 후보가 MIN_WIDE_NODES개 이상일 때만 이어 붙인 문자열을 만든다(보통 글에서는 추가 비용이 거의 없게).
-   * 1개로 둔다: "64자 이상 줄 하나 + 짧은 마지막 줄"인 2줄짜리 Base64(한글 약 20~37자 문장)는 넓은 줄이 하나뿐이다.
+   * 영역의 새 노드 중 후보가 있을 때만 이어 붙인 문자열을 만든다(보통 글에서는 추가 비용이 거의 없게).
+   * 하나만 있어도 본다: "64자 이상 줄 하나 + 짧은 마지막 줄"인 2줄짜리 Base64(한글 약 20~37자 문장)는 넓은 줄이 하나뿐이다.
    */
   const WIDE_LINE = new RegExp(`[A-Za-z0-9+/_-]{${base64.MIN_WRAP_WIDTH}}`);
-  const MIN_WIDE_NODES = 1;
   /** 잇는 데 필요한 최소 노드 수. 새로 검사하는 노드가 이보다 적으면 잇지 않는다. */
   const MIN_JOIN_NODES = 2;
 
@@ -97,7 +96,7 @@
     check: ['M5 12.5l4.5 4.5L19 7.5'],
     memo: ['M4 4h16v12H9l-5 4z', 'M8 8.5h8', 'M8 12h5'],
     ban: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z', 'M5.7 5.7l12.6 12.6'],
-    dropOff: ['M8.5 8.2L12 3.5c3 3.8 5.5 7 5.5 10.2l-.1 1.2', 'M6.9 10.8a6.6 6.6 0 0 0-.4 2.9 5.5 5.5 0 0 0 9.4 3.9', 'M4 4l16 16'],
+    refresh: ['M21 12a9 9 0 0 1-15.5 6.2L3 16', 'M3 21v-5h5', 'M3 12a9 9 0 0 1 15.5-6.2L21 8', 'M21 3v5h-5'],
     revert: ['M3 12a9 9 0 1 0 3-6.7', 'M3 3v6h6'],
   };
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -143,10 +142,21 @@
     return host === 'kone.gg' || host.endsWith('.kone.gg');
   }
 
+  /** 풀린 주소로 가는 링크. 기본은 새 탭에서 열고, koneSameTab이면 코네 안 주소는 지금 탭에서 연다. */
+  function makeAnchor(className, url, koneSameTab) {
+    const a = el('a', className, url);
+    a.href = url;
+    if (!(koneSameTab && isKoneUrl(url))) {
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
+    a.title = url;
+    return a;
+  }
+
   /**
    * 주소로 풀린 결과: 한 줄을 따로 차지하는 카드.
    * [링크 표시] 주소·도메인 [복사][원문/결과 전환]
-   * 기본은 새 탭에서 열고, 설정(koneSameTab)이 켜져 있으면 코네 안 주소는 지금 탭에서 연다.
    */
   function makeLinkCard(span, m, { koneSameTab = false } = {}) {
     const url = m.text.trim();
@@ -157,13 +167,7 @@
     badge.append(icon('link'));
 
     const body = el('span', `${CLS}-body`);
-    const a = el('a', `${CLS}-url`, url);
-    a.href = url;
-    if (!(koneSameTab && isKoneUrl(url))) {
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-    }
-    a.title = url;
+    const a = makeAnchor(`${CLS}-url`, url, koneSameTab);
     const raw = el('span', `${CLS}-raw`, m.original);
     raw.hidden = true;
     raw.title = m.original;
@@ -180,10 +184,25 @@
     dead: { icon: 'unlink', label: '만료됨', title: '만료되었거나 삭제된 링크입니다' },
   };
 
-  /** 카드에 링크 상태를 표시한다. state: 'alive' | 'dead' */
-  function setLinkState(span, state) {
-    span.dataset.b64dLink = state;
-    renderCard(span);
+  /** 상태를 표시할 링크들: 카드와, 글자 결과 안의 링크 */
+  const LINK_TARGETS = `.${CLS}-card, .${CLS}-text a.${CLS}-link`;
+
+  function linkTargets(scope = document) {
+    return scope.querySelectorAll(LINK_TARGETS);
+  }
+
+  function linkUrl(target) {
+    return (target.classList.contains(`${CLS}-card`) ? target.dataset.b64dDecoded : target.textContent).trim();
+  }
+
+  /**
+   * 링크 상태를 표시한다. state: 'alive' | 'dead'
+   * 글 속의 링크는 상태 글자를 CSS(::after)로만 붙인다. 풀린 글을 복사할 때 섞이지 않게 하려는 것이다.
+   */
+  function setLinkState(target, state) {
+    target.dataset.b64dLink = state;
+    if (target.classList.contains(`${CLS}-card`)) renderCard(target);
+    else target.title = `${linkUrl(target)}\n${LINK_STATES[state].title}`;
   }
 
   /** 카드의 원문/결과 표시에 맞춰 아이콘·보조 문구·버튼 이름을 맞춘다. */
@@ -222,7 +241,8 @@
   /**
    * 디코딩 결과 요소를 만든다.
    * - 주소 결과(본문, linkify): 카드
-   * - 텍스트 결과: 클릭으로 원문/결과 전환. 링크 안에 있으면 클릭 전환 없이 툴팁만.
+   * - 텍스트 결과: 클릭하면 원문 말풍선. 링크 안에 있으면 클릭 없이 툴팁만.
+   *   글 속의 주소는 링크로 만든다(본문·댓글, linkify). 주소마다 카드로 나누지 않아 글의 줄과 순서가 그대로 남는다.
    */
   function makeDecoded(m, { linkify, inLink, koneSameTab }) {
     const span = document.createElement('span');
@@ -244,7 +264,13 @@
       span.setAttribute('aria-expanded', 'false');
     }
     span.title = tooltip(m, clickable);
-    span.textContent = m.text;
+    if (linkify && !inLink) {
+      for (const part of base64.splitLinks(m.text)) {
+        span.append(part.link ? makeAnchor(`${CLS}-link`, part.text, koneSameTab) : part.text);
+      }
+    } else {
+      span.textContent = m.text;
+    }
     return span;
   }
 
@@ -264,6 +290,7 @@
       return 0;
     }
     const inLink = !!node.parentElement.closest('a');
+    const before = node.data;
     const parts = [];
     for (let i = matches.length - 1; i >= 0; i--) {
       const m = matches[i];
@@ -279,7 +306,7 @@
       parts.push(decorated);
     }
     checked.set(node, node.data);
-    tracked.set(node, { prefix: node.data, parts });
+    tracked.set(node, { before, prefix: node.data, parts });
     return matches.length;
   }
 
@@ -413,15 +440,11 @@
 
   /**
    * 영역 안에서 여러 노드에 나뉜 Base64를 이어 붙여 푼다(display.join: 'paragraph' 본문, 'line' 댓글).
-   * nodes는 이번에 새로 검사하는 텍스트 노드들이다. 그중 넓은 줄 후보가 MIN_WIDE_NODES개(1개) 이상일 때만 잇는다.
+   * nodes는 이번에 새로 검사하는 텍스트 노드들이다. 그중 넓은 줄 후보가 있을 때만 잇는다.
    * @returns {number} 만든 묶음 수
    */
   function joinArea(scope, nodes, opts, display) {
-    let wide = 0;
-    for (const n of nodes) {
-      if (WIDE_LINE.test(n.data) && ++wide >= MIN_WIDE_NODES) break;
-    }
-    if (wide < MIN_WIDE_NODES) return 0;
+    if (!nodes.some((n) => WIDE_LINE.test(n.data))) return 0;
 
     let count = 0;
     if (display.join === 'paragraph') {
@@ -463,6 +486,13 @@
     return bundle.entries.some((e) => !e.node.isConnected || e.node.data !== e.after);
   }
 
+  /** 원래 노드 뒤에 붙인 부분(결과 요소와 뒷글자)을 걷어낸다. 걷어낸 개수를 돌려준다. */
+  function removeParts(rec) {
+    const attached = rec.parts.filter((part) => part.isConnected);
+    for (const part of attached) part.remove();
+    return attached.length;
+  }
+
   /**
    * 프레임워크가 내용을 바꾼 원래 노드의 예전 뒷부분을 걷어낸다. 걷어낸 개수를 돌려준다.
    * 묶음은 노드 하나라도 바뀌었으면 묶음 전체를 되돌린다.
@@ -481,12 +511,7 @@
       if (!node.isConnected) {
         tracked.delete(node);
       } else if (node.data !== rec.prefix) {
-        for (const part of rec.parts) {
-          if (part.isConnected) {
-            part.remove();
-            removed++;
-          }
-        }
+        removed += removeParts(rec);
         tracked.delete(node);
       }
     }
@@ -512,15 +537,18 @@
     // 묶음은 여러 줄 원문을 한 텍스트 노드로 넣지 않고, 기록한 노드의 내용을 되돌린다.
     for (const bundle of [...bundles]) revertBundle(bundle);
     bundled.clear();
+    // 원래 노드에 내용을 통째로 돌려준다. 원문을 새 노드로 남기면, 프레임워크가 원래 노드의 내용만 바꿀 때 그 글자가 뒤에 남는다.
+    for (const [node, rec] of tracked) {
+      if (!node.isConnected) continue;
+      removeParts(rec);
+      if (node.data === rec.prefix) node.data = rec.before; // 프레임워크가 이미 바꾼 내용은 덮어쓰지 않는다
+    }
+    // 원래 노드가 문서에서 떨어져 나가고 결과만 남은 경우
     for (const el of scope.querySelectorAll(`.${CLS}`)) {
       el.replaceWith(document.createTextNode(el.dataset.b64dOriginal || ''));
     }
     tracked.clear();
     checked = new WeakMap(); // 설정(최소 길이 등)이 바뀌었을 수 있으니 처음부터 다시 검사
-  }
-
-  function countAll(scope = document) {
-    return scope.querySelectorAll(`.${CLS}`).length;
   }
 
   const FADE_MS = 180;
@@ -659,7 +687,7 @@
     }
 
     const span = target.closest(`.${CLS}[data-b64d-clickable]`);
-    if (!span) {
+    if (!span || target.closest(`a.${CLS}-link`)) { // 글 속의 링크는 주소만 연다
       closePopover();
       return;
     }
@@ -689,6 +717,6 @@
     root.addEventListener('resize', placePopover);
   }
 
-  const replacer = { decorateArea, decorateTextNode, reconcile, restoreAll, countAll, installClickHandler, setLinkState, icon };
+  const replacer = { decorateArea, decorateTextNode, reconcile, restoreAll, installClickHandler, linkTargets, linkUrl, setLinkState, icon };
   root.B64D = Object.assign(root.B64D || {}, { replacer });
 })(globalThis);

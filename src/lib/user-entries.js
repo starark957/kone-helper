@@ -37,11 +37,17 @@
       return list.sort((a, b) => (Number(b.value.at) || 0) - (Number(a.value.at) || 0));
     }
 
-    /** 저장한다. key를 주면 그 항목을 고친다. 저장 한도를 넘으면 저장소가 던지는 오류를 그대로 넘긴다. */
-    async function set({ id, nick }, data = {}, key = id === null ? NICK_PREFIX + nick.trim() : ID_PREFIX + id) {
-      const value = { ...data, at: Date.now() };
+    /** 저장소에 넣을 [key, value]. key를 주면 그 항목을 고치는 것이다. */
+    function toItem({ id, nick }, data, at, key = id === null ? NICK_PREFIX + nick.trim() : ID_PREFIX + id) {
+      const value = { ...data, at };
       if (key.startsWith(ID_PREFIX)) value.nick = nick.trim();
-      await root.B64D.api.storageSet({ [key]: value });
+      return [key, value];
+    }
+
+    /** 저장한다. key를 주면 그 항목을 고친다. 저장 한도를 넘으면 저장소가 던지는 오류를 그대로 넘긴다. */
+    async function set(user, data = {}, key = undefined) {
+      const [k, value] = toItem(user, data, Date.now(), key);
+      await root.B64D.api.storageSet({ [k]: value });
     }
 
     /** 지운다. key는 parse가 돌려준 항목의 key. */
@@ -56,7 +62,7 @@
       });
     }
 
-    return { parse, set, remove, onChange };
+    return { parse, toItem, set, remove, onChange };
   }
 
   const userEntries = { userIdFromHref, create };
