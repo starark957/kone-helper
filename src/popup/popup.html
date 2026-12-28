@@ -55,18 +55,12 @@
       <section class="group">
         <h2 class="group-title">디코딩 옵션</h2>
         <div class="card list">
-          <label class="row">
-            <span class="text">
-              <span class="title">짧은 Base64도 풀기</span>
-              <span class="desc">Qw==처럼 16자보다 짧은 것</span>
-            </span>
-            <span class="switch"><input type="checkbox" data-key="shortTokens"><span class="slider" aria-hidden="true"></span></span>
+          <label class="row" title="Qw==처럼 16자보다 짧은 것">
+            <span class="text"><span class="title">짧은 Base64도 풀기</span></span>
+            <span class="switch"><input type="checkbox" data-key="shortTokens" aria-description="Qw==처럼 16자보다 짧은 것"><span class="slider" aria-hidden="true"></span></span>
           </label>
           <label class="row">
-            <span class="text">
-              <span class="title">코네 주소는 지금 탭에서 열기</span>
-              <span class="desc">풀린 주소가 kone.gg면 새 탭을 열지 않습니다</span>
-            </span>
+            <span class="text"><span class="title">코네 주소는 지금 탭에서 열기</span></span>
             <span class="switch"><input type="checkbox" data-key="koneSameTab"><span class="slider" aria-hidden="true"></span></span>
           </label>
           <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
@@ -112,10 +106,7 @@
         <p class="users-empty desc" id="blocked-empty">코네에서 닉네임을 우클릭하면 차단할 수 있습니다</p>
         <ul class="users" id="blocked" aria-label="차단한 사용자" hidden></ul>
         <label class="row">
-          <span class="text">
-            <span class="title">흔적 없이 숨기기</span>
-            <span class="desc">차단했다는 표시도 남기지 않고 완전히 없앱니다</span>
-          </span>
+          <span class="text"><span class="title">흔적 없이 숨기기</span></span>
           <span class="switch"><input type="checkbox" data-key="blockNoTrace"><span class="slider" aria-hidden="true"></span></span>
         </label>
       </div>
@@ -126,7 +117,7 @@
         <div class="row">
           <span class="text">
             <span class="title">백업</span>
-            <span class="desc" id="backup-status" role="status">메모와 차단을 파일로 저장</span>
+            <span class="desc" id="backup-status" role="status"></span>
           </span>
           <span class="buttons">
             <button type="button" id="export">내보내기</button>
@@ -140,12 +131,8 @@
 
   <div id="refresh" role="tabpanel" aria-labelledby="tab-refresh" hidden>
     <div class="card list">
-      <!-- 코네에 주기마다 요청한다는 것을 여기서 알린다 -->
       <label class="row">
-        <span class="text">
-          <span class="title">글 목록 자동 새로고침</span>
-          <span class="desc">새 글이 올라왔는지 확인해 바로 보여 줍니다</span>
-        </span>
+        <span class="text"><span class="title">글 목록 자동 새로고침</span></span>
         <span class="switch"><input type="checkbox" data-key="autoRefresh"><span class="slider" aria-hidden="true"></span></span>
       </label>
       <fieldset class="options" id="refresh-options">
@@ -163,7 +150,7 @@
         <label class="row">
           <span class="text">
             <span class="title">새로고침 표시</span>
-            <span class="desc">돌고 있을 때 화면 왼쪽 아래에 아이콘을 보입니다</span>
+            <span class="desc">화면 왼쪽 아래에서 도는 아이콘</span>
           </span>
           <span class="switch"><input type="checkbox" data-key="refreshIndicator"><span class="slider" aria-hidden="true"></span></span>
         </label>
