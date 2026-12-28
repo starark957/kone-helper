@@ -48,10 +48,17 @@
     return parse(await root.B64D.api.storageGet(null));
   }
 
+  /** 저장할 메모의 내용. 글을 한 줄로 다듬고 길이를 맞춘다. 남는 글이 없으면 null. color가 색상 코드가 아니면 기본 색이다. */
+  function toData(text, color) {
+    const clean = text.replace(/\s+/g, ' ').trim().slice(0, MAX_LENGTH);
+    const hex = normalizeColor(color);
+    return clean ? { text: clean, ...(hex && { color: hex }) } : null;
+  }
+
   /** 메모를 저장한다. current는 지금 보이는 메모(find의 결과)이고, 있으면 그 항목을 고친다. 비우면 지운다. color가 null이면 기본 색이다. */
   async function save(current, user, text, color = null) {
-    const clean = text.replace(/\s+/g, ' ').trim().slice(0, MAX_LENGTH);
-    if (clean) await entries.set(user, color ? { text: clean, color } : { text: clean }, current?.key);
+    const data = toData(text, color);
+    if (data) await entries.set(user, data, current?.key);
     else if (current) await entries.remove(current.key);
   }
 
@@ -60,7 +67,7 @@
     return entries.onChange(() => load().then(cb));
   }
 
-  const memos = { MAX_LENGTH, normalizeColor, textColor, parse, find, load, save, remove: entries.remove, onChange };
+  const memos = { MAX_LENGTH, normalizeColor, textColor, parse, toData, find, load, save, remove: entries.remove, onChange };
 
   if (isNode) module.exports = memos;
   else root.B64D = Object.assign(root.B64D || {}, { memos });

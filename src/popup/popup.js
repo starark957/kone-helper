@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const { api, settings, blocklist, memos } = root.B64D;
+  const { api, settings, blocklist, memos, backup } = root.B64D;
   const enabled = document.getElementById('enabled');
   const options = document.getElementById('options');
   /** 켜기·끄기 옵션: data-key가 설정 이름 */
@@ -42,13 +42,31 @@
     for (const input of colors) input.checked = input.value === s.color;
   }
 
+  /** 저장된 목록. 검색어가 바뀌면 다시 읽지 않고 이것으로 그린다. */
+  const users = { memos: [], blocked: [] };
+  const search = document.getElementById('search');
+  /** 목록이 비었을 때의 안내(popup.html에 적힌 글) */
+  const EMPTY_TEXT = Object.fromEntries(Object.keys(users).map((name) => [name, document.getElementById(`${name}-empty`).textContent]));
+
+  /** 대소문자와 한글의 저장 방식(자모 분리)이 달라도 찾게 한다. */
+  const fold = (text) => text.normalize('NFC').toLowerCase();
+
+  /** 닉네임, 사용자 ID, 메모 중 하나에 검색어가 들어 있는지 */
+  function matchesSearch({ nick, id, text }) {
+    const query = fold(search.value.trim());
+    return [nick, id, text].some((value) => fold(value ?? '').includes(query));
+  }
+
   /**
    * 사용자 목록(메모, 차단)을 '사용자 | 내용 | 버튼' 줄로 그린다. 닉네임은 페이지에서 온 글자이므로 textContent로만 넣는다.
    * describe: 항목 → 내용 칸의 글, action: 버튼 글자, remove: 버튼을 눌렀을 때 지우는 함수
    */
-  function renderUsers(name, list, { describe, action, remove }) {
+  function renderUsers(name, all, { describe, action, remove }) {
+    const list = all.filter(matchesSearch);
     const ul = document.getElementById(name);
-    document.getElementById(`${name}-empty`).hidden = list.length > 0;
+    const empty = document.getElementById(`${name}-empty`);
+    empty.hidden = list.length > 0;
+    empty.textContent = all.length > 0 ? '검색 결과가 없습니다' : EMPTY_TEXT[name];
     ul.hidden = list.length === 0;
     ul.classList.toggle('is-short', list.length <= 3);
     ul.replaceChildren(
@@ -78,9 +96,18 @@
     );
   }
 
-  const renderBlocked = (list) =>
-    renderUsers('blocked', list, { describe: (u) => u.id ?? '닉네임으로 차단', action: '해제', remove: blocklist.remove });
-  const renderMemos = (list) => renderUsers('memos', list, { describe: (u) => u.text, action: '삭제', remove: memos.remove });
+  function renderLists() {
+    renderUsers('memos', users.memos, { describe: (u) => u.text, action: '삭제', remove: memos.remove });
+    renderUsers('blocked', users.blocked, { describe: (u) => u.id ?? '닉네임으로 차단', action: '해제', remove: blocklist.remove });
+    const none = users.memos.length + users.blocked.length === 0;
+    document.getElementById('export').disabled = none;
+    search.hidden = none && !search.value; // 마지막 항목을 지워도 적던 검색어는 지울 수 있게 남긴다
+  }
+
+  const setList = (name) => (list) => {
+    users[name] = list;
+    renderLists();
+  };
 
   /** 저장하지 못하면 까닭을 알린다. */
   async function trySave(save) {
@@ -95,30 +122,92 @@
     }
   }
 
-  async function update(patch) {
+  function setBackupStatus(text) {
+    document.getElementById('backup-status').textContent = text;
+  }
+
+  /** 백업 파일을 내려받는다. 저장 창이 떠서 팝업이 닫혀도 끊기지 않게 blob 대신 data 주소로 넘긴다. */
+  async function exportBackup() {
+    const now = new Date();
+    const link = document.createElement('a');
+    const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    link.download = `kone-helper-backup-${day}.json`;
+    link.href = `data:application/json;charset=utf-8,${encodeURIComponent(backup.build(await api.storageGet(null), now))}`;
+    link.click();
+  }
+
+  async function importBackup(file) {
+    try {
+      if (file.size > backup.MAX_FILE_SIZE) throw new Error('파일이 너무 큽니다. Kone Helper의 백업 파일이 아닙니다.');
+      const text = await file.text(); // 저장소는 파일을 다 읽은 뒤에 읽는다. 그사이에 바뀐 항목을 덮지 않게 한다
+      const plan = backup.plan(await api.storageGet(null), text, Date.now());
+      if (plan.memos + plan.blocked > 0) await api.storageSet(plan.values);
+      const notes = [`메모 ${plan.memos}개, 차단 ${plan.blocked}개를 가져왔습니다`];
+      if (plan.kept > 0) notes.push(`이미 있는 ${plan.kept}개는 그대로 두었습니다`);
+      if (plan.skipped > 0) notes.push(`읽을 수 없는 ${plan.skipped}개는 건너뛰었습니다`);
+      setBackupStatus(notes.join('. '));
+    } catch (error) {
+      setBackupStatus(
+        api.isStorageFull(error)
+          ? '저장 공간이 모자라 하나도 가져오지 못했습니다. 쓰지 않는 차단이나 메모를 지우고 다시 해 보세요'
+          : `가져오지 못했습니다. ${error?.message ?? error}`,
+      );
+    }
+  }
+
+  /**
+   * 백업. 파일을 고르는 창이 뜨면 팝업이 닫히는 브라우저가 있어서, 가져오기는 같은 화면을 탭으로 열어(?page) 거기서 한다.
+   */
+  function installBackup() {
+    const isPage = new URLSearchParams(root.location.search).has('page');
+    const file = document.getElementById('import-file');
+    const button = document.getElementById('import');
+    document.getElementById('export').addEventListener('click', () => {
+      exportBackup().catch((error) => setBackupStatus(`내보내지 못했습니다. ${error?.message ?? error}`));
+    });
+    button.addEventListener('click', () => {
+      if (isPage) file.click();
+      else api.openPage('src/popup/popup.html?page#users');
+    });
+    file.addEventListener('change', async () => {
+      button.disabled = true;
+      if (file.files.length > 0) await importBackup(file.files[0]);
+      button.disabled = false;
+      file.value = ''; // 같은 파일을 다시 골라도 change가 오게 한다
+    });
+    if (!isPage) return;
+    document.documentElement.classList.add('is-page');
+    button.textContent = '파일 고르기';
+    setBackupStatus('내보낸 파일을 고르세요. 지금 있는 메모와 차단은 지워지지 않습니다');
+    button.focus();
+  }
+
+  async function saveSettings(patch) {
     await trySave(() => settings.save(patch));
     render(await settings.load()); // 저장하지 못했으면 스위치가 원래대로 돌아간다
   }
 
   async function init() {
     installTabs();
+    installBackup();
+    search.addEventListener('input', renderLists);
     try {
       document.getElementById('version').textContent = `v${api.version()}`;
     } catch {
       // 버전을 못 읽어도 팝업은 동작해야 한다
     }
     render(await settings.load());
-    renderBlocked(await blocklist.load());
-    blocklist.onChange(renderBlocked);
-    renderMemos(await memos.load());
-    memos.onChange(renderMemos);
-    enabled.addEventListener('change', () => update({ enabled: enabled.checked }));
+    setList('blocked')(await blocklist.load());
+    blocklist.onChange(setList('blocked'));
+    setList('memos')(await memos.load());
+    memos.onChange(setList('memos'));
+    enabled.addEventListener('change', () => saveSettings({ enabled: enabled.checked }));
     for (const input of switches) {
-      input.addEventListener('change', () => update({ [input.dataset.key]: input.checked }));
+      input.addEventListener('change', () => saveSettings({ [input.dataset.key]: input.checked }));
     }
     for (const input of colors) {
       input.addEventListener('change', () => {
-        if (input.checked) update({ color: input.value });
+        if (input.checked) saveSettings({ color: input.value });
       });
     }
   }
