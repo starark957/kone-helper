@@ -126,7 +126,9 @@ test('확장이 로드되고 확장 ID로 팝업이 열린다', async () => {
   await expect(page.locator('#version')).toHaveText(`v${MANIFEST.version}`);
   await expect(page.locator('#enabled')).toBeChecked();
   // 링크 만료 표시가 외부 사이트에 접속한다는 것을 팝업에서 알린다
-  await expect(page.locator('.main-toggle .desc')).toHaveText('링크 사이트에 접속해 만료 여부도 확인합니다');
+  const linkRow = page.locator('label.row', { hasText: '링크 만료 표시' });
+  await expect(linkRow.locator('.desc')).toHaveText('링크 사이트에 접속해 만료 여부를 확인합니다');
+  await expect(linkRow.locator('input[data-key="linkStatus"]')).toBeChecked();
   await expect(page.locator('.group-title')).toHaveText(['디코딩 범위', '디코딩 옵션', '디코딩 강조 색상', '사용자 메모', '사용자 차단']);
   // 디코딩 범위: 게시물 제목 → 게시물 본문 → 게시물 댓글 → 글 목록 순서이고, 댓글은 기본으로 켜져 있다
   await expect(page.locator('.list').first().locator('label.row .title')).toHaveText(['게시물 제목', '게시물 본문', '게시물 댓글', '글 목록']);
@@ -1581,7 +1583,6 @@ test.describe('링크 만료 표시', () => {
     const popup = await ctx.newPage();
     await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
     await expect(popup.locator('#version')).toHaveText(/^v/);
-    await expect(popup.locator('body')).not.toContainText('링크 만료 표시');
     await page.bringToFront();
 
     await expect(card('alive').locator('.b64d-sub')).toHaveText('kio.ac · 유효');
@@ -1693,6 +1694,61 @@ test.describe('링크 만료 표시', () => {
       await page.screenshot({ path: test.info().outputPath(`links-in-text-${theme}.png`) });
     }
     await page.close();
+  });
+
+  test('링크 만료 표시만 끄면 링크는 그대로 두고 어디에도 묻지 않으며, 다시 켜면 표시한다', async () => {
+    const popup = await ctx.newPage();
+    await popup.goto(`chrome-extension://${id}/${MANIFEST.action.default_popup}`);
+    const toggle = popup.locator('input[data-key="linkStatus"]');
+    const row = popup.locator('label.row', { has: toggle });
+    await expect(toggle).toBeChecked();
+    await worker.evaluate(async () => {
+      await chrome.storage.session.clear();
+      globalThis.requests = [];
+    });
+    const mixed = Buffer.from(`주소 ${URLS.dead}\n비밀번호: 1234`).toString('base64');
+    const page = await open(ctx, linkHtml().replace(/(<p id="l-alive")/, `<p id="m-mixed">${mixed}</p>\n$1`));
+    const card = page.locator('#l-dead .b64d-card');
+    const link = page.locator('#m-mixed a.b64d-link');
+    try {
+      await expect(card).toHaveAttribute('data-b64d-link', 'dead');
+      await expect(link).toHaveAttribute('data-b64d-link', 'dead');
+
+      // 끄면 이미 붙은 표시도 사라지고, 기억해 둔 결과도 알려 주지 않는다. 카드와 링크는 그대로다
+      await row.click();
+      await expect(toggle).not.toBeChecked();
+      await expect(page.locator('[data-b64d-link]')).toHaveCount(0);
+      await expect(card.locator('.b64d-sub')).toHaveText('kio.ac');
+      await expect(link).toHaveAttribute('href', URLS.dead);
+      const ask = (url) => popup.evaluate((u) => chrome.runtime.sendMessage({ type: 'link-state', url: u }), url);
+      expect(await ask(URLS.dead)).toBe('unknown');
+
+      await worker.evaluate(async () => {
+        await chrome.storage.session.clear();
+        globalThis.requests = [];
+      });
+      await page.reload();
+      await expect(card).toBeVisible();
+      await page.bringToFront();
+      await page.waitForTimeout(500);
+      expect(await worker.evaluate(() => globalThis.requests)).toEqual([]);
+
+      await popup.bringToFront();
+      await row.click();
+      await expect(toggle).toBeChecked();
+      await page.bringToFront();
+      await expect(card.locator('.b64d-sub')).toHaveText('kio.ac · 만료됨');
+      await expect(link).toHaveAttribute('data-b64d-link', 'dead');
+      await popup.setViewportSize({ width: 360, height: 700 });
+      for (const colorScheme of ['light', 'dark']) {
+        await popup.emulateMedia({ colorScheme });
+        await popup.screenshot({ path: test.info().outputPath(`popup-${colorScheme}.png`) });
+      }
+    } finally {
+      await popup.evaluate(() => chrome.storage.sync.clear());
+      await page.close();
+      await popup.close();
+    }
   });
 
   test('사이트 접근을 막으면 그 사이트에는 묻지 않고, 차례를 기다리는 동안 자동 디코딩을 끄면 남은 링크는 묻지 않는다', async () => {

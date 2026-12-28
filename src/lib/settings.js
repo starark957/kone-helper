@@ -23,6 +23,8 @@
     color: 'blue',
     /** 풀린 주소가 kone.gg면 새 탭 대신 지금 탭에서 열기 */
     koneSameTab: false,
+    /** 풀린 다운로드 링크의 만료 여부 표시. 끄면 링크의 사이트에 접속하지 않는다. (1.4.0 전 개발판의 linkCheck는 이어받지 않는다) */
+    linkStatus: true,
     /** 차단한 사용자의 글·댓글 자리에 안내 문구도 남기지 않고 없애기 (꺼져 있으면 문구로 가린다) */
     blockNoTrace: false,
   });

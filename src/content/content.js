@@ -94,7 +94,7 @@
         }
       }
     });
-    linkStatus.watch();
+    if (current.linkStatus) linkStatus.watch();
     document.documentElement.dataset.b64dCount = String(replacer.countAll());
     debug.scans++;
     debug.lastScanMs = performance.now() - t0;
