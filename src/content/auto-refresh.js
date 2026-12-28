@@ -145,21 +145,23 @@
 
   /** 화면의 목록을 받아 온 요청의 번호. 링크에 마우스를 올리기만 해도 다른 목록을 미리 받으므로 글 ID로 확인한다. */
   function requestOf(rows) {
+    if (rows.length === 0) return null; // 오류 화면을 빈 목록의 응답과 같다고 보지 않는다
     const ids = rows.map(({ id }) => id).join();
     for (const [key, value] of [...requests].reverse()) if (value === ids) return key;
     return null;
   }
 
-  /** 그 요청을 다시 보내 지금의 글 ID들을 받는다. 실패하면 null */
+  /** 그 요청을 다시 보내 지금의 글 ID들을 받는다. 실패하면 null. 그만둔 확인의 늦은 답과 섞이지 않게 확인 번호(turn)를 붙인다. */
   function ask(key) {
+    const question = `${key}.${turn}`;
     return new Promise((resolve) => {
       document.addEventListener('b64d-list-answer', function onAnswer(e) {
         const [answered, body] = String(e.detail).split(' ');
-        if (answered !== key) return;
+        if (answered !== question) return;
         document.removeEventListener('b64d-list-answer', onAnswer);
         resolve(body ? articleList.articleIds(articleList.fromBase64(body)) : null);
       });
-      document.dispatchEvent(new CustomEvent('b64d-list-ask', { detail: key }));
+      document.dispatchEvent(new CustomEvent('b64d-list-ask', { detail: question }));
     });
   }
 
@@ -247,11 +249,17 @@
       setFailures(0);
     }
     if (next !== null) lastPage = next;
+    else if (!document.hidden) {
+      // 다른 화면으로 갔으면 잊는다. 돌아왔을 때 바로 확인하면 아직 남아 있는 앞 화면의 행을 읽는다.
+      lastPage = null;
+      page = null;
+    }
     running = next;
     turn++;
     arm();
     showIndicator();
   }
+
   /** 사용자가 다른 화면으로 가는 중에 새로고침하면 그 이동이 취소된다. 주기를 처음부터 다시 센다. */
   function postpone() {
     if (running === null) return;

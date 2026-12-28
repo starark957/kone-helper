@@ -26,16 +26,17 @@ let page;
 /** @type {import('@playwright/test').Page} */
 let popup;
 
-/** 서버에 있는 글 번호(최신순)와 받은 요청 수. fail이면 실패로 답한다. */
+/** 서버에 있는 글 번호(최신순)와 받은 요청 수. fail이면 실패로, delay면 그만큼 늦게 답한다. */
 let server;
 
 const id = (n) => articleId(uuid(n));
 const authorOf = (n) => ({ id: `fake_${n}`, nick: `가짜${n}` });
 const rowsOf = (posts) => posts.map((n) => [id(n), `글 ${n}`, authorOf(n).nick]);
-const listOf = (p) => (p === '2' ? [2, 1] : server.posts);
+const listOf = (p) => ({ 2: [2, 1], empty: [] })[p] ?? server.posts;
 
-function reply(route) {
+async function reply(route) {
   server.requests++;
+  if (server.delay) await new Promise((resolve) => setTimeout(resolve, server.delay));
   if (server.fail) return server.fail === 'offline' ? route.abort() : route.fulfill({ status: 500, headers: { 'access-control-allow-origin': 'https://kone.gg', 'access-control-allow-credentials': 'true' } });
   const posts = listOf(route.request().postData());
   return route.fulfill({
@@ -85,7 +86,7 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async () => {
-  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], requests: 0, fail: null };
+  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], requests: 0, fail: null, delay: 0 };
   popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
   page = await context.newPage();
@@ -328,6 +329,56 @@ test('페이지가 목록을 다시 받다가 실패해 오류 화면이 되면 
   post(15);
   server.fail = null;
   await expect.poll(line, { timeout: 10_000 }).toEqual([[id(14), 'above']]);
+});
+
+test('글을 읽고 돌아온 직후에 앞 화면의 목록을 기준으로 삼지 않는다', async () => {
+  await open();
+  await settle();
+  await page.locator('#post').click();
+  await expect(indicator()).toHaveCount(0);
+  await page.waitForTimeout(INTERVAL_MS * 2);
+  post(16, 15);
+  server.delay = INTERVAL_MS / 2; // 주소가 먼저 바뀌고 목록은 조금 뒤에 바뀐다
+  await page.locator('#page-1').click();
+  await expect.poll(items).toContain(id(16));
+  await expect(page.locator(LINE)).toHaveCount(0);
+});
+
+test('페이지의 다른 목록 요청이 여러 번 끊겨도 계속 확인한다', async () => {
+  await open();
+  await settle();
+  await page.evaluate(async (url) => {
+    for (let i = 0; i < 12; i++) await fetch(url, { method: 'QUERY', body: '2', signal: AbortSignal.abort() }).catch(() => {});
+  }, LIST_API);
+  await page.waitForTimeout(SOME_ROUNDS_MS);
+  await expect(indicator()).not.toHaveClass(/is-failing/);
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+});
+
+test('빈 목록을 받은 적이 있어도 오류 화면에서 되돌아온다', async () => {
+  await open();
+  await settle();
+  await page.evaluate(async (url) => {
+    await (await fetch(url, { method: 'QUERY', body: 'empty' })).arrayBuffer();
+    document.getElementById('app').innerHTML = '<p id="error">게시글 목록을 불러오지 못했습니다</p>';
+  }, LIST_API);
+  await expect(page.locator('#items > div')).toHaveCount(10);
+});
+
+test('앞서 그만둔 확인의 늦은 답을 지금 확인의 답으로 받지 않는다', async () => {
+  await open();
+  await settle();
+  server.delay = INTERVAL_MS;
+  const failed = await page.evaluate(async (ms) => {
+    let seen = false;
+    for (const end = Date.now() + ms; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 20))) {
+      for (const key of [1, 2, 3]) document.dispatchEvent(new CustomEvent('b64d-list-answer', { detail: `${key} ` }));
+      seen ||= document.querySelector('.b64d-refresh.is-failing') !== null;
+    }
+    return seen;
+  }, SOME_ROUNDS_MS);
+  expect(failed).toBe(false);
 });
 
 test('닉네임 메뉴가 열려 있는 동안은 기다린다', async () => {

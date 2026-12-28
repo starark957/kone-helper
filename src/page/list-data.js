@@ -16,7 +16,7 @@
 
   /** 콘텐츠 스크립트가 준비되기 전에 온 응답. 준비되면 null */
   let waiting = [];
-  /** 페이지가 보낸 목록 요청: 번호 → fetch의 인자 */
+  /** 응답까지 받은 목록 요청: 번호 → fetch의 인자. auto-refresh.js가 기억하는 번호와 같아야 하므로 응답을 넘길 때 함께 넣는다. */
   const requests = new Map();
   let lastKey = 0;
 
@@ -57,9 +57,9 @@
     return btoa(binary);
   }
 
-  /** 목록 요청이면 기억하고 번호를 돌려준다. 코네는 주소 글자와 설정 객체로 부른다(2026-12-28 확인). 다른 모양이면 0 */
+  /** 요청을 기억하고 번호를 돌려준다. 코네는 주소 글자와 설정 객체로 부른다(2026-12-28 확인). 다른 모양이면 0 */
   function remember([url, init]) {
-    if (typeof url !== 'string' || url.split('?')[0] !== LIST_URL || !init) return 0;
+    if (typeof url !== 'string' || !init) return 0;
     const { signal, ...rest } = init; // 코네는 응답을 읽은 뒤 이 신호로 중단하므로 다시 쓸 수 없다
     requests.set(++lastKey, [url, rest]);
     if (requests.size > MAX_REQUESTS) requests.delete(requests.keys().next().value);
@@ -70,11 +70,11 @@
    * 페이지가 응답을 읽을 때 같은 내용을 함께 읽는다. clone()으로 따로 읽으면, 코네가 자기 몫을 읽자마자
    * 요청을 중단(abort)해서 복사본이 끊긴다.
    */
-  function watch(response, key) {
+  function watch(response, args) {
     if (!response.ok || response.url.split('?')[0] !== LIST_URL) return;
     response.arrayBuffer = function arrayBuffer() {
       const result = Response.prototype.arrayBuffer.call(this);
-      result.then((buffer) => send(`${key} ${toBase64(buffer)}`)).catch(() => {});
+      result.then((buffer) => send(`${remember(args)} ${toBase64(buffer)}`)).catch(() => {});
       return result;
     };
   }
@@ -84,16 +84,16 @@
   const original = window.fetch;
   window.fetch = function fetch(...args) {
     const result = Reflect.apply(original, this, args);
-    const key = remember(args);
-    result.then((response) => watch(response, key)).catch(() => {});
+    result.then((response) => watch(response, args)).catch(() => {});
     return result;
   };
 
-  // 자동 새로고침이 요청 번호를 주면 다시 보내 '요청 번호 응답'으로 답한다. 받지 못하면 응답 자리가 비어 있다.
+  // 자동 새로고침이 '요청 번호.확인 번호'를 주면 그 요청을 다시 보내 '요청 번호.확인 번호 응답'으로 답한다.
+  // 받지 못하면 응답 자리가 비어 있다.
   document.addEventListener('b64d-list-ask', async (e) => {
     let body = '';
     try {
-      const [url, init] = requests.get(Number(e.detail));
+      const [url, init] = requests.get(Number.parseInt(e.detail, 10));
       const response = await original.call(window, url, { ...init, signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
       if (response.ok) body = toBase64(await response.arrayBuffer());
     } catch {
