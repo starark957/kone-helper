@@ -638,7 +638,8 @@ test.describe('사용자 차단·메모', () => {
   const label = async (locator) => (await labelStyle(locator)).content;
   /** 자리는 남고 안내 문구만 보이는지. 닉네임·제목·내용은 하나도 보이지 않아야 한다. */
   async function expectCovered(locator) {
-    await expect(locator).toBeVisible();
+    // 글 목록의 행은 키보드로 고르지 못하게 행 자체도 visibility로 숨기므로, toBeVisible 대신 자리가 있는지 본다
+    await expect.poll(() => locator.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(0);
     await expect.poll(() => label(locator)).toMatch(/^"차단한 사용자의 (글|댓글)"$/);
     await expect(locator.locator(':visible')).toHaveCount(0);
   }
@@ -1346,6 +1347,51 @@ test.describe('사용자 차단·메모', () => {
         await expectCovered(row);
         expect(await place('r6')).toEqual({ left: covered.left, middle: covered.middle, height: covered.height });
       }
+    } finally {
+      await list.close();
+    }
+  });
+
+  test('가린 글은 키보드로도 고르거나 열 수 없고, 차단을 풀면 다시 고를 수 있다', async () => {
+    const list = await context.newPage();
+    try {
+      await blockComment('comment-90001');
+      await list.goto(LIST_URL);
+      await list.bringToFront();
+      const row = list.locator('a[href$="/r6"]');
+      /** 바로 앞의 글에서 Tab을 눌러 고른 링크 */
+      const next = async () => {
+        await list.locator('a[href$="/r5"]').focus();
+        await list.keyboard.press('Tab');
+        return list.evaluate(() => document.activeElement.getAttribute('href'));
+      };
+      for (const kind of ['row', 'post']) {
+        if (kind === 'post') {
+          // 제목을 찾지 못한 행: 행 전체를 문구로 바꾼다
+          await row.evaluate((a) => {
+            for (const s of a.querySelectorAll('span.text-ellipsis')) s.classList.remove('text-ellipsis');
+            for (const s of a.querySelectorAll('span.align-middle')) s.firstChild.data = '가짜닉네임1';
+          });
+        }
+        await expect(row).toHaveAttribute('data-b64d-blocked', kind);
+        await expectCovered(row);
+        expect(await next()).toBe('/s/somisoft/h1');
+        await row.evaluate((a) => a.focus());
+        expect(await list.evaluate(() => document.activeElement.getAttribute('href'))).not.toBe('/s/somisoft/r6');
+      }
+
+      await popup.evaluate(() => chrome.storage.sync.clear());
+      await expectOpen(row);
+      expect(await next()).toBe('/s/somisoft/r6');
+
+      // 고른 상태에서 차단되어도 Enter로 열리지 않는다
+      await page.bringToFront();
+      await blockComment('comment-90001');
+      await list.bringToFront();
+      await expectCovered(row);
+      await list.keyboard.press('Enter');
+      await list.waitForTimeout(300);
+      expect(list.url()).toBe(LIST_URL);
     } finally {
       await list.close();
     }
