@@ -52,6 +52,30 @@ test('브랜치 이름과 버전이 다르면 거부', () => {
   assert.deepEqual(checkVersion(ok('1.2.0', { headRef: 'feature/x' })), []);
 });
 
+test('문서 브랜치(docs/*): 최신 태그와 같은 버전이고 확장에 들어가는 파일이 그대로면 통과', () => {
+  assert.deepEqual(checkVersion(ok('1.1.0', { headRef: 'docs/readme', changed: [], notes: '# 1.1.0\n- 고침\n' })), []);
+});
+
+test('문서 브랜치: 확장에 들어가는 파일이 바뀌었거나 확인하지 못했으면 거부', () => {
+  const changed = checkVersion(ok('1.1.0', { headRef: 'docs/readme', changed: ['src/lib/base64.js'] }));
+  assert.equal(changed.length, 1);
+  assert.ok(changed[0].includes('src/lib/base64.js'));
+  assert.ok(checkVersion(ok('1.1.0', { headRef: 'docs/readme' })).some((e) => e.includes('확인하지 못했습니다')));
+});
+
+test('문서 브랜치: 버전이 최신 태그와 다르거나 태그가 없으면 거부', () => {
+  for (const v of ['1.0.1', '1.1.1', '2.0.0']) {
+    assert.ok(checkVersion(ok(v, { headRef: 'docs/readme', changed: [] })).some((e) => e.includes('그대로여야')), v);
+  }
+  assert.ok(checkVersion(ok('1.1.0', { headRef: 'docs/readme', changed: [], tags: [] })).some((e) => e.includes('그대로여야')));
+});
+
+test('문서 브랜치가 아니면 파일이 그대로여도 이미 있는 태그는 거부', () => {
+  for (const headRef of ['release/1.1.0', 'hotfix/1.1.0', 'feature/docs/readme', 'docs', 'develop', '']) {
+    assert.ok(checkVersion(ok('1.1.0', { headRef, changed: [] })).some((e) => e.includes('이미 있습니다')), headRef);
+  }
+});
+
 test('릴리스 노트: 첫 줄이 `# <버전>`이고 내용이 있으면 통과', () => {
   assert.deepEqual(checkNotes('# 1.2.1\n\n## 변경 사항\n- 고침\n', '1.2.1'), []);
   assert.deepEqual(checkNotes('\uFEFF# 1.2.1\r\n\r\n- 고침\r\n', '1.2.1'), []); // BOM·CRLF

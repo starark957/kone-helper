@@ -129,4 +129,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { listFiles, makeZip, crc32 };
+module.exports = { INCLUDE, listFiles, makeZip, crc32 };
