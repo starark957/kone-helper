@@ -26,7 +26,7 @@
     /* 게시물 */
     #post-article header h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.4; }
     .meta { color: #6b7280; font-size: 13px; padding-bottom: 14px; border-bottom: 1px solid #e5e7eb; margin-bottom: 18px; }
-    .article-prose p { margin: 0 0 14px; font-size: 16px; }
+    .article-prose p { margin: 0 0 14px; font-size: 16px; overflow-wrap: anywhere; }
 
     /* 댓글 (코네 댓글 블록 구조를 본뜸: [id^="comment-"] .max-w-full > .whitespace-pre-wrap) */
     #post-comment { margin-top: 22px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
@@ -67,7 +67,10 @@
   <script>
     const enc = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
     const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-    const scene = new URLSearchParams(location.search).get('scene') || 'post';
+    const params = new URLSearchParams(location.search);
+    const scene = params.get('scene') || 'post';
+    /** GIF를 찍는 중인지. 바뀌기 전의 모습에서 시작하고, 나머지는 store-shots.js의 GIFS가 차례로 진행한다. */
+    const gif = params.has('gif');
 
     const caption = (h, p) => `<div class="caption"><div class="brand"><img src="../icons/icon-128.png" alt="">Kone Helper</div><h2>${h}</h2><p>${p}</p></div><div class="page">`;
 
@@ -143,7 +146,12 @@
 
       links: () => {
         const links = ['https://kio.ac/c/example-summer-night', 'https://mega.nz/folder/EXAMPLE1', 'https://pixeldrain.com/u/example1'];
-        globalThis.__b64dLinks = { [links[0]]: 'alive', [links[1]]: 'dead', [links[2]]: 'alive' };
+        const states = ['alive', 'dead', 'alive'];
+        const answers = [];
+        globalThis.__b64dLinks = Object.fromEntries(links.map((url, i) => [
+          url, gif ? new Promise((resolve) => { answers[i] = () => resolve(states[i]); }) : states[i],
+        ]));
+        globalThis.__b64dAnswerLink = (i) => answers[i]();
         return caption('만료된 링크를<br>누르기 전에', '파일이 남아 있으면 초록 체크, 만료되었으면 빨간 카드가 보입니다.')
           + post({
             title: '[번역] 여름밤 단편 모음 전편',
@@ -153,7 +161,7 @@
 
       users: () => {
         const at = Date.now();
-        chrome.storage.sync.set({
+        if (!gif) chrome.storage.sync.set({
           'memo:example_author': { nick: '익명의 번역가', text: '번역 꼼꼼함', color: '#60bb83', at },
           'memo:example_0': { nick: '책벌레', text: '작품 추천 잘해 줌', at },
           'block:example_1': { nick: '지나가던', at },
@@ -162,7 +170,7 @@
           + post({ title: '[번역] 작은 서점 이야기 3화', body: '<p>이번 화도 재미있게 읽어 주세요!</p>' })
           + comments([
             ['책벌레', '25분 전', '이 작가의 다른 작품도 추천합니다'],
-            ['지나가던', '18분 전', '가려지는 댓글'],
+            ['지나가던', '18분 전', '차단하면 가려지는 댓글'],
             ['궁금이', '12분 전', '다음 화는 언제 올라오나요?'],
           ]) + '</div>';
       },
@@ -171,6 +179,9 @@
       banner: cover,
     };
 
+    if (gif && ['post', 'list', 'links'].includes(scene)) {
+      globalThis.__b64dHold = new Promise((resolve) => { globalThis.__b64dStart = resolve; });
+    }
     if (scenes[scene] === cover) document.body.classList.add('cover');
     document.body.insertAdjacentHTML('afterbegin', scenes[scene]());
   </script>

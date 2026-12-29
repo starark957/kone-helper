@@ -4,6 +4,7 @@
 - **브랜치:** git flow 방식. `main`은 배포본, `develop`은 개발 통합 브랜치입니다.
   - 기능은 `feature/*`, 버그 수정은 `fix/*`로 `develop`에서 만들어 `develop` 대상 PR을 엽니다.
   - 배포는 `release/<x.y.z>` → `main` PR, 긴급 수정은 `main`에서 `hotfix/<x.y.z>` → `main` PR입니다. `main`에 병합한 뒤에는 `main` → `develop` 역병합 PR을 엽니다.
+  - 다음 배포를 기다리지 않고 README처럼 확장에 들어가지 않는 것만 바꿀 때는 `docs/<이름>` → `main` PR입니다. 버전은 올리지 않습니다. `main`에서 만들고, `develop`의 `src/`·`icons/`·`manifest.json`이 게시된 버전과 같으면 `develop`에서 만들어도 됩니다. 병합해도 새 초안은 생기지 않습니다.
   - `main`·`develop`에는 직접 push할 수 없고, PR에 승인 1개와 CI 검사 `test` 통과가 있어야 병합됩니다. 승인 뒤 새 커밋을 push하면 다시 승인받아야 합니다. 병합은 병합 커밋(merge commit)으로 합니다.
 - **CI:** PR마다 GitHub Actions(`.github/workflows/ci.yml`)가 단위 테스트, E2E 스모크, 패키징을 실행합니다. 작업 이름 `test`는 필수 검사 이름이라 바꾸지 않습니다.
   - **워크플로 자체 검사:** `tests/workflows.test.js`가 워크플로 세 개의 규칙을 확인합니다(`actions/*`를 SHA로 고정, 최소 권한, 금지 트리거·secret 없음, `run` 안에 `${{ }}` 없음). YAML과 bash 문법도 보고, release·store 스크립트를 가짜 `gh`·`curl`로 돌려 봅니다. 로컬에 `jq`나 python3 yaml이 없으면 그 부분은 건너뛰고, CI는 건너뛰지 않습니다(`REQUIRE_WORKFLOW_CHECKS=1`).
@@ -13,6 +14,7 @@
     - 아직 쓰지 않은 태그이고, 최신 태그보다 높은지
     - 브랜치 이름(`release/<버전>`)과 버전이 같은지
     - `RELEASE_NOTES.md`의 첫 줄이 `# <버전>`이고 노트 내용이 있는지
+    - `docs/*` 브랜치는 태그 검사 대신, 버전이 최신 태그와 같고 확장에 들어가는 파일(`scripts/pack.js`의 `INCLUDE`)이 그 태그와 모두 같은지
   - Playwright 브라우저 설치는 러너 apt 저장소의 일시 오류에 대비해 3번까지 다시 시도합니다.
 - **배포:** `main`에 반영되면 Actions(`.github/workflows/release.yml`)가 테스트 뒤 zip을 만들어 그 실행의 artifact `kone-base64-decoder-<버전>`(90일 보관)으로 올리고, GitHub Release 초안 `v<버전>`을 만듭니다. 초안의 노트는 `RELEASE_NOTES.md`에서 첫 줄을 뺀 내용이고, 그 아래에 커밋과 스토어용 zip 줄이 붙습니다. 게시하기 전에 같은 버전을 다시 `main`에 반영하면 초안도 갱신되지만, 초안의 노트를 직접 고쳤다면 노트는 그대로 두고 대상 커밋만 바꿉니다.
   Release에는 zip을 붙이지 않습니다(불변 릴리스라 게시 뒤 첨부 파일을 뺄 수 없음). 초안을 게시할 때 태그가 생깁니다.
@@ -49,7 +51,7 @@
   - 요청은 링크에서 뽑은 ID로 만든 정해진 주소로만 보냅니다. 페이지에 적힌 주소를 그대로 요청하지 않습니다.
   - kio.ac, PikPak, TeraBox는 응답을 다른 사이트에 열어 두지 않아 호스트 권한이 필요합니다. 기본으로 동작해야 하는 기능이라 필수 권한(`host_permissions`)으로 둡니다. 사이트를 더해 이 목록이 늘면, 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼집니다.
 - **스토어 자료:** 등록 문구와 개인정보 답변은 `store/listing.md`에 있습니다. 스크린샷과 홍보 타일은 `node scripts/store-shots.js`로 `store/images/`에 다시 만듭니다. 헤드리스 Chrome·Edge를 쓰고, 브라우저를 못 찾으면 `BROWSER` 환경 변수로 경로를 지정합니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 먼저 쓰고, 설치돼 있지 않으면 맑은 고딕을 씁니다.
-  - README의 자동 새로고침 GIF는 `node scripts/store-shots.js --frames <빈 폴더>`로 프레임을 찍고 `python scripts/refresh-gif.py <그 폴더>`로 묶어 만듭니다(Pillow 필요).
+  - README의 GIF는 `node scripts/store-shots.js --frames <빈 폴더>`로 프레임을 찍고 `python scripts/make-gifs.py <그 폴더>`로 묶어 만듭니다(Pillow 필요). 기능마다 하나씩이고, 뒤에 이름을 적으면(`… --frames <빈 폴더> users`) 그것만 만듭니다. 장면의 순서는 `store-shots.js`의 `GIFS`에 있습니다.
 - **아이콘:** `scripts/icons.html`을 브라우저로 열어 다시 그릴 수 있습니다(결과는 `icons/`).
 - **백업 파일:** 만들고 읽는 규칙은 `src/lib/backup.js`에 있습니다. 예전 버전이 읽을 수 없게 형식을 바꿀 때만 `FORMAT`을 올립니다.
   - 파일을 고르는 창이 뜨면 팝업이 닫히는 브라우저가 있어서, 가져오기는 팝업과 같은 화면을 탭(`popup.html?page#users`)으로 열어 거기서 합니다. `window.open`으로 연 탭에서는 `chrome.storage`를 쓸 수 없어서(2026-12-28, Playwright Chromium에서 확인) `chrome.tabs.create`로 엽니다.
