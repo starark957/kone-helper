@@ -124,25 +124,39 @@ function post(...numbers) {
   server.posts = [...numbers, ...server.posts].slice(0, 10);
 }
 
+/** 콘텐츠 스크립트의 실행 환경에서 코드를 실행하고 그 값을 받는 함수를 돌려준다. */
+async function contentWorld() {
+  const cdp = await context.newCDPSession(page);
+  const worlds = [];
+  cdp.on('Runtime.executionContextCreated', ({ context: world }) => worlds.push(world));
+  await cdp.send('Runtime.enable');
+  return async (expression) => {
+    const uniqueContextId = worlds.filter((w) => w.origin === `chrome-extension://${extensionId}`).at(-1).uniqueId;
+    const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', { uniqueContextId, expression, returnByValue: true });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+}
+
 /**
  * 다른 탭을 보는 것처럼 만드는 함수를 돌려준다. 페이지를 열기 전에 부른다.
  * Playwright에서는 모든 탭이 늘 보이는 상태라, 콘텐츠 스크립트의 실행 환경에서 document.hidden만 바꾼다.
  */
 async function hideable() {
-  const cdp = await context.newCDPSession(page);
-  const worlds = [];
-  cdp.on('Runtime.executionContextCreated', ({ context: world }) => worlds.push(world));
-  await cdp.send('Runtime.enable');
+  const run = await contentWorld();
   return (hidden) =>
-    cdp.send('Runtime.evaluate', {
-      uniqueContextId: worlds.filter((w) => w.origin === `chrome-extension://${extensionId}`).at(-1).uniqueId,
-      expression: `Object.defineProperty(document, 'hidden', { configurable: true, value: ${hidden} }); document.dispatchEvent(new Event('visibilitychange'));`,
-    });
+    run(`Object.defineProperty(document, 'hidden', { configurable: true, value: ${hidden} }); document.dispatchEvent(new Event('visibilitychange'));`);
 }
 
 /** 펼쳐지고 있는 행의 수. 높이가 바뀌지 않는 경계선의 애니메이션은 세지 않는다. */
 const unfolding = () =>
   page.evaluate(() => document.getAnimations().filter((a) => a.effect.getKeyframes().some((frame) => 'height' in frame)).length);
+
+/** 펼치기를 바로 끝낸다. 애니메이션은 화면이 그려져야 시작하므로, 기다리면 화면이 멈췄을 때 끝나지 않는다. */
+const finishUnfolding = () =>
+  page.evaluate(() => {
+    for (const a of document.getAnimations()) if (a.effect.getKeyframes().some((frame) => 'height' in frame)) a.finish();
+  });
 
 /** 경계선이 있는 행의 글과 선의 위치 */
 const line = () => page.locator(LINE).evaluateAll((els) => els.map((el) => [el.dataset.id, el.dataset.b64dNewLine]));
@@ -153,15 +167,17 @@ test('새 글이 자동으로 경계선 위에 펼쳐지며 나타나고, 원래
   await expect(page.locator(LINE)).toHaveCount(0);
   await page.evaluate(() => {
     window.first = document.querySelector('#items > div');
-    window.animated = [];
-    const look = () => {
-      for (const el of document.querySelectorAll('#items > div')) {
-        if (el.getAnimations().some((a) => a.effect.getKeyframes().some((frame) => 'height' in frame)) && !window.animated.includes(el.dataset.id)) window.animated.push(el.dataset.id);
-      }
-      requestAnimationFrame(look);
-    };
-    look();
   });
+  // 확장이 펼치기 시작한 글을 적어 둔다. 프레임마다 애니메이션을 찾아보면, CI에서 화면이 한동안 그려지지 않을 때 놓친다.
+  const run = await contentWorld();
+  await run(`{
+    globalThis.unfolded = [];
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (frames, options) {
+      if (Array.isArray(frames) && frames.some((frame) => 'height' in frame)) unfolded.push(this.dataset.id);
+      return animate.call(this, frames, options);
+    };
+  }`);
 
   post(16, 15);
   await expect.poll(items).toEqual([16, 15, 14, 13, 12, 11, 10, 9, 8, 7].map(id));
@@ -169,8 +185,9 @@ test('새 글이 자동으로 경계선 위에 펼쳐지며 나타나고, 원래
   await expect(page.locator(LINE)).toHaveCSS('box-shadow', /rgb\(239, 68, 68\)/);
   expect(await page.evaluate(() => window.first === document.querySelectorAll('#items > div')[2])).toBe(true);
   // 새 글만 펼쳐지고, 끝나면 아무 흔적도 남지 않는다
-  await expect.poll(() => page.evaluate(() => [...window.animated].sort())).toEqual([16, 15].map(id).sort());
-  await expect.poll(unfolding).toBe(0);
+  expect((await run('unfolded')).sort()).toEqual([16, 15].map(id).sort());
+  await finishUnfolding();
+  expect(await unfolding()).toBe(0);
   const heights = await page.locator('#items > div').evaluateAll((els) => els.map((el) => el.offsetHeight));
   expect(new Set(heights).size).toBe(1);
   // 공지는 새 글이 아니다
