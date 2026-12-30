@@ -1385,6 +1385,36 @@ test.describe('사용자 차단·메모', () => {
     await expect(page.locator('.b64d-pop')).toHaveCount(0);
   });
 
+  test('원문 말풍선을 연 채로 글이나 댓글이 사라지면 말풍선도 닫힌다', async () => {
+    for (const [target, removed] of [['#c-text', '#comment-90001'], ['#p-ko', '#post-article']]) {
+      await page.locator(`${target} .b64d-text`).first().click();
+      await expect(page.locator('.b64d-pop')).toBeVisible();
+      await page.locator(removed).evaluate((el) => el.remove());
+      await expect(page.locator('.b64d-pop')).toHaveCount(0);
+    }
+  });
+
+  test('팝업: 다른 곳에서 바꾼 설정이 바로 보이고, 목록을 다 읽기 전에 누른 스위치도 저장된다', async () => {
+    const area = popup.locator('input[data-key="areaTitle"]');
+    await expect(area).toBeChecked();
+    await popup.evaluate(() => chrome.storage.sync.set({ areaTitle: false, autoRefresh: false }));
+    await expect(area).not.toBeChecked();
+    await expect(popup.locator('#refresh-seconds')).toBeDisabled();
+
+    // 설정은 바로, 그다음에 읽는 차단 목록과 메모는 늦게 오게 한다
+    await popup.addInitScript(() => {
+      const get = chrome.storage.sync.get.bind(chrome.storage.sync);
+      let calls = 0;
+      chrome.storage.sync.get = (...args) => (++calls === 1 ? get(...args) : new Promise((resolve) => setTimeout(() => resolve(get(...args)), 1500)));
+    });
+    await popup.reload();
+    await expect(popup.locator('#enabled')).toBeChecked();
+    await openTab('decode');
+    await popup.locator('label.main-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off');
+    await expect(popup.locator('#enabled')).not.toBeChecked();
+  });
+
   test('메모마다 색을 고르거나 색상 코드로 적을 수 있고, 기본 색으로 되돌릴 수 있다', async () => {
     const menu = menuOf(page);
     const link = page.locator('#row-text a.contents');

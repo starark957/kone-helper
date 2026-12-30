@@ -63,10 +63,13 @@
     } catch {
       file = null;
     }
-    if (file?.app !== APP || !Array.isArray(file.memos) || !Array.isArray(file.blocked)) {
+    // 새 형식은 구조도 다를 수 있으므로 형식의 번호를 먼저 본다
+    if (file?.app === APP && file.format > FORMAT && typeof file.format === 'number') {
+      throw new Error('더 새로운 버전에서 만든 백업 파일입니다. 확장을 업데이트한 뒤 다시 해 보세요.');
+    }
+    if (file?.app !== APP || file.format !== FORMAT || !Array.isArray(file.memos) || !Array.isArray(file.blocked)) {
       throw new Error('Kone Helper의 백업 파일이 아닙니다.');
     }
-    if (file.format !== FORMAT) throw new Error('더 새로운 버전에서 만든 백업 파일입니다. 확장을 업데이트한 뒤 다시 해 보세요.');
 
     const result = { values: {}, memos: 0, blocked: 0, kept: 0, skipped: 0 };
     /** 파일의 항목: key → { kind, value }. 같은 사람이 여러 번 나오면 최근 것만 남긴다. */

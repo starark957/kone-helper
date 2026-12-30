@@ -68,8 +68,10 @@ test('손으로 고친 파일: 글은 저장할 때처럼 다듬고, 읽을 수 
 });
 
 test('백업 파일이 아니거나 더 새로운 형식이면 까닭을 알린다', () => {
-  for (const text of ['', '{', 'null', '[]', '{}', file({ app: 'other' }), file({ memos: {} }), file({ blocked: undefined })]) {
+  for (const text of ['', '{', 'null', '[]', '{}', file({ app: 'other' }), file({ memos: {} }), file({ blocked: undefined }), file({ format: undefined }), file({ format: 0 }), file({ format: '2' })]) {
     assert.throws(() => backup.plan({}, text, NOW), /백업 파일이 아닙니다/, text);
   }
   assert.throws(() => backup.plan({}, file({ format: 2 }), NOW), /더 새로운 버전/);
+  // 새 형식은 구조도 다를 수 있다
+  assert.throws(() => backup.plan({}, file({ format: 2, memos: undefined, blocked: {} }), NOW), /더 새로운 버전/);
 });
