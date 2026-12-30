@@ -62,6 +62,8 @@
     const el = document.createElement('div');
     el.className = fullSize ? `${CLS} is-full` : CLS;
     el.setAttribute('aria-hidden', 'true');
+    // 100vw에는 세로 스크롤바가 들어가므로, 스크롤바를 뺀 너비를 알려 준다
+    el.style.setProperty('--b64d-preview-vw', `${document.documentElement.clientWidth}px`);
     el.append(img);
     document.body.append(el);
     box = el;
