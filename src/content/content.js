@@ -110,6 +110,7 @@
         }
       }
     });
+    productPreview.closeStale();
     if (current.linkStatus) linkStatus.watch();
     lastScanMs = performance.now() - t0;
   }

@@ -179,9 +179,9 @@
    * 글자가 품번뿐이고 DLsite로 가는 링크에만 이름표를 붙인다(다른 곳으로 가는데 DLsite라고 보이지 않게).
    */
   function markLinks(scope, skipSelector) {
-    for (const a of scope.querySelectorAll('a[href]')) {
+    for (const a of scope.querySelectorAll(`a[href], a[${PRODUCT_ATTR}]`)) {
       if (a.closest(SKIP_INSIDE) || a.closest(skipSelector)) continue;
-      const text = a.textContent.trim();
+      const text = a.hasAttribute('href') ? a.textContent.trim() : '';
       const codes = new Set(productCode.find(text).map((p) => p.code));
       const code = codes.size === 1 ? [...codes][0] : '';
       setAttr(a, PRODUCT_ATTR, code);
