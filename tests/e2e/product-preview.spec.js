@@ -18,6 +18,8 @@ const POST_HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><s
 <div id="post-article"><header><h1>작품 소개</h1></header><div class="article-prose">
   <p id="v-one">추천작 RJ071591 입니다</p>
   <p id="v-two">다른 작품 VJ015443</p>
+  <p id="v-own"><a href="https://www.dlsite.com/maniax/work/=/product_id/RJ071591.html">RJ071591</a></p>
+  <p id="v-other"><a href="https://example.com/file">[자막] rj071591 받기</a></p>
   <p id="v-missing">없는 작품 RJ999999</p>
   <p id="v-slow">느린 작품 RJ01000001</p>
   <p id="v-chip">${Buffer.from('작품 번호는 RJ071591 입니다').toString('base64')}</p>
@@ -119,6 +121,16 @@ test('커서를 올리면 대표 이미지가 뜨고 벗어나면 사라지며, 
   expect(requests.map((r) => r.url)).toEqual([IMAGE]);
   expect(requests[0].headers.referer).toBeUndefined();
   expect(requests[0].headers.cookie).toBeUndefined();
+});
+
+test('작성자가 링크를 건 품번에서도 뜬다', async () => {
+  for (const id of ['v-own', 'v-other']) {
+    await page.locator(`#${id} a`).hover();
+    await expect(box()).toBeVisible();
+    await expect(image()).toHaveAttribute('src', IMAGE);
+    await away();
+    await expect(box()).toHaveCount(0);
+  }
 });
 
 test('스치기만 하면 받지 않고, 다른 품번으로 옮기면 그 이미지로 바뀐다', async () => {
@@ -232,11 +244,11 @@ test('팝업: 흐리게와 흐림 정도를 고를 수 있고, 미리보기를 �
     expect(await blur()).toBe(0);
     await row('흐리게 보기').click();
     await expect(level).toBeEnabled();
-    await expect.poll(blur).toBe(6); // 128px 이미지의 5%
+    await expect.poll(blur).toBe(2); // 128px 이미지의 1.5%
     await level.focus();
     await popup.keyboard.press('End');
     await expect(popup.locator('#blur-level-value')).toHaveText('10');
-    await expect.poll(blur).toBe(13);
+    await expect.poll(blur).toBe(4);
     await level.focus();
     await popup.keyboard.press('Home');
     await expect.poll(blur).toBe(1);
@@ -279,7 +291,7 @@ test('원본 크기로 보기: 기본은 320px까지 줄이고, 켜면 그대로
     await link('v-one').hover();
     await expect(box()).toBeVisible();
     expect(await size()).toEqual([560, 420]);
-    await expect(image()).toHaveCSS('filter', 'blur(28px)'); // 크게 보여도 같은 비율로 흐리다
+    await expect(image()).toHaveCSS('filter', 'blur(8px)'); // 크게 보여도 같은 비율로 흐리다
     await away();
 
     // 위아래에 자리가 없으면 옆에 띄운다

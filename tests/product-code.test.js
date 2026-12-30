@@ -55,3 +55,8 @@ test('대표 이미지 주소: 매장별 폴더와, 1000 단위로 올린 번호
   assert.equal(productCode.imageUrl('VJ015443'), `${base}/professional/VJ016000/VJ015443_img_main.jpg`);
   assert.equal(productCode.imageUrl('BJ02928040'), `${base}/books/BJ02929000/BJ02928040_img_main.jpg`);
 });
+
+test('DLsite의 호스트만 알아본다', () => {
+  for (const host of ['dlsite.com', 'www.dlsite.com']) assert.equal(productCode.isSiteHost(host), true, host);
+  for (const host of ['', 'notdlsite.com', 'dlsite.com.example.com', 'img.dlsite.jp']) assert.equal(productCode.isSiteHost(host), false, host);
+});

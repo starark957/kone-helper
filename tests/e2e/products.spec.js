@@ -28,6 +28,11 @@ function postHtml() {
   };
   const body = Object.entries(lines).map(([id, text]) => `<p id="r-${id}">${text}</p>`);
   body.push('<p id="r-inlink"><a href="#x">RJ071591 자세히</a></p>');
+  // 작성자가 이미 링크를 건 품번
+  body.push('<p id="r-own"><a href="https://www.dlsite.com/maniax/work/=/product_id/RJ071591.html" title="원래 설명">RJ071591</a></p>');
+  body.push('<p id="r-other"><a href="https://example.com/file">RJ071591</a></p>');
+  body.push('<p id="r-fake"><a href="https://notdlsite.com/www.dlsite.com/RJ071591">RJ071591</a></p>');
+  body.push('<p id="r-many"><a href="https://example.com/list">RJ071591 VJ015443</a></p>');
   return fixture('kone-post.html')
     .replace(/<script\b[\s\S]*?<\/script>/g, '')
     .replace(/(<p id="p-url")/, `${body.join('\n')}\n$1`)
@@ -127,6 +132,42 @@ test('글 목록의 품번은 링크로 만들지 않는다', async () => {
   await expect(page.locator('.b64d').first()).toBeVisible();
   await expect(page.locator('a[href*="/s/"]', { hasText: 'RJ071591' }).first()).toBeAttached();
   await expect(page.locator('a.b64d-product')).toHaveCount(0);
+});
+
+test('작성자가 링크를 건 품번은 주소를 그대로 두고, DLsite로 가면 이름표를 붙인다', async () => {
+  const own = page.locator('#r-own a');
+  const label = (a) => a.evaluate((node) => getComputedStyle(node, '::before').content);
+  await expect(own).toHaveAttribute('data-b64d-product', 'RJ071591');
+  await expect(own).toHaveAttribute('href', 'https://www.dlsite.com/maniax/work/=/product_id/RJ071591.html');
+  await expect(own).toHaveAttribute('title', '원래 설명');
+  expect(await label(own)).toBe('"DLsite"');
+  await expect(own).toHaveCSS('text-decoration-line', 'none');
+  // 다른 곳으로 가는 링크에는 이름표를 붙이지 않는다
+  for (const id of ['r-other', 'r-fake', 'r-inlink']) {
+    const a = page.locator(`#${id} a`);
+    await expect(a).toHaveAttribute('data-b64d-product', 'RJ071591');
+    expect(await label(a)).toBe('none');
+  }
+  await expect(page.locator('#r-other a')).toHaveAttribute('href', 'https://example.com/file');
+  await expect(page.locator('#r-many a')).not.toHaveAttribute('data-b64d-product'); // 어느 작품인지 정할 수 없다
+  await expect(page.locator('#r-own a a, #r-other a a')).toHaveCount(0);
+
+  // 페이지가 링크의 주소나 글자를 바꾸면 따라간다
+  await own.evaluate((a) => { a.href = 'https://example.com/moved'; });
+  await expect(own).not.toHaveAttribute('data-b64d-site');
+  await expect(own).toHaveAttribute('data-b64d-product', 'RJ071591');
+  await own.evaluate((a) => { a.firstChild.data = '받기'; });
+  await expect(own).not.toHaveAttribute('data-b64d-product');
+
+  const other = page.locator('#r-other a');
+  const before = '<a href="https://example.com/file">RJ071591</a>';
+  try {
+    await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.sync.set({ productLinks: false }));
+    await expect(other).not.toHaveAttribute('data-b64d-product');
+    expect(await page.locator('#r-other').innerHTML()).toBe(before);
+  } finally {
+    await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.sync.clear());
+  }
 });
 
 test('팝업에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼도 품번 링크는 그대로다', async () => {

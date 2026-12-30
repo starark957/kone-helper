@@ -7,6 +7,10 @@
   const CLS = 'b64d';
   const PRODUCT_CLS = `${CLS}-product`;
   const SKIP_INSIDE = `.${CLS}, .${PRODUCT_CLS}`;
+  /** 품번 링크에 다는 속성: 품번(대문자)과 이름표에 쓸 사이트 이름 */
+  const PRODUCT_ATTR = 'data-b64d-product';
+  const SITE_ATTR = 'data-b64d-site';
+  const SITE = 'DLsite';
   const CODE_INSIDE = 'code, pre, kbd, samp';
 
   /**
@@ -159,8 +163,30 @@
   function makeProductLink(m) {
     const a = makeAnchor(PRODUCT_CLS, productCode.pageUrl(m.code), false, m.text);
     a.title = '';
-    a.dataset.b64dSite = 'DLsite'; // 앞에 붙는 이름표(content.css)
+    a.dataset.b64dProduct = m.code; // 미리보기(product-preview.js)
+    a.dataset.b64dSite = SITE; // 앞에 붙는 이름표(content.css)
     return a;
+  }
+
+  function setAttr(node, name, value) {
+    if (value) {
+      if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+    } else node.removeAttribute(name);
+  }
+
+  /**
+   * 작성자가 이미 링크를 건 품번. 주소와 글자는 그대로 두고 속성만 단다.
+   * 글자가 품번뿐이고 DLsite로 가는 링크에만 이름표를 붙인다(다른 곳으로 가는데 DLsite라고 보이지 않게).
+   */
+  function markLinks(scope, skipSelector) {
+    for (const a of scope.querySelectorAll('a[href]')) {
+      if (a.closest(SKIP_INSIDE) || a.closest(skipSelector)) continue;
+      const text = a.textContent.trim();
+      const codes = new Set(productCode.find(text).map((p) => p.code));
+      const code = codes.size === 1 ? [...codes][0] : '';
+      setAttr(a, PRODUCT_ATTR, code);
+      setAttr(a, SITE_ATTR, code && text.toUpperCase() === code && productCode.isSiteHost(a.hostname) ? SITE : '');
+    }
   }
 
   /** 글자 조각을 넣는다. products가 켜져 있으면 품번은 DLsite 링크로 만든다. */
@@ -585,6 +611,7 @@
       if (bundled.has(node)) continue;
       if (decorateTextNode(node, opts, display)) count++;
     }
+    if (display.products) markLinks(scope, skipSelector);
     return count;
   }
 
@@ -606,6 +633,10 @@
     }
     for (const el of scope.querySelectorAll(`.${PRODUCT_CLS}`)) {
       el.replaceWith(document.createTextNode(el.textContent));
+    }
+    for (const a of scope.querySelectorAll(`[${PRODUCT_ATTR}]`)) {
+      a.removeAttribute(PRODUCT_ATTR);
+      a.removeAttribute(SITE_ATTR);
     }
     tracked.clear();
     checked = new WeakMap(); // 설정(최소 길이 등)이 바뀌었을 수 있으니 처음부터 다시 검사

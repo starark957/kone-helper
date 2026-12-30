@@ -47,6 +47,11 @@
     return `${PAGE_BASE}${code.toUpperCase()}.html`;
   }
 
+  /** DLsite의 호스트인지 */
+  function isSiteHost(host) {
+    return host === 'dlsite.com' || host.endsWith('.dlsite.com');
+  }
+
   /** 대표 이미지 주소. 매장별 폴더 아래에 1000 단위로 올린 번호의 폴더가 온다. */
   function imageUrl(code) {
     const upper = code.toUpperCase();
@@ -58,7 +63,7 @@
     return `${IMAGE_BASE}${folder}/${group}/${upper}_img_main.jpg`;
   }
 
-  const productCode = { find, pageUrl, imageUrl };
+  const productCode = { find, pageUrl, imageUrl, isSiteHost };
 
   if (typeof module === 'object' && module.exports) module.exports = productCode;
   else root.B64D = Object.assign(root.B64D || {}, { productCode });
