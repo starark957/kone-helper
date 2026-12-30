@@ -2,10 +2,11 @@
 (function (root) {
   'use strict';
 
-  const { base64 } = root.B64D;
+  const { base64, productCode } = root.B64D;
 
   const CLS = 'b64d';
-  const SKIP_INSIDE = `.${CLS}`;
+  const PRODUCT_CLS = `${CLS}-product`;
+  const SKIP_INSIDE = `.${CLS}, .${PRODUCT_CLS}`;
   const CODE_INSIDE = 'code, pre, kbd, samp';
 
   /**
@@ -143,9 +144,9 @@
     return host === 'kone.gg' || host.endsWith('.kone.gg');
   }
 
-  /** 풀린 주소로 가는 링크. 기본은 새 탭에서 열고, koneSameTab이면 코네 안 주소는 지금 탭에서 연다. */
-  function makeAnchor(className, url, koneSameTab) {
-    const a = el('a', className, url);
+  /** 풀린 주소나 작품 페이지로 가는 링크. 기본은 새 탭에서 열고, koneSameTab이면 코네 안 주소는 지금 탭에서 연다. */
+  function makeAnchor(className, url, koneSameTab, text = url) {
+    const a = el('a', className, text);
     a.href = url;
     if (!(koneSameTab && isKoneUrl(url))) {
       a.target = '_blank';
@@ -153,6 +154,26 @@
     }
     a.title = url;
     return a;
+  }
+
+  function makeProductLink(m) {
+    return makeAnchor(PRODUCT_CLS, productCode.pageUrl(m.code), false, m.text);
+  }
+
+  /** 글자 조각을 넣는다. products가 켜져 있으면 품번은 DLsite 링크로 만든다. */
+  function appendText(parent, text, products) {
+    const found = products ? productCode.find(text) : [];
+    if (found.length === 0) {
+      parent.append(text);
+      return;
+    }
+    let pos = 0;
+    for (const p of found) {
+      if (p.start > pos) parent.append(text.slice(pos, p.start));
+      parent.append(makeProductLink(p));
+      pos = p.end;
+    }
+    if (pos < text.length) parent.append(text.slice(pos));
   }
 
   /**
@@ -245,7 +266,7 @@
    * - 텍스트 결과: 클릭하면 원문 말풍선. 링크 안에 있으면 클릭 없이 툴팁만.
    *   글 속의 주소는 링크로 만든다(본문·댓글, linkify). 주소마다 카드로 나누지 않아 글의 줄과 순서가 그대로 남는다.
    */
-  function makeDecoded(m, { linkify, inLink, koneSameTab }) {
+  function makeDecoded(m, { linkify, inLink, koneSameTab, products }) {
     const span = document.createElement('span');
     span.className = CLS;
     span.dataset.b64dOriginal = m.original;
@@ -265,10 +286,14 @@
       span.setAttribute('aria-expanded', 'false');
     }
     span.title = tooltip(m, clickable);
+    const linkProducts = Boolean(products && !inLink);
     if (linkify && !inLink) {
       for (const part of base64.splitLinks(m.text)) {
-        span.append(part.link ? makeAnchor(`${CLS}-link`, part.text, koneSameTab) : part.text);
+        if (part.link) span.append(makeAnchor(`${CLS}-link`, part.text, koneSameTab));
+        else appendText(span, part.text, linkProducts);
       }
+    } else if (linkProducts) {
+      appendText(span, m.text, true);
     } else {
       span.textContent = m.text;
     }
@@ -276,27 +301,43 @@
   }
 
   /**
-   * 텍스트 노드 안의 Base64를 결과 요소로 바꾼다. 원래 노드는 앞부분으로 남겨 두어(splitText)
+   * 텍스트 노드 안의 Base64와 품번을 결과 요소로 바꾼다. 원래 노드는 앞부분으로 남겨 두어(splitText)
    * 페이지 프레임워크가 들고 있는 참조가 끊기지 않게 한다.
    * @returns {Node[]} 원래 노드 뒤에 붙인 것(결과 요소와 뒷글자). 바꾼 것이 없으면 빈 배열
    */
   function replaceMatches(node, opts, display) {
-    let matches = base64.findMatches(node.data, opts);
+    let decoded = opts ? base64.findMatches(node.data, opts) : [];
     // 코드 블록 안의 `abc=` 같은 짧은 덩어리는 코드일 가능성이 높아 그대로 둔다(긴 것은 푼다).
-    if (matches.length > 0 && node.parentElement.closest(CODE_INSIDE)) {
-      matches = matches.filter((m) => !base64.isShort(m.original));
+    if (decoded.length > 0 && node.parentElement.closest(CODE_INSIDE)) {
+      decoded = decoded.filter((m) => !base64.isShort(m.original));
     }
     const inLink = !!node.parentElement.closest('a');
+    const items = decoded.map((m) => ({ kind: 'b64', start: m.start, end: m.end, match: m }));
+    if (display.products && !inLink) {
+      for (const p of productCode.find(node.data)) {
+        if (decoded.some((m) => p.start < m.end && p.end > m.start)) continue;
+        items.push({ kind: 'product', start: p.start, end: p.end, match: p });
+      }
+      if (decoded.length > 0 && items.length > decoded.length) items.sort((a, b) => a.start - b.start);
+    }
     const parts = [];
-    for (let i = matches.length - 1; i >= 0; i--) {
-      const m = matches[i];
-      if (m.end < node.length) {
-        const tail = node.splitText(m.end);
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      if (item.end < node.length) {
+        const tail = node.splitText(item.end);
         checked.set(tail, tail.data);
         parts.push(tail);
       }
-      const mid = node.splitText(m.start);
-      const decorated = makeDecoded(m, { linkify: display.linkify, koneSameTab: display.koneSameTab, inLink });
+      const mid = node.splitText(item.start);
+      const decorated =
+        item.kind === 'b64'
+          ? makeDecoded(item.match, {
+              linkify: display.linkify,
+              koneSameTab: display.koneSameTab,
+              inLink,
+              products: display.products,
+            })
+          : makeProductLink(item.match);
       if (display.isolateClicks) decorated.addEventListener('click', onIsolatedClick);
       mid.replaceWith(decorated);
       parts.push(decorated);
@@ -399,7 +440,7 @@
       return { node: pc.node, before, after };
     });
     const inLink = !!first.node.parentElement.closest('a');
-    const result = makeDecoded(m, { linkify: display.linkify, koneSameTab: display.koneSameTab, inLink });
+    const result = makeDecoded(m, { linkify: display.linkify, koneSameTab: display.koneSameTab, inLink, products: display.products });
     if (display.isolateClicks) result.addEventListener('click', onIsolatedClick);
 
     for (const e of entries) {
@@ -536,7 +577,7 @@
     const nodes = collectTextNodes(scope, skipSelector);
     let count = 0;
     // 여러 노드에 나뉜 Base64를 먼저 묶는다. 묶음에 든 줄은 혼자 풀리더라도 따로 풀지 않는다.
-    if (display.join && nodes.length >= MIN_JOIN_NODES) count += joinArea(scope, nodes, opts, display);
+    if (opts && display.join && nodes.length >= MIN_JOIN_NODES) count += joinArea(scope, nodes, opts, display);
     for (const node of nodes) {
       if (bundled.has(node)) continue;
       if (decorateTextNode(node, opts, display)) count++;
@@ -559,6 +600,9 @@
     // 원래 노드가 문서에서 떨어져 나가고 결과만 남은 경우
     for (const el of scope.querySelectorAll(`.${CLS}`)) {
       el.replaceWith(document.createTextNode(el.dataset.b64dOriginal || ''));
+    }
+    for (const el of scope.querySelectorAll(`.${PRODUCT_CLS}`)) {
+      el.replaceWith(document.createTextNode(el.textContent));
     }
     tracked.clear();
     checked = new WeakMap(); // 설정(최소 길이 등)이 바뀌었을 수 있으니 처음부터 다시 검사
@@ -705,7 +749,7 @@
     }
 
     const span = target.closest(`.${CLS}[data-b64d-clickable]`);
-    if (!span || target.closest(`a.${CLS}-link`)) { // 글 속의 링크는 주소만 연다
+    if (!span || target.closest(`a.${CLS}-link, a.${PRODUCT_CLS}`)) { // 글 속의 링크·품번 링크는 주소만 연다
       closePopover();
       return;
     }

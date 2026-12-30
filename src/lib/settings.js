@@ -30,6 +30,8 @@
     linkStatus: true,
     /** 차단한 사용자의 글·댓글 자리에 안내 문구도 남기지 않고 없애기 (꺼져 있으면 문구로 가린다) */
     blockNoTrace: false,
+    /** 본문·제목·댓글의 DLsite 품번(RJ·VJ·BJ)을 작품 페이지 링크로 바꾸기 */
+    productLinks: true,
     /** 글 목록을 주기마다 확인해 새 글을 자동으로 보여 주기 */
     autoRefresh: true,
     /** 새 글을 확인하는 주기(초) */

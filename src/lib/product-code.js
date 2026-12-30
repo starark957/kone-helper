@@ -1,0 +1,52 @@
+// DLsite 품번(RJ·VJ·BJ + 숫자 6자리·8자리) 찾기와 작품 페이지 주소. DOM에 의존하지 않는다.
+(function (root) {
+  'use strict';
+
+  /** 영문·숫자와 이어지지 않은 RJ·VJ·BJ + 8자리 또는 6자리 숫자 */
+  const CODE = /(?<![A-Za-z0-9])(?:RJ|VJ|BJ)(?:[0-9]{8}|[0-9]{6})(?![A-Za-z0-9])/gi;
+  const WS = /\s/;
+  const PAGE_BASE = 'https://www.dlsite.com/home/work/=/product_id/';
+
+  /**
+   * 글 안에서 품번을 순서대로 찾는다.
+   * 공백 없이 이어진 앞쪽 글자에 "://"가 있으면 주소의 일부로 보고 건너뛴다.
+   * @returns {Array<{ start: number, end: number, text: string, code: string }>}
+   */
+  function find(text) {
+    if (!text) return [];
+    const out = [];
+    const hasScheme = text.includes('://');
+    let scanned = 0;
+    let inUrl = false;
+    CODE.lastIndex = 0;
+    let m;
+    while ((m = CODE.exec(text)) !== null) {
+      const start = m.index;
+      const end = start + m[0].length;
+      if (hasScheme) {
+        let ws = -1;
+        for (let i = start - 1; i >= scanned; i--) {
+          if (WS.test(text[i])) {
+            ws = i;
+            break;
+          }
+        }
+        if (ws >= 0) inUrl = text.slice(ws + 1, start).includes('://');
+        else if (!inUrl) inUrl = text.slice(scanned, start).includes('://');
+        scanned = end;
+        if (inUrl) continue;
+      }
+      out.push({ start, end, text: m[0], code: m[0].toUpperCase() });
+    }
+    return out;
+  }
+
+  function pageUrl(code) {
+    return `${PAGE_BASE}${code.toUpperCase()}.html`;
+  }
+
+  const productCode = { find, pageUrl };
+
+  if (typeof module === 'object' && module.exports) module.exports = productCode;
+  else root.B64D = Object.assign(root.B64D || {}, { productCode });
+})(globalThis);
