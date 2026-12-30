@@ -5,7 +5,9 @@
   const enabled = document.getElementById('enabled');
   const options = document.getElementById('options');
   const productOptions = document.getElementById('product-options');
-  const productBlur = document.querySelector('input[data-key="productBlur"]');
+  const previewOptions = document.getElementById('preview-options');
+  const blurLevel = document.getElementById('blur-level');
+  const blurLevelValue = document.getElementById('blur-level-value');
   const refreshOptions = document.getElementById('refresh-options');
   const refreshSeconds = document.getElementById('refresh-seconds');
   /** 켜기·끄기 옵션: data-key가 설정 이름 */
@@ -43,7 +45,10 @@
     enabled.checked = s.enabled;
     options.disabled = !s.enabled; // 꺼져 있으면 나머지 옵션은 흐리게 막는다
     productOptions.disabled = !s.productLinks;
-    productBlur.disabled = !s.productPreview;
+    previewOptions.disabled = !s.productPreview;
+    blurLevel.disabled = !s.productBlur;
+    blurLevel.value = String(s.productBlurLevel);
+    blurLevelValue.textContent = blurLevel.value;
     refreshOptions.disabled = !s.autoRefresh;
     refreshSeconds.value = String(s.refreshSeconds);
     for (const input of switches) input.checked = s[input.dataset.key];
@@ -209,6 +214,11 @@
     for (const input of switches) {
       input.addEventListener('change', () => saveSettings({ [input.dataset.key]: input.checked }));
     }
+    blurLevel.addEventListener('input', () => {
+      blurLevelValue.textContent = blurLevel.value;
+    });
+    // 저장은 막대를 놓을 때 한 번만 한다(동기화 저장소는 쓰는 횟수에 제한이 있다)
+    blurLevel.addEventListener('change', () => saveSettings({ productBlurLevel: Number(blurLevel.value) }));
     refreshSeconds.addEventListener('change', () => saveSettings({ refreshSeconds: Number(refreshSeconds.value) }));
     for (const input of colors) {
       input.addEventListener('change', () => {

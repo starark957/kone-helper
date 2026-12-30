@@ -847,16 +847,17 @@ a.b64d-product.b64d-product:focus-visible {
   display: block;
   width: auto;
   height: auto;
-  max-width: min(320px, calc(100vw - 18px));
-  max-height: min(320px, calc(100vh - 18px));
+  max-width: min(var(--b64d-preview-max, 320px), calc(100vw - 18px));
+  max-height: min(var(--b64d-preview-max, 320px), calc(100vh - 18px));
   margin: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
 }
 
-.b64d-preview.is-blurred img {
-  filter: blur(16px);
+/* 원본 크기로 보기: 화면보다 큰 이미지만 줄인다 */
+.b64d-preview.is-full {
+  --b64d-preview-max: 100vmax;
 }
 
 /*

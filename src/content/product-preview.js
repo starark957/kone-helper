@@ -10,9 +10,13 @@
   const DELAY_MS = 150;
   const GAP = 6;
   const MARGIN = 8;
+  /** 흐림 정도 1마다, 이미지 너비에 대한 흐림의 비율. 크게 보여도 같은 정도로 흐려지게 한다. */
+  const BLUR_STEP = 0.01;
 
   let active = false;
-  let blurred = false;
+  /** 흐림 정도. 0이면 흐리게 하지 않는다. */
+  let blurLevel = 0;
+  let fullSize = false;
   /** 지금 미리보기를 띄웠거나 띄우려는 링크 */
   let current = null;
   let box = null;
@@ -33,30 +37,35 @@
     box = null;
   }
 
-  /** 링크 첫 줄의 아래(자리가 없으면 위)에 두고, 화면 끝에서 여백만큼 안쪽에 맞춘다. */
+  /** 링크 첫 줄의 아래에 둔다. 자리가 없으면 위, 오른쪽, 왼쪽 순서로 찾고, 화면 끝에서 여백만큼 안쪽에 맞춘다. */
   function place(el, anchor) {
     const r = anchor.getClientRects()[0] || anchor.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     const vh = root.innerHeight;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const left = Math.max(MARGIN, Math.min(r.left, vw - w - MARGIN));
-    const below = r.bottom + GAP;
-    const above = r.top - GAP - h;
-    let top = below;
-    if (below + h > vh - MARGIN && above >= MARGIN) top = above;
-    top = Math.max(MARGIN, Math.min(top, vh - h - MARGIN));
-    el.style.left = `${left}px`;
-    el.style.top = `${top}px`;
+    let left = r.left;
+    let top = r.bottom + GAP;
+    if (top + h > vh - MARGIN) {
+      const above = r.top - GAP - h;
+      const right = r.right + GAP;
+      const before = r.left - GAP - w;
+      if (above >= MARGIN) top = above;
+      else if (right + w <= vw - MARGIN) left = right;
+      else if (before >= MARGIN) left = before;
+    }
+    el.style.left = `${Math.max(MARGIN, Math.min(left, vw - w - MARGIN))}px`;
+    el.style.top = `${Math.max(MARGIN, Math.min(top, vh - h - MARGIN))}px`;
   }
 
   function show(link, img) {
     const el = document.createElement('div');
-    el.className = blurred ? `${CLS} is-blurred` : CLS;
+    el.className = fullSize ? `${CLS} is-full` : CLS;
     el.setAttribute('aria-hidden', 'true');
     el.append(img);
     document.body.append(el);
     box = el;
+    if (blurLevel > 0) img.style.filter = `blur(${Math.max(1, Math.round(img.offsetWidth * BLUR_STEP * blurLevel))}px)`;
     place(el, link);
   }
 
@@ -134,7 +143,8 @@
 
   function setOptions(s) {
     active = Boolean(s.productLinks && s.productPreview);
-    blurred = Boolean(s.productBlur);
+    blurLevel = s.productBlur ? s.productBlurLevel : 0;
+    fullSize = s.productFullSize;
     close();
   }
 

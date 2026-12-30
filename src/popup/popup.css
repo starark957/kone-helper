@@ -217,8 +217,14 @@ main,
 }
 
 .options:disabled,
-.options:not(:disabled) .row:has(input:disabled) {
+.options:not(:disabled) > .row:has(input:disabled) {
   opacity: 0.55;
+}
+
+/* 바깥 묶음이 이미 흐리면 안쪽까지 겹쳐서 흐리게 하지 않는다 */
+.options:disabled .options,
+.options:disabled .row {
+  opacity: 1;
 }
 
 .options:disabled .row,
@@ -283,6 +289,33 @@ main,
 .row select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* 흐림 정도: 막대와 숫자 */
+.level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.level input {
+  width: 128px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+
+.level input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.level output {
+  width: 18px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* 디코딩 범위: 두 칸씩 두 줄 */
