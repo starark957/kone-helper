@@ -159,6 +159,7 @@
   function makeProductLink(m) {
     const a = makeAnchor(PRODUCT_CLS, productCode.pageUrl(m.code), false, m.text);
     a.title = '';
+    a.dataset.b64dSite = 'DLsite'; // 앞에 붙는 이름표(content.css)
     return a;
   }
 
