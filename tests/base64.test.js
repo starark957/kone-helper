@@ -131,6 +131,15 @@ test.describe('바꿔야 하는 문자열', () => {
         assert.equal(m.original.replace(/=+$/, ''), bare, text);
       }
     }
+    // 뒤쪽 끝의 +, -는 Base64의 글자일 수도 있다
+    const plusEnd = enc('https://example.com/~');
+    assert.ok(plusEnd.endsWith('+'));
+    for (const text of [`링크-${plusEnd}`, `링크=${plusEnd}`, `-${plusEnd}-`, `--${plusEnd}----`]) assert.equal(only(text).text, 'https://example.com/~', text);
+    // 패딩을 떼면 남는 글자 수(4로 나눈 나머지)마다
+    for (const original of ['https://a.example/1', 'https://a.example/12', 'https://a.example/123']) {
+      const bare = enc(original).replace(/=+$/, '');
+      for (const text of [`-${bare}-`, `링크_${bare}__`, `+${bare}+`]) assert.equal(only(text).text, original, text);
+    }
     // URL-safe Base64의 글자인 -, _는 떼지 않는다
     assert.equal(only(encUrl('>>>안녕하세요???')).text, '>>>안녕하세요???');
   });
@@ -731,6 +740,12 @@ test.describe('줄바꿈된 Base64의 마지막 줄 판정과 긴 주소', () =>
     for (const next of ['1234', 'https://mirror.example', 'password1']) {
       assert.deepEqual(texts(`${wrap(enc(long), 76)}\n${enc(next)}`), [long, next], next);
     }
+  });
+
+  test('줄바꿈된 중첩 Base64 다음 줄에 따로 쓴 Base64가 있어도 끝까지 풀린다', () => {
+    const inner = 'ab가나다라마바사아자차카타파하가나다라마바사아자c'; // 줄이 나뉘는 36바이트에서 한글이 끊긴다
+    assert.equal(enc(enc(inner)).length, 128);
+    assert.deepEqual(texts(`${wrap(enc(enc(inner)), 64)}\n${enc('password')}`), [inner, 'password']);
   });
 
   test('줄바꿈된 영문의 짧은 마지막 줄은 계속 잇는다', () => {

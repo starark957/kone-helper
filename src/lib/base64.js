@@ -375,7 +375,7 @@
    *   뗀 뒤 한 줄만 남으면 단일 토큰 처리(CANDIDATE)에 넘기고 여기서는 돌려주지 않는다.
    * - 줄마다 각자 풀리면(allowShort 설정과 무관하게 판정) 따로 쓴 문장으로 보고 잇지 않는다.
    *   다만 이어 붙여야 더 깊이 풀리거나(중첩 인코딩), 표준 너비로 줄바꿈된 긴 ASCII 주소는 잇는다.
-   *   마지막 줄만 따로 쓴 것(주소 다음 줄의 비밀번호)이면 떼고 앞줄만 잇는다.
+   *   마지막 줄만 따로 쓴 것(주소 다음 줄의 비밀번호)이면 떼고 앞줄만 같은 규칙으로 다시 본다.
    * @returns {{ original: string, decoded: { text: string, depth: number } } | null}
    */
   function decodeWrapped(block, opts) {
@@ -402,13 +402,15 @@
     }
 
     const lineOpts = { ...opts, allowShort: true };
-    const each = lines.map((l) => decodeDeep(l, lineOpts));
-    if (each.every((d) => d && d.depth >= decoded.depth) && !isWrappedAsciiUrl(lines, decoded, each)) {
+    let each = lines.map((l) => decodeDeep(l, lineOpts));
+    const areSeparate = () => each.every((d) => d && d.depth >= decoded.depth) && !isWrappedAsciiUrl(lines, decoded, each);
+    if (areSeparate()) {
       if (lines.length <= 2) return null;
       lines = lines.slice(0, -1);
-      decoded = decodeDeep(lines.join(''), opts);
-      if (!decoded || !isWrappedAsciiUrl(lines, decoded, each.slice(0, -1))) return null;
+      each = each.slice(0, -1);
       original = stripLastLine(original);
+      decoded = decodeDeep(lines.join(''), opts);
+      if (!decoded || areSeparate()) return null;
     }
     return { original, decoded };
   }
@@ -480,13 +482,11 @@
       let decoded = decodeDeep(original, opts);
       if (!decoded) {
         // `-`, `_`, `+`도 Base64 글자라 구분자로 붙으면(`링크-UmFk...`) 한 덩어리로 잡힌다. 통째로 풀리지 않을 때만 뗀다.
-        const lead = original.search(/[^+_-]/);
-        const trimmed = original.slice(Math.max(lead, 0)).replace(/[+_-]+$/, '');
-        if (trimmed !== original) {
-          start += Math.max(lead, 0);
-          original = trimmed;
-          decoded = decodeDeep(original, opts);
-        }
+        const lead = original.match(/^[+_-]*/)[0].length;
+        const trimmed = trimSeparators(original.slice(lead), opts);
+        start += lead;
+        original = trimmed.original;
+        decoded = trimmed.decoded;
       }
       if (decoded) {
         push(start, original, decoded);
@@ -500,6 +500,30 @@
     }
     if (wrapped.length > 0) out.sort((a, b) => a.start - b.start);
     return out;
+  }
+
+  /** 마지막 글자의 쓰지 않는 비트가 모두 0인지. 실제 인코더가 만든 것은 항상 그렇다. */
+  function isCanonicalEnd(token) {
+    const body = token.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+    const tail = body.slice(body.length - (body.length % 4));
+    return tail === '' || btoa(atob(tail)).replace(/=+$/, '') === tail;
+  }
+
+  /**
+   * 덩어리 뒤에 구분자로 붙은 `-`, `_`, `+`를 떼고 푼다. 앞에 붙은 것은 부르기 전에 뗀다
+   * (`-`, `_`, `+`로 시작하는 Base64는 UTF-8 글이 될 수 없다).
+   * 뒤의 것은 Base64의 마지막 글자일 수도 있다. 많이 뗀 것부터 보되, 글자를 잘못 떼면 끝의 비트가 맞지 않는 것으로 가려낸다.
+   * @returns {{ original: string, decoded: { text: string, depth: number } | null }}
+   */
+  function trimSeparators(token, opts) {
+    const trail = token.match(/[+_-]*$/)[0].length;
+    const cut = (n) => token.slice(0, token.length - n);
+    for (const n of new Set([trail, trail - 1, trail - 2, 0].filter((k) => k >= 0))) {
+      const original = cut(n);
+      const decoded = decodeDeep(original, opts);
+      if (decoded && (n === 0 || isCanonicalEnd(original))) return { original, decoded };
+    }
+    return { original: cut(trail), decoded: decodeDeep(cut(trail), opts) };
   }
 
   /** `/`로 나눈 조각 중 패딩 없는 것은 이 길이부터 본다(findInParts). */
