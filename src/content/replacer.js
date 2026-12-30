@@ -26,6 +26,7 @@
    * 내용(data)만 바꾸며, <p>에는 숨김 속성만 단다. 되돌릴 수 있게 묶음마다 다음을 기록한다.
    * - result: 첫 Base64 줄 자리에 넣은 결과 요소(.b64d)
    * - entries: [{ node, before, after }] 내용을 바꾼 텍스트 노드와 바꾸기 전·후 내용
+   * - parts: 첫 줄 앞과 마지막 줄 뒤에 남은 글에서 다른 Base64를 풀어 붙인 것(결과 요소와 뒷글자)
    * - hidden: 숨김 속성을 단 <p>
    */
   const bundles = new Set();
@@ -252,7 +253,7 @@
     span.dataset.b64dDepth = String(m.depth);
     span.dataset.b64dShowing = 'decoded';
 
-    if (linkify && !inLink && base64.isHttpUrl(m.text)) return makeLinkCard(span, m, { koneSameTab });
+    if (linkify && !inLink && base64.isOneLink(m.text)) return makeLinkCard(span, m, { koneSameTab });
 
     span.classList.add(`${CLS}-text`);
     if (/[\r\n]/.test(m.text)) span.classList.add(`${CLS}-multiline`);
@@ -275,22 +276,17 @@
   }
 
   /**
-   * 텍스트 노드 하나를 치환한다. 원래 노드는 앞부분으로 남겨 두어(splitText)
+   * 텍스트 노드 안의 Base64를 결과 요소로 바꾼다. 원래 노드는 앞부분으로 남겨 두어(splitText)
    * 페이지 프레임워크가 들고 있는 참조가 끊기지 않게 한다.
-   * @returns {number} 치환한 개수
+   * @returns {Node[]} 원래 노드 뒤에 붙인 것(결과 요소와 뒷글자). 바꾼 것이 없으면 빈 배열
    */
-  function decorateTextNode(node, opts, display) {
+  function replaceMatches(node, opts, display) {
     let matches = base64.findMatches(node.data, opts);
     // 코드 블록 안의 `abc=` 같은 짧은 덩어리는 코드일 가능성이 높아 그대로 둔다(긴 것은 푼다).
     if (matches.length > 0 && node.parentElement.closest(CODE_INSIDE)) {
       matches = matches.filter((m) => !base64.isShort(m.original));
     }
-    if (matches.length === 0) {
-      checked.set(node, node.data);
-      return 0;
-    }
     const inLink = !!node.parentElement.closest('a');
-    const before = node.data;
     const parts = [];
     for (let i = matches.length - 1; i >= 0; i--) {
       const m = matches[i];
@@ -306,8 +302,18 @@
       parts.push(decorated);
     }
     checked.set(node, node.data);
-    tracked.set(node, { before, prefix: node.data, parts });
-    return matches.length;
+    return parts;
+  }
+
+  /**
+   * 텍스트 노드 하나를 치환하고, 되돌릴 수 있게 기록한다.
+   * @returns {boolean} 치환했는지
+   */
+  function decorateTextNode(node, opts, display) {
+    const before = node.data;
+    const parts = replaceMatches(node, opts, display);
+    if (parts.length > 0) tracked.set(node, { before, prefix: node.data, parts });
+    return parts.length > 0;
   }
 
   /** 본문의 줄 단위: 텍스트(와 주석)만 담은 <p> */
@@ -380,8 +386,9 @@
   /**
    * 묶음 하나를 만든다. 첫 노드는 Base64 앞부분만 남기고(앞 글이 없으면 ''), 마지막 노드는 뒷부분만 남기고,
    * 그 사이 노드는 비운다. 결과 요소는 첫 노드 바로 뒤에 넣는다. 비게 된 <p>(첫 <p> 제외)에는 숨김 속성을 단다.
+   * 첫 노드와 마지막 노드에 남은 글에도 다른 Base64가 있을 수 있어 마저 푼다.
    */
-  function makeBundle(m, covered, display) {
+  function makeBundle(m, covered, opts, display) {
     const first = covered[0];
     const last = covered[covered.length - 1];
     const entries = covered.map((pc) => {
@@ -410,7 +417,13 @@
       }
     }
 
-    const bundle = { result, entries, hidden };
+    const parts = [];
+    for (const e of [entries[0], entries[entries.length - 1]]) {
+      parts.push(...replaceMatches(e.node, opts, display));
+      e.after = e.node.data;
+    }
+
+    const bundle = { result, parts, entries, hidden };
     bundles.add(bundle);
     for (const e of entries) {
       bundled.set(e.node, bundle);
@@ -432,7 +445,7 @@
       );
       if (lines.length < 2) continue;
       if (covered.some((pc) => bundled.has(pc.node) || !pc.node.isConnected)) continue;
-      makeBundle(m, covered, display);
+      makeBundle(m, covered, opts, display);
       count++;
     }
     return count;
@@ -469,8 +482,9 @@
    * 내용이 바꾼 내용과 달라진 노드(프레임워크가 다시 그림)는 덮어쓰지 않는다.
    */
   function revertBundle(bundle) {
-    if (pop && pop.anchor === bundle.result) closePopover();
     bundle.result.remove();
+    removeParts(bundle);
+    if (pop && !pop.anchor.isConnected) closePopover();
     for (const e of bundle.entries) {
       if (e.node.data === e.after && e.after !== e.before) e.node.data = e.before;
       bundled.delete(e.node);
@@ -498,8 +512,7 @@
    * 묶음은 노드 하나라도 바뀌었으면 묶음 전체를 되돌린다.
    */
   function reconcile() {
-    // 화면이 바뀌어 원래 글자가 사라졌거나, 차단해서 가려졌으면 닫는다
-    if (pop && (!pop.anchor.isConnected || pop.anchor.closest('[data-b64d-blocked]'))) closePopover();
+    closeStalePopover();
     let removed = 0;
     for (const bundle of [...bundles]) {
       if (isBroken(bundle)) {
@@ -526,7 +539,7 @@
     if (display.join && nodes.length >= MIN_JOIN_NODES) count += joinArea(scope, nodes, opts, display);
     for (const node of nodes) {
       if (bundled.has(node)) continue;
-      count += decorateTextNode(node, opts, display);
+      if (decorateTextNode(node, opts, display)) count++;
     }
     return count;
   }
@@ -648,6 +661,11 @@
     pop = null;
   }
 
+  /** 화면이 바뀌어 원래 글자가 사라졌거나, 차단해서 가려졌으면 말풍선을 닫는다. */
+  function closeStalePopover() {
+    if (pop && (!pop.anchor.isConnected || pop.anchor.closest('[data-b64d-blocked]'))) closePopover();
+  }
+
   function placePopover() {
     if (!pop) return;
     const GAP = 6;
@@ -717,6 +735,6 @@
     root.addEventListener('resize', placePopover);
   }
 
-  const replacer = { decorateArea, decorateTextNode, reconcile, restoreAll, installClickHandler, linkTargets, linkUrl, setLinkState, icon };
+  const replacer = { decorateArea, decorateTextNode, reconcile, restoreAll, closeStalePopover, installClickHandler, linkTargets, linkUrl, setLinkState, icon };
   root.B64D = Object.assign(root.B64D || {}, { replacer });
 })(globalThis);

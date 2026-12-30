@@ -186,9 +186,32 @@
     button.focus();
   }
 
+  /** 저장하고 있는 설정의 수. 그동안 읽은 값에는 방금 누른 것이 빠져 있을 수 있어 그리지 않는다. */
+  let saving = 0;
+
+  function renderSaved(s) {
+    if (saving === 0) render(s);
+  }
+
   async function saveSettings(patch) {
+    saving++;
     await trySave(() => settings.save(patch));
-    render(await settings.load()); // 저장하지 못했으면 스위치가 원래대로 돌아간다
+    saving--;
+    renderSaved(await settings.load()); // 저장하지 못했으면 스위치가 원래대로 돌아간다
+  }
+
+  function installSettings() {
+    enabled.addEventListener('change', () => saveSettings({ enabled: enabled.checked }));
+    for (const input of switches) {
+      input.addEventListener('change', () => saveSettings({ [input.dataset.key]: input.checked }));
+    }
+    refreshSeconds.addEventListener('change', () => saveSettings({ refreshSeconds: Number(refreshSeconds.value) }));
+    for (const input of colors) {
+      input.addEventListener('change', () => {
+        if (input.checked) saveSettings({ color: input.value });
+      });
+    }
+    settings.onChange(renderSaved); // 다른 창이나 다른 기기에서 바꿨을 때
   }
 
   async function init() {
@@ -200,21 +223,13 @@
     } catch {
       // 버전을 못 읽어도 팝업은 동작해야 한다
     }
-    render(await settings.load());
-    setList('blocked')(await blocklist.load());
+    // 읽는 동안 누르거나 바뀐 것을 놓치지 않게 먼저 듣기 시작한다
+    installSettings();
     blocklist.onChange(setList('blocked'));
-    setList('memos')(await memos.load());
     memos.onChange(setList('memos'));
-    enabled.addEventListener('change', () => saveSettings({ enabled: enabled.checked }));
-    for (const input of switches) {
-      input.addEventListener('change', () => saveSettings({ [input.dataset.key]: input.checked }));
-    }
-    refreshSeconds.addEventListener('change', () => saveSettings({ refreshSeconds: Number(refreshSeconds.value) }));
-    for (const input of colors) {
-      input.addEventListener('change', () => {
-        if (input.checked) saveSettings({ color: input.value });
-      });
-    }
+    renderSaved(await settings.load());
+    setList('blocked')(await blocklist.load());
+    setList('memos')(await memos.load());
   }
 
   init();
