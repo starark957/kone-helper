@@ -125,11 +125,15 @@ main,
   border-top: 1px solid var(--line);
 }
 
+/* 묶음 제목은 본문 색의 굵은 글자, 설정 이름(.title)은 더 크고 얇은 글자, 설명(.desc)은 작은 회색 글자로 구분한다 */
 .group-title {
   margin: 0 0 4px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.field .group-title {
+  margin: 0;
 }
 
 .text {
