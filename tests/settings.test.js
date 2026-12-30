@@ -17,7 +17,9 @@ const DEFAULTS = {
   blockNoTrace: false,
   productLinks: true,
   productPreview: true,
+  productFullSize: false,
   productBlur: false,
+  productBlurLevel: 5,
   autoRefresh: true,
   refreshSeconds: 30,
   refreshIndicator: true,
@@ -46,7 +48,9 @@ test('저장된 값이 기본값보다 우선', () => {
     blockNoTrace: true,
     productLinks: false,
     productPreview: false,
+    productFullSize: true,
     productBlur: true,
+    productBlurLevel: 8,
     autoRefresh: false,
     refreshSeconds: 60,
     refreshIndicator: false,
@@ -81,6 +85,14 @@ test('새로고침 주기는 정해진 값만, 팝업의 목록과 같다', () =
   const options = [...html.matchAll(/<option value="(\d+)">(\d+)(초|분)</g)];
   assert.deepEqual(options.map((m) => Number(m[1])), settings.REFRESH_SECONDS);
   for (const [, value, n, unit] of options) assert.equal(Number(value), n * (unit === '분' ? 60 : 1));
+});
+
+test('흐림 정도는 정해진 범위의 정수만, 팝업의 막대와 같다', () => {
+  const { min, max } = settings.BLUR_LEVELS;
+  for (let n = min; n <= max; n++) assert.equal(settings.normalize({ productBlurLevel: n }).productBlurLevel, n);
+  for (const n of [min - 1, max + 1, 2.5, '3', null, NaN, Infinity]) assert.equal(settings.normalize({ productBlurLevel: n }).productBlurLevel, 5);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
+  assert.match(html, new RegExp(`id="blur-level" min="${min}" max="${max}" step="1"`));
 });
 
 test('예전 개발판이 저장한 키(decodeTitles, linkify, minLength 등)는 버린다', () => {

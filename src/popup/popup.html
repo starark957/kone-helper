@@ -15,7 +15,7 @@
   <div class="tabs" role="tablist" aria-label="설정 묶음">
     <button type="button" role="tab" id="tab-decode" aria-controls="decode" aria-selected="true">디코딩</button>
     <button type="button" role="tab" id="tab-users" aria-controls="users" aria-selected="false" tabindex="-1">메모·차단</button>
-    <button type="button" role="tab" id="tab-products" aria-controls="products" aria-selected="false" tabindex="-1">DLsite</button>
+    <button type="button" role="tab" id="tab-products" aria-controls="products" aria-selected="false" tabindex="-1">작품</button>
     <button type="button" role="tab" id="tab-refresh" aria-controls="refresh" aria-selected="false" tabindex="-1">새로고침</button>
   </div>
 
@@ -147,10 +147,23 @@
           </span>
           <span class="switch"><input type="checkbox" data-key="productPreview"><span class="slider" aria-hidden="true"></span></span>
         </label>
-        <label class="row">
-          <span class="text"><span class="title">미리보기 흐리게</span></span>
-          <span class="switch"><input type="checkbox" data-key="productBlur"><span class="slider" aria-hidden="true"></span></span>
-        </label>
+        <fieldset class="options" id="preview-options">
+          <label class="row">
+            <span class="text"><span class="title">원본 크기로 보기</span></span>
+            <span class="switch"><input type="checkbox" data-key="productFullSize"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="text"><span class="title">흐리게 보기</span></span>
+            <span class="switch"><input type="checkbox" data-key="productBlur"><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="row">
+            <span class="title">흐림 정도</span>
+            <span class="level">
+              <input type="range" id="blur-level" min="1" max="10" step="1">
+              <output id="blur-level-value" for="blur-level"></output>
+            </span>
+          </label>
+        </fieldset>
       </fieldset>
     </div>
   </div>

@@ -38,6 +38,20 @@ let popupUrl;
 let requests = [];
 /** 느린 이미지를 내보내는 함수 */
 let releaseSlow = () => {};
+/** 이미지 서버가 보내는 그림 */
+let picture = PNG;
+
+/** 보낼 그림을 이 크기로 바꾼다. */
+async function usePicture(width, height) {
+  const data = await page.evaluate(([w, h]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').fillRect(0, 0, w, h);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }, [width, height]);
+  picture = Buffer.from(data, 'base64');
+}
 
 const link = (id) => page.locator(`#${id} a.b64d-product`);
 const box = () => page.locator('.b64d-preview');
@@ -61,7 +75,7 @@ test.beforeAll(async () => {
       if (/999999/.test(url)) return route.fulfill({ status: 404, headers, contentType: 'application/xml', body: '<Error/>' });
       await new Promise((resolve) => { releaseSlow = resolve; });
     }
-    return route.fulfill({ status: 200, headers, contentType: 'image/png', body: PNG }).catch(() => {});
+    return route.fulfill({ status: 200, headers, contentType: 'image/png', body: picture }).catch(() => {});
   });
   const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
   popupUrl = `chrome-extension://${new URL(worker.url()).hostname}/src/popup/popup.html`;
@@ -73,6 +87,7 @@ test.afterAll(async () => {
 
 test.beforeEach(async () => {
   requests = [];
+  picture = PNG;
   page = await ctx.newPage();
   await page.goto(POST_URL);
   await expect(link('v-one')).toHaveCount(1);
@@ -187,33 +202,48 @@ test('키보드로 옮겨 와도 뜨고, Esc, 스크롤, 누르기, 링크가 �
   await expect(box()).toHaveCount(0);
 });
 
-test('팝업: 흐리게를 켜면 흐리게 뜨고, 미리보기를 끄면 받지 않으며, 품번 링크를 끄면 둘 다 막힌다', async () => {
+test('팝업: 흐리게와 흐림 정도를 고를 수 있고, 미리보기를 끄면 받지 않으며, 꺼진 설정에 딸린 것은 막힌다', async () => {
   const popup = await ctx.newPage();
   try {
     await popup.goto(popupUrl);
-    await popup.getByRole('tab', { name: 'DLsite' }).click();
-    await expect(popup.locator('#products .title')).toHaveText(['품번 링크', '미리보기 이미지', '미리보기 흐리게']);
+    await popup.getByRole('tab', { name: '작품' }).click();
+    await expect(popup.locator('#products .title')).toHaveText(['품번 링크', '미리보기 이미지', '원본 크기로 보기', '흐리게 보기', '흐림 정도']);
     const row = (title) => popup.locator('#products label.row', { hasText: title });
     const input = (title) => row(title).locator('input');
+    const level = popup.locator('#blur-level');
     await expect(row('미리보기 이미지').locator('.desc')).toHaveText('커서를 올리면 DLsite에서 대표 이미지를 받아 옵니다');
     await expect(input('미리보기 이미지')).toBeChecked();
-    await expect(input('미리보기 흐리게')).not.toBeChecked();
+    await expect(input('원본 크기로 보기')).not.toBeChecked();
+    await expect(input('흐리게 보기')).not.toBeChecked();
+    await expect(level).toBeDisabled();
+    await expect(level).toHaveValue('5');
+
+    /** 미리보기에 걸린 흐림(px) */
+    const blur = async () => {
+      await page.bringToFront();
+      await link('v-one').hover();
+      await expect(box()).toBeVisible();
+      await expect(box()).toHaveCSS('overflow', 'hidden');
+      const filter = await image().evaluate((img) => getComputedStyle(img).filter);
+      await away();
+      await popup.bringToFront();
+      return Number(filter.match(/^blur\((\d+)px\)$/)?.[1] ?? 0);
+    };
+    expect(await blur()).toBe(0);
+    await row('흐리게 보기').click();
+    await expect(level).toBeEnabled();
+    await expect.poll(blur).toBe(6); // 128px 이미지의 5%
+    await level.focus();
+    await popup.keyboard.press('End');
+    await expect(popup.locator('#blur-level-value')).toHaveText('10');
+    await expect.poll(blur).toBe(13);
+    await level.focus();
+    await popup.keyboard.press('Home');
+    await expect.poll(blur).toBe(1);
     await popup.screenshot({ path: test.info().outputPath('popup.png') });
 
-    await row('미리보기 흐리게').click();
-    await expect(input('미리보기 흐리게')).toBeChecked();
-    await page.bringToFront();
-    await link('v-one').hover();
-    await expect(box()).toBeVisible();
-    await expect(image()).toHaveCSS('filter', /^blur\(\d+px\)$/);
-    await expect(box()).toHaveCSS('overflow', 'hidden');
-    await page.screenshot({ path: test.info().outputPath('blur.png') });
-    await away();
-
-    await popup.bringToFront();
     await row('미리보기 이미지').click();
-    await expect(input('미리보기 이미지')).not.toBeChecked();
-    await expect(input('미리보기 흐리게')).toBeDisabled();
+    for (const title of ['원본 크기로 보기', '흐리게 보기', '흐림 정도']) await expect(input(title)).toBeDisabled();
     await page.bringToFront();
     requests = [];
     await link('v-two').hover();
@@ -223,12 +253,53 @@ test('팝업: 흐리게를 켜면 흐리게 뜨고, 미리보기를 끄면 받�
 
     await popup.bringToFront();
     await row('품번 링크').click();
-    await expect(input('미리보기 이미지')).toBeDisabled();
-    await expect(input('미리보기 흐리게')).toBeDisabled();
+    for (const title of ['미리보기 이미지', '원본 크기로 보기', '흐리게 보기', '흐림 정도']) await expect(input(title)).toBeDisabled();
     await expect(input('품번 링크')).toBeEnabled();
+    await popup.screenshot({ path: test.info().outputPath('popup-off.png') });
   } finally {
     await popup.evaluate(() => chrome.storage.sync.clear());
     await popup.close();
+  }
+});
+
+test('원본 크기로 보기: 기본은 320px까지 줄이고, 켜면 그대로 보이되 화면을 넘지 않으며 링크를 가리지 않는다', async () => {
+  const size = () => image().evaluate((img) => [img.offsetWidth, img.offsetHeight]);
+  await usePicture(560, 420);
+  await link('v-one').hover();
+  await expect(box()).toBeVisible();
+  expect(await size()).toEqual([320, 240]);
+  await away();
+  try {
+    await set({ productFullSize: true, productBlur: true });
+    await page.waitForTimeout(100);
+    await link('v-one').hover();
+    await expect(box()).toBeVisible();
+    expect(await size()).toEqual([560, 420]);
+    await expect(image()).toHaveCSS('filter', 'blur(28px)'); // 크게 보여도 같은 비율로 흐리다
+    await away();
+
+    // 위아래에 자리가 없으면 옆에 띄운다
+    await page.setViewportSize({ width: 1200, height: 500 });
+    await link('v-two').hover();
+    await expect(box()).toBeVisible();
+    const [a, b] = [await link('v-two').boundingBox(), await box().boundingBox()];
+    expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.y + b.height).toBeLessThanOrEqual(500);
+    await away();
+
+    // 화면보다 크면 비율을 지키며 줄인다
+    await page.setViewportSize({ width: 400, height: 300 });
+    await page.locator('#v-one').hover({ position: { x: 1, y: 1 } });
+    await link('v-one').hover();
+    await expect(box()).toBeVisible();
+    const small = await box().boundingBox();
+    expect(small.width).toBeLessThanOrEqual(400 - 16);
+    expect(small.height).toBeLessThanOrEqual(300 - 16);
+    const [w, h] = await size();
+    expect(w / h).toBeCloseTo(560 / 420, 1);
+  } finally {
+    await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.sync.clear());
   }
 });
 

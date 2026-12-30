@@ -9,6 +9,9 @@
   /** 새 글을 확인하는 주기로 고를 수 있는 값(초). 팝업의 목록(popup.html)과 같다. */
   const REFRESH_SECONDS = Object.freeze([5, 10, 30, 60, 180, 300]);
 
+  /** 미리보기 흐림 정도의 범위. 팝업의 막대(popup.html)와 같다. */
+  const BLUR_LEVELS = Object.freeze({ min: 1, max: 10 });
+
   const DEFAULTS = Object.freeze({
     /** 자동 디코딩 전체 켜기·끄기 */
     enabled: true,
@@ -34,8 +37,12 @@
     productLinks: true,
     /** 품번 링크에 커서를 올리면 DLsite 이미지 서버에서 대표 이미지를 받아 미리 보이기 */
     productPreview: true,
+    /** 미리보기 이미지를 줄이지 않고 원본 크기로 보이기 */
+    productFullSize: false,
     /** 미리보기 이미지를 흐리게 보이기 */
     productBlur: false,
+    /** 흐림 정도(BLUR_LEVELS) */
+    productBlurLevel: 5,
     /** 글 목록을 주기마다 확인해 새 글을 자동으로 보여 주기 */
     autoRefresh: true,
     /** 새 글을 확인하는 주기(초) */
@@ -53,6 +60,9 @@
     for (const k of BOOLEAN_KEYS) out[k] = typeof src[k] === 'boolean' ? src[k] : DEFAULTS[k];
     out.color = COLORS.includes(src.color) ? src.color : DEFAULTS.color;
     out.refreshSeconds = REFRESH_SECONDS.includes(src.refreshSeconds) ? src.refreshSeconds : DEFAULTS.refreshSeconds;
+    const level = src.productBlurLevel;
+    const validLevel = Number.isInteger(level) && level >= BLUR_LEVELS.min && level <= BLUR_LEVELS.max;
+    out.productBlurLevel = validLevel ? level : DEFAULTS.productBlurLevel;
     return out;
   }
 
@@ -83,7 +93,7 @@
     });
   }
 
-  const settings = { COLORS, REFRESH_SECONDS, DEFAULTS, normalize, load, save, onChange };
+  const settings = { COLORS, REFRESH_SECONDS, BLUR_LEVELS, DEFAULTS, normalize, load, save, onChange };
 
   if (typeof module === 'object' && module.exports) module.exports = settings;
   else root.B64D = Object.assign(root.B64D || {}, { settings });
