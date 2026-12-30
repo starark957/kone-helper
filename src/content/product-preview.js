@@ -4,14 +4,14 @@
 
   const { productCode } = root.B64D;
 
-  const LINK = 'a.b64d-product';
+  const LINK = 'a[data-b64d-product]'; // replacer.js가 단다
   const CLS = 'b64d-preview';
   /** 마우스가 스치기만 했을 때 이미지를 받지 않도록 기다리는 시간 */
   const DELAY_MS = 150;
   const GAP = 6;
   const MARGIN = 8;
   /** 흐림 정도 1마다, 이미지 너비에 대한 흐림의 비율. 크게 보여도 같은 정도로 흐려지게 한다. */
-  const BLUR_STEP = 0.01;
+  const BLUR_STEP = 0.003;
 
   let active = false;
   /** 흐림 정도. 0이면 흐리게 하지 않는다. */
@@ -74,7 +74,7 @@
   function load(link) {
     timer = 0;
     if (!active || current !== link || !link.isConnected) return;
-    const code = link.textContent.trim().toUpperCase();
+    const code = link.dataset.b64dProduct;
     const url = productCode.imageUrl(code);
     if (!url) return;
     const id = ++token;

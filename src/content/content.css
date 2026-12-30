@@ -10,7 +10,7 @@
 
 .b64d,
 .b64d-pop,
-.b64d-product {
+[data-b64d-site] {
   --b64d-hl: #2563eb;
   --b64d-text-fill: color-mix(in srgb, var(--b64d-hl) 20%, transparent);
   --b64d-text-fill-hover: color-mix(in srgb, var(--b64d-hl) 30%, transparent);
@@ -19,7 +19,7 @@
 
 :root.dark .b64d,
 :root.dark .b64d-pop,
-:root.dark .b64d-product {
+:root.dark [data-b64d-site] {
   --b64d-hl: #60a5fa;
   --b64d-text-fill: color-mix(in srgb, var(--b64d-hl) 40%, transparent);
   --b64d-text-fill-hover: color-mix(in srgb, var(--b64d-hl) 55%, transparent);
@@ -49,16 +49,16 @@
  * 강조 색상 설정: content.js가 <html data-b64d-color="…">를 붙인다. 파랑(blue)은 위의 기본값.
  * 강조색(--b64d-hl)과 칩 글자색만 바꾸고, 칩 배경은 강조색을 섞어 만든다. 다크 모드 쪽이 선택자가 더 구체적이라 이긴다.
  */
-:root[data-b64d-color='green'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #16a34a; --b64d-text-color: #14532d; }
-:root.dark[data-b64d-color='green'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #4ade80; --b64d-text-color: #effdf4; }
-:root[data-b64d-color='purple'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #7c3aed; --b64d-text-color: #4c1d95; }
-:root.dark[data-b64d-color='purple'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #a78bfa; --b64d-text-color: #f5f3ff; }
-:root[data-b64d-color='orange'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #ea580c; --b64d-text-color: #7c2d12; }
-:root.dark[data-b64d-color='orange'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #fb923c; --b64d-text-color: #fff7ed; }
-:root[data-b64d-color='pink'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #db2777; --b64d-text-color: #831843; }
-:root.dark[data-b64d-color='pink'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #f472b6; --b64d-text-color: #fdf2f8; }
-:root[data-b64d-color='gray'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #64748b; --b64d-text-color: #1e293b; }
-:root.dark[data-b64d-color='gray'] :is(.b64d, .b64d-pop, .b64d-product) { --b64d-hl: #94a3b8; --b64d-text-color: #f1f5f9; }
+:root[data-b64d-color='green'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #16a34a; --b64d-text-color: #14532d; }
+:root.dark[data-b64d-color='green'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #4ade80; --b64d-text-color: #effdf4; }
+:root[data-b64d-color='purple'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #7c3aed; --b64d-text-color: #4c1d95; }
+:root.dark[data-b64d-color='purple'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #a78bfa; --b64d-text-color: #f5f3ff; }
+:root[data-b64d-color='orange'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #ea580c; --b64d-text-color: #7c2d12; }
+:root.dark[data-b64d-color='orange'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #fb923c; --b64d-text-color: #fff7ed; }
+:root[data-b64d-color='pink'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #db2777; --b64d-text-color: #831843; }
+:root.dark[data-b64d-color='pink'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #f472b6; --b64d-text-color: #fdf2f8; }
+:root[data-b64d-color='gray'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #64748b; --b64d-text-color: #1e293b; }
+:root.dark[data-b64d-color='gray'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #94a3b8; --b64d-text-color: #f1f5f9; }
 
 .b64d [hidden] {
   display: none !important;
@@ -525,9 +525,9 @@ span[data-b64d-memo]::after {
 /*
  * 품번 링크(replacer.js): 사이트 이름표와 품번을 테두리로 묶은 칩. 배경을 채운 Base64 칩과 구분된다.
  * 이름표는 CSS로만 붙여서, 글을 복사할 때 섞이지 않는다.
- * 코네 본문의 링크 스타일에 덮이지 않도록 클래스를 두 번 써서 우선순위를 높인다.
+ * 코네 본문의 링크 스타일에 덮이지 않도록 속성을 두 번 써서 우선순위를 높인다.
  */
-a.b64d-product.b64d-product {
+a[data-b64d-site][data-b64d-site] {
   padding: 0.1em 0.35em 0.1em 0.2em;
   border: 1px solid color-mix(in srgb, var(--b64d-hl) 55%, transparent);
   border-radius: 4px;
@@ -539,7 +539,7 @@ a.b64d-product.b64d-product {
   transition: background-color 0.15s;
 }
 
-a.b64d-product.b64d-product::before {
+a[data-b64d-site][data-b64d-site]::before {
   display: inline-block;
   margin-right: 0.45em;
   padding: 0 0.4em;
@@ -553,11 +553,11 @@ a.b64d-product.b64d-product::before {
   vertical-align: 0.12em;
 }
 
-a.b64d-product.b64d-product:hover {
+a[data-b64d-site][data-b64d-site]:hover {
   background: color-mix(in srgb, var(--b64d-hl) 15%, transparent);
 }
 
-a.b64d-product.b64d-product:focus-visible {
+a[data-b64d-site][data-b64d-site]:focus-visible {
   outline: 2px solid var(--b64d-hl);
   outline-offset: 2px;
 }
