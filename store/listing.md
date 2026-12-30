@@ -47,7 +47,7 @@
 
 소스 코드: https://github.com/starark957/kone-helper
 
-코네와 관계없는 비공식 확장 프로그램입니다. 예전 이름은 '코네 Base64 디코더'입니다.
+코네와 관계없는 비공식 확장 프로그램입니다.
 ```
 
 **카테고리**: 생산성 → 도구 (Productivity → Tools)
