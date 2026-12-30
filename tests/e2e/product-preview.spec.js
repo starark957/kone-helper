@@ -214,21 +214,23 @@ test('키보드로 옮겨 와도 뜨고, Esc, 스크롤, 누르기, 링크가 �
   await expect(box()).toHaveCount(0);
 });
 
-test('팝업: 흐리게와 흐림 정도를 고를 수 있고, 미리보기를 끄면 받지 않으며, 꺼진 설정에 딸린 것은 막힌다', async () => {
+test('팝업: 미리보기의 크기와 흐림을 고르고, 끄면 이미지를 받지 않으며, 꺼진 설정에 딸린 것은 막힌다', async () => {
   const popup = await ctx.newPage();
+  const stored = () => popup.evaluate(() => chrome.storage.sync.get(null));
   try {
     await popup.goto(popupUrl);
-    await popup.getByRole('tab', { name: '작품' }).click();
-    await expect(popup.locator('#products .title')).toHaveText(['품번 링크', '미리보기 이미지', '원본 크기로 보기', '흐리게 보기', '흐림 정도']);
-    const row = (title) => popup.locator('#products label.row', { hasText: title });
-    const input = (title) => row(title).locator('input');
+    await popup.getByRole('tab', { name: '편의·화면' }).click();
+    await expect(popup.locator('#products .title')).toHaveText(['품번 링크', '미리보기', '흐림']);
+    await expect(popup.locator('#preview label')).toHaveText(['끔', '작게', '원본 크기']);
+    await expect(popup.locator('#preview-desc')).toHaveText('커서를 올리면 DLsite에서 대표 이미지를 받아 옵니다');
+    const size = (name) => popup.locator('#preview label', { hasText: name });
+    const picked = (name) => expect(size(name).locator('input')).toBeChecked();
     const level = popup.locator('#blur-level');
-    await expect(row('미리보기 이미지').locator('.desc')).toHaveText('커서를 올리면 DLsite에서 대표 이미지를 받아 옵니다');
-    await expect(input('미리보기 이미지')).toBeChecked();
-    await expect(input('원본 크기로 보기')).not.toBeChecked();
-    await expect(input('흐리게 보기')).not.toBeChecked();
-    await expect(level).toBeDisabled();
-    await expect(level).toHaveValue('5');
+    const shown = popup.locator('#blur-level-value');
+    await picked('작게');
+    await expect(level).toHaveValue('0');
+    await expect(level).toHaveAttribute('aria-valuetext', '끔');
+    await expect(shown).toHaveText('끔');
 
     /** 미리보기에 걸린 흐림(px) */
     const blur = async () => {
@@ -242,20 +244,28 @@ test('팝업: 흐리게와 흐림 정도를 고를 수 있고, 미리보기를 �
       return Number(filter.match(/^blur\((\d+)px\)$/)?.[1] ?? 0);
     };
     expect(await blur()).toBe(0);
-    await row('흐리게 보기').click();
-    await expect(level).toBeEnabled();
-    await expect.poll(blur).toBe(2); // 128px 이미지의 1.5%
     await level.focus();
     await popup.keyboard.press('End');
-    await expect(popup.locator('#blur-level-value')).toHaveText('10');
-    await expect.poll(blur).toBe(4);
+    await expect(shown).toHaveText('10');
+    await expect.poll(blur).toBe(4); // 128px 이미지의 3%
     await level.focus();
-    await popup.keyboard.press('Home');
-    await expect.poll(blur).toBe(1);
+    await popup.keyboard.press('PageDown');
+    await popup.keyboard.press('ArrowLeft');
+    await expect(level).toHaveAttribute('aria-valuetext', await shown.textContent());
+    const last = Number(await level.inputValue());
+    expect(last).toBeGreaterThan(0);
+    await expect.poll(stored).toEqual({ productBlur: true, productBlurLevel: last });
     await popup.screenshot({ path: test.info().outputPath('popup.png') });
+    // 맨 왼쪽은 끔이고, 고른 정도는 남긴다
+    await popup.keyboard.press('Home');
+    await expect(shown).toHaveText('끔');
+    await expect.poll(stored).toEqual({ productBlur: false, productBlurLevel: last });
+    await expect.poll(blur).toBe(0);
 
-    await row('미리보기 이미지').click();
-    for (const title of ['원본 크기로 보기', '흐리게 보기', '흐림 정도']) await expect(input(title)).toBeDisabled();
+    await size('원본 크기').click();
+    await expect.poll(async () => (await stored()).productFullSize).toBe(true);
+    await size('끔').click();
+    await expect(level).toBeDisabled();
     await page.bringToFront();
     requests = [];
     await link('v-two').hover();
@@ -265,12 +275,15 @@ test('팝업: 흐리게와 흐림 정도를 고를 수 있고, 미리보기를 �
 
     // 미리보기가 켜진 채로 품번 링크만 꺼도 딸린 것이 모두 막힌다
     await popup.bringToFront();
-    await row('미리보기 이미지').click();
-    await expect(input('원본 크기로 보기')).toBeEnabled();
-    await row('품번 링크').click();
-    await expect(input('미리보기 이미지')).toBeChecked();
-    for (const title of ['미리보기 이미지', '원본 크기로 보기', '흐리게 보기', '흐림 정도']) await expect(input(title)).toBeDisabled();
-    await expect(input('품번 링크')).toBeEnabled();
+    await size('작게').click();
+    await expect(level).toBeEnabled();
+    await expect.poll(async () => (await stored()).productFullSize).toBe(false);
+    const links = popup.locator('input[data-key="productLinks"]');
+    await links.click();
+    await expect(level).toBeDisabled();
+    for (const input of await popup.locator('#preview input').all()) await expect(input).toBeDisabled();
+    await picked('작게');
+    await expect(links).toBeEnabled();
     await popup.screenshot({ path: test.info().outputPath('popup-off.png') });
   } finally {
     await popup.evaluate(() => chrome.storage.sync.clear());

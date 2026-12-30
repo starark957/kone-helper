@@ -253,10 +253,10 @@ test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계�
   await settle();
 
   await popup.bringToFront();
-  await popup.locator('#tab-refresh').click();
-  const auto = popup.locator('input[data-key="autoRefresh"]');
+  await popup.locator('#tab-general').click();
+  const interval = (name) => popup.locator('#refresh-seconds label', { hasText: name });
   const show = popup.locator('input[data-key="refreshIndicator"]');
-  await expect(auto).toBeChecked();
+  await expect(interval('10초').locator('input')).toBeChecked();
   await expect(show).toBeChecked();
   await show.click();
   await expect(indicator()).toHaveCount(0);
@@ -265,7 +265,7 @@ test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계�
 
   await show.click();
   await expect(indicator()).toHaveCount(1);
-  await auto.click();
+  await interval('끔').click();
   await expect(show).toBeDisabled();
   await expect(indicator()).toHaveCount(0);
   await expect(page.locator(LINE)).toHaveCount(0);
@@ -275,7 +275,8 @@ test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계�
   await page.waitForTimeout(SOME_ROUNDS_MS);
   expect(server.requests).toBe(requests);
 
-  await auto.click();
+  await interval('10초').click();
+  await expect(show).toBeEnabled();
   await expect.poll(items).toContain(id(16));
 });
 
@@ -284,11 +285,11 @@ test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인�
   await settle();
   await popup.bringToFront();
   await popup.reload();
-  await popup.locator('#tab-refresh').click();
-  const seconds = popup.locator('#refresh-seconds');
-  await expect(seconds).toHaveValue('10');
+  await popup.locator('#tab-general').click();
+  const interval = (name) => popup.locator('#refresh-seconds label', { hasText: name });
+  await expect(interval('10초').locator('input')).toBeChecked();
 
-  await seconds.selectOption('5분'); // 줄인 시간으로 12초
+  await interval('5분').click(); // 줄인 시간으로 12초
   await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 300 });
   await page.waitForTimeout(INTERVAL_MS);
   const requests = server.requests;
@@ -296,17 +297,18 @@ test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인�
   await page.waitForTimeout(SOME_ROUNDS_MS);
   expect(server.requests).toBe(requests);
 
-  await seconds.selectOption('5초');
+  await interval('5초').click();
   await expect.poll(line, { timeout: 3000 }).toEqual([[id(14), 'above']]);
   const from = server.requests;
   await page.waitForTimeout(INTERVAL_MS * 5);
   expect(server.requests - from).toBeGreaterThan(5); // 10초라면 많아야 5번
 
   await popup.reload();
-  await expect(seconds).toHaveValue('5');
-  await popup.locator('#tab-refresh').click();
-  await popup.locator('input[data-key="autoRefresh"]').click();
-  await expect(seconds).toBeDisabled();
+  await expect(interval('5초').locator('input')).toBeChecked();
+  await popup.locator('#tab-general').click();
+  await interval('끔').click();
+  // 꺼도 고른 주기는 남긴다
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get(['autoRefresh', 'refreshSeconds']))).toEqual({ autoRefresh: false, refreshSeconds: 5 });
 });
 
 test('자동 디코딩을 꺼도 새로고침은 동작한다', async () => {

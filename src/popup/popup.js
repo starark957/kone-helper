@@ -9,10 +9,13 @@
   const blurLevel = document.getElementById('blur-level');
   const blurLevelValue = document.getElementById('blur-level-value');
   const refreshOptions = document.getElementById('refresh-options');
-  const refreshSeconds = document.getElementById('refresh-seconds');
   /** 켜기·끄기 옵션: data-key가 설정 이름 */
   const switches = [...document.querySelectorAll('input[data-key]')];
-  const colors = [...document.querySelectorAll('input[name="color"]')];
+  /** 하나만 고르는 옵션 */
+  const radios = (name) => [...document.querySelectorAll(`input[name="${name}"]`)];
+  const colors = radios('color');
+  const previews = radios('preview');
+  const refreshes = radios('refresh');
 
   const tabs = [...document.querySelectorAll('[role="tab"]')];
 
@@ -41,18 +44,29 @@
     showTab(tabs.find((t) => `#${t.getAttribute('aria-controls')}` === root.location.hash) ?? tabs[0]);
   }
 
+  function check(inputs, value) {
+    for (const input of inputs) input.checked = input.value === value;
+  }
+
+  /** 흐림 막대의 맨 왼쪽(0)은 끔이다. 화면 낭독기도 숫자 대신 그렇게 읽게 한다. */
+  function renderBlurLevel() {
+    const text = blurLevel.value === '0' ? '끔' : blurLevel.value;
+    blurLevelValue.textContent = text;
+    blurLevel.setAttribute('aria-valuetext', text);
+  }
+
   function render(s) {
     enabled.checked = s.enabled;
     options.disabled = !s.enabled; // 꺼져 있으면 나머지 옵션은 흐리게 막는다
     productOptions.disabled = !s.productLinks;
     previewOptions.disabled = !s.productPreview;
-    blurLevel.disabled = !s.productBlur;
-    blurLevel.value = String(s.productBlurLevel);
-    blurLevelValue.textContent = blurLevel.value;
+    blurLevel.value = String(s.productBlur ? s.productBlurLevel : 0);
+    renderBlurLevel();
     refreshOptions.disabled = !s.autoRefresh;
-    refreshSeconds.value = String(s.refreshSeconds);
     for (const input of switches) input.checked = s[input.dataset.key];
-    for (const input of colors) input.checked = input.value === s.color;
+    check(colors, s.color);
+    check(previews, !s.productPreview ? 'off' : s.productFullSize ? 'full' : 'small');
+    check(refreshes, String(s.autoRefresh ? s.refreshSeconds : 0));
   }
 
   /** 저장된 목록. 검색어가 바뀌면 다시 읽지 않고 이것으로 그린다. */
@@ -81,6 +95,8 @@
     empty.hidden = list.length > 0;
     empty.textContent = all.length > 0 ? '검색 결과가 없습니다' : EMPTY_TEXT[name];
     ul.hidden = list.length === 0;
+    const focused = [...ul.querySelectorAll('button')].indexOf(document.activeElement);
+    const focusedKey = document.activeElement?.dataset.user;
     ul.classList.toggle('is-short', list.length <= 3);
     ul.replaceChildren(
       ...list.map((user) => {
@@ -94,6 +110,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = action;
+        btn.dataset.user = user.key;
         btn.setAttribute('aria-label', `${label} ${action}`);
         btn.addEventListener('click', () => trySave(() => remove(user.key)));
         const li = document.createElement('li');
@@ -107,6 +124,11 @@
         return li;
       }),
     );
+    if (focused < 0) return;
+    // 다시 그리면 초점이 사라지므로 돌려준다. 지운 줄이면 그 자리에 온 줄, 남은 줄이 없으면 탭으로 옮긴다.
+    const buttons = [...ul.querySelectorAll('button')];
+    const next = buttons.find((b) => b.dataset.user === focusedKey) ?? buttons[Math.min(focused, buttons.length - 1)];
+    (next ?? tabs.find((t) => t.tabIndex === 0)).focus();
   }
 
   function renderLists() {
@@ -206,7 +228,7 @@
     saving++;
     await trySave(() => settings.save(patch));
     saving--;
-    renderSaved(await settings.load()); // 저장하지 못했으면 스위치가 원래대로 돌아간다
+    renderSaved(await settings.load()); // 저장하지 못했으면 화면이 원래대로 돌아간다
   }
 
   function installSettings() {
@@ -214,17 +236,23 @@
     for (const input of switches) {
       input.addEventListener('change', () => saveSettings({ [input.dataset.key]: input.checked }));
     }
-    blurLevel.addEventListener('input', () => {
-      blurLevelValue.textContent = blurLevel.value;
-    });
+    blurLevel.addEventListener('input', renderBlurLevel);
     // 저장은 막대를 놓을 때 한 번만 한다(동기화 저장소는 쓰는 횟수에 제한이 있다)
-    blurLevel.addEventListener('change', () => saveSettings({ productBlurLevel: Number(blurLevel.value) }));
-    refreshSeconds.addEventListener('change', () => saveSettings({ refreshSeconds: Number(refreshSeconds.value) }));
-    for (const input of colors) {
-      input.addEventListener('change', () => {
-        if (input.checked) saveSettings({ color: input.value });
-      });
-    }
+    blurLevel.addEventListener('change', () => {
+      const level = Number(blurLevel.value);
+      saveSettings(level === 0 ? { productBlur: false } : { productBlur: true, productBlurLevel: level });
+    });
+    /** 고른 값을 설정으로 바꿔 저장한다. */
+    const onPick = (inputs, toPatch) => {
+      for (const input of inputs) {
+        input.addEventListener('change', () => {
+          if (input.checked) saveSettings(toPatch(input.value));
+        });
+      }
+    };
+    onPick(colors, (color) => ({ color }));
+    onPick(previews, (size) => (size === 'off' ? { productPreview: false } : { productPreview: true, productFullSize: size === 'full' }));
+    onPick(refreshes, (seconds) => (seconds === '0' ? { autoRefresh: false } : { autoRefresh: true, refreshSeconds: Number(seconds) }));
     settings.onChange(renderSaved); // 다른 창이나 다른 기기에서 바꿨을 때
   }
 

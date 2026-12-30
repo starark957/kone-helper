@@ -119,11 +119,11 @@ test('글 목록과 게시물 옆이 아닌 칸은 숨기지 않는다', async (
   await expect(page.locator('#other')).toBeVisible();
 });
 
-test('팝업의 화면 탭에서 켜고 끈다', async () => {
+test('팝업의 편의·화면 탭에서 켜고 끈다', async () => {
   const popup = await ctx.newPage();
   try {
     await popup.goto(popupUrl);
-    await popup.getByRole('tab', { name: '화면' }).click();
+    await popup.getByRole('tab', { name: '편의·화면' }).click();
     const rows = popup.locator('#layout label.row');
     await expect(rows.locator('.title')).toHaveText(['넓게 보기', '서브 정보 숨기기']);
     await expect(rows.locator('.desc')).toHaveText(['코네의 너비 제한을 풀어 창에 꽉 채웁니다', '오른쪽의 서브 소개와 규칙을 숨깁니다']);
