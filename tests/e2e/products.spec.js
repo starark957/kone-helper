@@ -166,6 +166,32 @@ test('팝업에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼
   }
 });
 
+test('앞에 사이트 이름표가 붙지만 복사한 글에는 섞이지 않고, 색은 강조 색상을 따른다', async () => {
+  const label = () => link('#r-plain').evaluate((a) => {
+    const before = getComputedStyle(a, '::before');
+    return { content: before.content, background: before.backgroundColor, border: getComputedStyle(a).borderTopColor };
+  });
+  const blue = await label();
+  expect(blue.content).toBe('"DLsite"');
+  await expect(link('#r-plain')).toHaveCSS('text-decoration-line', 'none');
+  const copied = await page.locator('#r-plain').evaluate((p) => {
+    getSelection().selectAllChildren(p);
+    return getSelection().toString();
+  });
+  expect(copied).toBe('추천작 RJ01235295 입니다');
+
+  const worker = ctx.serviceWorkers()[0];
+  try {
+    await worker.evaluate(() => chrome.storage.sync.set({ color: 'pink' }));
+    await expect(page.locator('html')).toHaveAttribute('data-b64d-color', 'pink');
+    const pink = await label();
+    expect(pink.background).not.toBe(blue.background);
+    expect(pink.border).not.toBe(blue.border);
+  } finally {
+    await worker.evaluate(() => chrome.storage.sync.clear());
+  }
+});
+
 for (const theme of ['light', 'dark']) {
   test(`화면 확인용 사진 (${theme})`, async () => {
     await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), theme === 'dark');
