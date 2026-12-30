@@ -95,12 +95,28 @@ test('넓게 보기는 위쪽 막대와 본문의 너비 제한만 풀고, 서�
   expect(await width('post-list')).toBe(1280);
 });
 
-test('켜 두면 하이드레이션을 기다리지 않고 처음부터 넓게 보이고, 자동 디코딩을 꺼도 그대로다', async () => {
-  await store({ wideLayout: true, hideSubInfo: true, enabled: false });
+test('켜 두면 하이드레이션을 기다리지 않고 처음부터 넓게 보인다', async () => {
+  await store({ wideLayout: true, hideSubInfo: true });
   hydrated = false;
   await page.goto(LIST_URL);
   await expect.poll(() => width('post-list'), { timeout: 1000 }).toBe(1900 - 256);
   await expect(page.locator('html')).not.toHaveAttribute('data-b64d', /./); // content.js는 아직 시작하지 않았다
+});
+
+test('자동 디코딩을 꺼도 그대로다', async () => {
+  await store({ wideLayout: true, hideSubInfo: true, enabled: false });
+  await expect(page.locator('html')).toHaveAttribute('data-b64d', 'off'); // content.js가 끈 설정까지 적용했다
+  expect(await width('post-list')).toBe(1900 - 256);
+  await expect(page.locator('#side')).toBeHidden();
+});
+
+test('글 목록과 게시물 옆이 아닌 칸은 숨기지 않는다', async () => {
+  await page.locator('#feed').evaluate((el) => {
+    el.innerHTML = '<div class="flex gap-4"><div id="other" class="hidden w-64 shrink-0 lg:block">설정 메뉴</div><div>설정</div></div>';
+  });
+  await store({ hideSubInfo: true });
+  await expect(page.locator('#side')).toBeHidden();
+  await expect(page.locator('#other')).toBeVisible();
 });
 
 test('팝업의 화면 탭에서 켜고 끈다', async () => {

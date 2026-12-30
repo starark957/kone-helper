@@ -868,7 +868,7 @@ a.b64d-product.b64d-product:focus-visible {
   max-width: none !important;
 }
 
-:root[data-b64d-no-side] #main .flex.gap-4 > .hidden.w-64.shrink-0 {
+:root[data-b64d-no-side] #main .flex.gap-4 > :has(#post-list, #post-article) ~ .hidden.w-64.shrink-0 {
   display: none !important;
 }
 

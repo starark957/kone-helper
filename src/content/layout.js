@@ -11,6 +11,6 @@
     html.toggleAttribute('data-b64d-no-side', s.hideSubInfo);
   }
 
+  settings.onChange(apply); // 읽는 동안 바뀐 것도 놓치지 않게 먼저 단다
   settings.load().then(apply);
-  settings.onChange(apply);
 })(globalThis);
