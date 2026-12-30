@@ -362,6 +362,18 @@ input[type='checkbox'] {
   flex: none;
 }
 
+/*
+ * 줄이는 양은 원래 높이에 비례해서, 한쪽이 아주 길면 네댓 명인 쪽이 없어질 만큼 줄어든다.
+ * 제목, '흔적 없이 숨기기', 목록 두세 줄이 들어갈 높이는 남긴다.
+ */
+#users .group:has(#memos:not([hidden], .is-short)) {
+  min-height: 134px;
+}
+
+#users .group:has(#blocked:not([hidden], .is-short)) {
+  min-height: 184px;
+}
+
 /* 비었거나 두세 명뿐인 목록은 다른 목록이 길어도 줄이지 않는다 */
 #users .group:has(.is-short),
 #users .backup {

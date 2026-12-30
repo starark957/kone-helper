@@ -1229,6 +1229,37 @@ test.describe('사용자 차단·메모', () => {
     expect((await size())[1]).toBeLessThanOrEqual(600);
   });
 
+  test('팝업: 두 목록의 길이가 많이 달라도 짧은 쪽이 찌그러지지 않는다', async () => {
+    for (const [memos, blocks] of [[60, 4], [4, 60], [60, 2]]) {
+      await popup.evaluate(async ([m, b]) => {
+        await chrome.storage.sync.clear();
+        const items = {};
+        for (let i = 0; i < m; i++) items[`memo:fake_${i}`] = { at: i, nick: `가짜${i}`, text: '메모' };
+        for (let i = 0; i < b; i++) items[`block:fake_${i}`] = { at: i, nick: `가짜${i}` };
+        await chrome.storage.sync.set(items);
+      }, [memos, blocks]);
+      await expect(popup.locator('#memos li')).toHaveCount(memos);
+      await expect(popup.locator('#blocked li')).toHaveCount(blocks);
+      expect(await popup.evaluate(() => document.body.offsetHeight)).toBe(600);
+      for (const name of ['memos', 'blocked']) expect((await popup.locator(`#${name}`).boundingBox()).height).toBeGreaterThan(60); // 두 줄은 보인다
+      // 묶음의 내용이 묶음 밖으로 넘쳐 아래 묶음과 겹치지 않는다
+      for (const group of await popup.locator('#users .group').all()) {
+        const [visible, all] = await group.evaluate((el) => [el.clientHeight, el.scrollHeight]);
+        expect(all).toBeLessThanOrEqual(visible);
+      }
+    }
+    // 한 명뿐이면 빈자리를 남기지 않는다
+    await popup.evaluate(async () => {
+      await chrome.storage.sync.clear();
+      await chrome.storage.sync.set({ 'memo:fake_1': { at: 1, nick: '가짜1', text: '메모' } });
+    });
+    await expect(popup.locator('#memos li')).toHaveCount(1);
+    expect((await popup.locator('#users .group').first().boundingBox()).height).toBeLessThan(100);
+    const level = popup.locator('#blur-level');
+    await openTab('general');
+    await expect(level).toHaveAccessibleName('흐림'); // 값(끔)이 이름에 섞이지 않는다
+  });
+
   test('검색: 닉네임, 사용자 ID, 메모로 찾고, 찾은 줄에서 바로 지울 수 있다', async () => {
     const search = popup.locator('#search');
     const titles = (name) => popup.locator(`#${name} li .title`);

@@ -9,7 +9,7 @@
   /** 새 글을 확인하는 주기로 고를 수 있는 값(초). 팝업의 목록(popup.html)과 같다. */
   const REFRESH_SECONDS = Object.freeze([5, 10, 30, 60, 180, 300]);
 
-  /** 미리보기 흐림 정도의 범위. 팝업의 막대(popup.html)와 같다. */
+  /** 미리보기 흐림 정도의 범위. 팝업의 막대(popup.html)는 여기에 끔(0)을 더한 것이다. */
   const BLUR_LEVELS = Object.freeze({ min: 1, max: 10 });
 
   const DEFAULTS = Object.freeze({
