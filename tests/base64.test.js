@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AREA, MAX_DEPTH, isCandidate, tryDecode, decodeDeep, findMatches, findJoined, isHttpUrl, splitLinks } = require('../src/lib/base64.js');
+const { AREA, MAX_DEPTH, isCandidate, tryDecode, decodeDeep, findMatches, findJoined, isHttpUrl, isOneLink, splitLinks } = require('../src/lib/base64.js');
 
 const enc = (s) => Buffer.from(s, 'utf8').toString('base64');
 const encUrl = (s) => Buffer.from(s, 'utf8').toString('base64url');
@@ -117,6 +117,22 @@ test.describe('바꿔야 하는 문자열', () => {
     assert.equal(m.text, 'FooMakerHD');
     assert.equal(only('[MMD/Rm9vTWFrZXJIRA==]', AREA.title).text, 'FooMakerHD');
     assert.equal(only(`후타/${enc('안녕하세요')}/번역`).text, '안녕하세요');
+  });
+
+  test('앞뒤에 붙은 -, _, +와 한글 뒤의 =는 Base64로 보지 않는다', () => {
+    const url = 'https://kio.ac/c/abcdEFGH1234ijklMNOP56';
+    for (const original of [url, '안녕하세요', `${url}7`]) {
+      const token = enc(original);
+      const bare = token.replace(/=+$/, '');
+      for (const text of [`-${token}`, `링크-${token}`, `링크_${token}`, `--${token}--`, `+${token}`, `링크=${token}`, `${token}-비번`, `-${bare}-`, `링크=-${token}`]) {
+        const m = only(text);
+        assert.equal(m.text, original, text);
+        assert.equal(text.slice(m.start, m.end), m.original);
+        assert.equal(m.original.replace(/=+$/, ''), bare, text);
+      }
+    }
+    // URL-safe Base64의 글자인 -, _는 떼지 않는다
+    assert.equal(only(encUrl('>>>안녕하세요???')).text, '>>>안녕하세요???');
   });
 
   test('/로 붙은 태그 뒤의 Base64 안에 /가 있어도 잘리지 않는다', () => {
@@ -317,6 +333,19 @@ test.describe('그대로 둬야 하는 문자열', () => {
       'https://example.com/Rm9vTWFrZXJIRA==', 'https://example.com/a/Rm9vTWFrZXJIRA', 'example.com/Rm9vTWFrZXJIRA==',
       'www.example.com/Rm9vTWFrZXJIRA==', 'https://e.com/?q=YWJj==/x',
     ]) none(s);
+  });
+  test('주소의 ?, &, #, ! 뒤에 있는 Base64 모양은 주소의 일부다', () => {
+    const token = enc('https://other.example/');
+    for (const s of [
+      `https://example.com/view?${token}`, `https://example.com/view?a=1&${token}`, `링크 https://example.com/doc#${enc('Section')} 참고`,
+      `https://example.com/view?u=${token}`, `https://example.com/?검색=${token}`, 'https://mega.nz/#!SGVsbG8h!abc', `https://example.com/doc#-${token}`,
+    ]) none(s);
+  });
+  test('-, _, = 뒤의 일반 낱말', () => {
+    for (const s of ['-HelloWorld', '코네-Season12', '이름=userName', '공격력=Test', '_KoneDecoder_', '----------', 'ATK=-5', 'Test=-1', '코드=RJ071591']) {
+      none(s);
+      none(s, AREA.title);
+    }
   });
   test('긴 Base64 덩어리를 /로 나눈 패딩 없는 짧은 조각은 보지 않는다', () => {
     for (const s of [
@@ -682,6 +711,28 @@ test.describe('줄바꿈된 Base64의 마지막 줄 판정과 긴 주소', () =>
     }
   });
 
+  test('줄바꿈된 Base64 바로 앞줄에 너비가 다른 Base64가 있으면 따로 푼다', () => {
+    const URL51 = `${URL48}Yz0`;
+    const wrapped = wrap(enc('두 줄로 나뉘는 조금 짧은 문장입니다. 이 정도 길이는 흔합니다.'), 76);
+    const lead = enc(URL51);
+    assert.equal(lead.length, 68);
+    for (const text of [`${lead}\n${wrapped}`, `${lead}\r\n  ${wrapped}\nPW: 1234`, `${lead}\n${lead}\n${wrapped}`]) {
+      const ms = findMatches(text);
+      assert.deepEqual(ms.map((m) => m.text).filter((x) => x !== URL51), ['두 줄로 나뉘는 조금 짧은 문장입니다. 이 정도 길이는 흔합니다.'], text);
+      assert.equal(ms[0].text, URL51);
+      for (const m of ms) assert.equal(text.slice(m.start, m.end), m.original);
+    }
+    assert.deepEqual(findJoined([lead, ...wrapped.split('\n')]).map((m) => m.original), [wrapped]);
+  });
+
+  test('줄바꿈된 긴 주소 다음 줄에 따로 쓴 Base64가 있어도 주소가 잘리지 않는다', () => {
+    const long = `https://files.example/${'abcdefghi/'.repeat(9)}wx`;
+    assert.equal(enc(long).length, 152);
+    for (const next of ['1234', 'https://mirror.example', 'password1']) {
+      assert.deepEqual(texts(`${wrap(enc(long), 76)}\n${enc(next)}`), [long, next], next);
+    }
+  });
+
   test('줄바꿈된 영문의 짧은 마지막 줄은 계속 잇는다', () => {
     // 마지막 줄 4자(3바이트)는 혼자서는 풀리지 않지만 실제 인코더가 만든 모양이다
     const text = `${'Plain English text that is wrapped by the base64 tool ok '.slice(0, 57)}end`;
@@ -719,5 +770,17 @@ test('splitLinks: 글에 섞인 주소만 나누고, 이어 붙이면 원래 글
     const parts = splitLinks(text);
     assert.equal(parts.map((p) => p.text).join(''), text);
     assert.deepEqual(parts.filter((p) => p.link).map((p) => p.text), urls, text);
+  }
+});
+
+test('isOneLink: 글 전체가 주소 하나일 때만 참이다', () => {
+  for (const text of ['https://a.example/1', ' https://a.example/1\n', 'HTTP://a.example', 'https://a.example/w/한글문서', 'https://a.example/w/A_(b)', 'https://mega.nz/file/AbCdEfGh#a-b_c-']) {
+    assert.equal(isOneLink(text), true, text);
+  }
+  for (const text of [
+    'https://a.example/1비번1234', 'https://a.example/1,https://b.example/2', 'https://a.example/1|pw1234', 'https://a.example/1.', 'https://a.example/1)',
+    'https://a.example/1 PW', '주소 https://a.example/1', 'javascript:alert(1)', '',
+  ]) {
+    assert.equal(isOneLink(text), false, text);
   }
 });

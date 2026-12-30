@@ -6,10 +6,12 @@
   /**
    * 앞뒤가 Base64 문자가 아닌 덩어리. `Qw==`처럼 패딩 앞이 2자뿐인 경우도 잡도록 본체는 2자부터 받고,
    * 패딩을 포함한 전체 길이 기준(영역별 최소 길이)은 isCandidate에서 본다.
-   * 패딩 바로 뒤의 `/`는 구분자로 본다(`UmFk...==/후타`, `Qw==/Mg==`). 뒤쪽 덩어리는 `/`부터 잡히고
-   * findMatches에서 `/`로 나눠 다시 본다.
+   * 패딩 바로 뒤의 `/`, `-`, `_`, `+`는 구분자로 본다(`UmFk...==/후타`, `Qw==/Mg==`, `UmFk...==-비번`). 뒤쪽 덩어리는
+   * 그 구분자부터 잡히고 findMatches에서 떼거나 나눠 다시 본다.
+   * `=` 뒤의 덩어리는 주소나 수식의 값(`?u=...`, `HP=100`)일 때가 많아 보지 않지만, 한글 등에 붙은 `=`는 구분자다(`링크=UmFk...`).
    */
-  const CANDIDATE = /(?:(?<![A-Za-z0-9+/=_-])|(?<==)(?=\/))[A-Za-z0-9+/_-]{2,}(?:={1,2}(?=\/)|={0,2}(?![A-Za-z0-9+/=_-]))/g;
+  const CANDIDATE =
+    /(?:(?<![A-Za-z0-9+/=_-])|(?<==)(?=[/+_-])|(?<=[^\u0000-\u007F]=))[A-Za-z0-9+/_-]{2,}(?:={1,2}(?=[/+_-])|={0,2}(?![A-Za-z0-9+/=_-]))/g;
 
   /**
    * 영역별 기준. 본문·제목 모두 4자부터 본다. 16자 미만의 짧은 덩어리는 더 엄격하게 본다(isCandidate, tryDecode):
@@ -349,6 +351,18 @@
     return isBareShort(line) && (line.length % 4 !== 0 || /^(?:[a-z]+|[A-Z]+|[0-9]+)$/.test(line));
   }
 
+  /**
+   * 여러 줄 덩어리의 앞에서 떼어 낼 글자 수. 줄바꿈된 Base64 바로 윗줄에 따로 쓴 Base64가 있으면 한 덩어리로 잡힌다.
+   * 뒤에서부터 너비가 같은 줄들만 남기고, 떼는 줄은 모두 각자 풀려야 한다. 뗄 것이 없으면 0.
+   */
+  function foreignLead(block, opts) {
+    const lines = [...block.matchAll(/[A-Za-z0-9+/=_-]+/g)];
+    let first = lines.length - 2; // 마지막 줄은 짧을 수 있어 그 앞줄부터 본다
+    while (first > 0 && lines[first - 1][0].length === lines[first][0].length) first--;
+    if (first <= 0 || !lines.slice(0, first).every(([line]) => decodeDeep(line, opts))) return 0;
+    return lines[first].index;
+  }
+
   /** 여러 줄 덩어리에서 마지막 줄과 그 앞 줄바꿈·공백을 뗀다. */
   function stripLastLine(block) {
     return block.slice(0, block.lastIndexOf('\n')).trimEnd();
@@ -361,6 +375,7 @@
    *   뗀 뒤 한 줄만 남으면 단일 토큰 처리(CANDIDATE)에 넘기고 여기서는 돌려주지 않는다.
    * - 줄마다 각자 풀리면(allowShort 설정과 무관하게 판정) 따로 쓴 문장으로 보고 잇지 않는다.
    *   다만 이어 붙여야 더 깊이 풀리거나(중첩 인코딩), 표준 너비로 줄바꿈된 긴 ASCII 주소는 잇는다.
+   *   마지막 줄만 따로 쓴 것(주소 다음 줄의 비밀번호)이면 떼고 앞줄만 잇는다.
    * @returns {{ original: string, decoded: { text: string, depth: number } } | null}
    */
   function decodeWrapped(block, opts) {
@@ -389,7 +404,11 @@
     const lineOpts = { ...opts, allowShort: true };
     const each = lines.map((l) => decodeDeep(l, lineOpts));
     if (each.every((d) => d && d.depth >= decoded.depth) && !isWrappedAsciiUrl(lines, decoded, each)) {
-      return null;
+      if (lines.length <= 2) return null;
+      lines = lines.slice(0, -1);
+      decoded = decodeDeep(lines.join(''), opts);
+      if (!decoded || !isWrappedAsciiUrl(lines, decoded, each.slice(0, -1))) return null;
+      original = stripLastLine(original);
     }
     return { original, decoded };
   }
@@ -404,9 +423,16 @@
     WRAPPED.lastIndex = 0;
     let m;
     while ((m = WRAPPED.exec(text)) !== null) {
-      const r = decodeWrapped(m[0], opts);
-      if (!r) continue;
-      out.push({ start: m.index, end: m.index + r.original.length, original: r.original, decoded: r.decoded });
+      let start = m.index;
+      let r = decodeWrapped(m[0], opts);
+      if (!r) {
+        const lead = foreignLead(m[0], opts);
+        if (lead === 0) continue;
+        start += lead;
+        r = decodeWrapped(m[0].slice(lead), opts);
+        if (!r) continue;
+      }
+      out.push({ start, end: start + r.original.length, original: r.original, decoded: r.decoded });
     }
     return out;
   }
@@ -444,20 +470,32 @@
     const wrapped = findWrapped(text, opts);
     for (const w of wrapped) push(w.start, w.original, w.decoded);
     const inWrapped = (start, end) => wrapped.some((w) => start < w.end && end > w.start);
+    const links = linkRanges(text);
     CANDIDATE.lastIndex = 0;
     let m;
     while ((m = CANDIDATE.exec(text)) !== null) {
-      const original = m[0];
-      if (inWrapped(m.index, m.index + original.length)) continue;
-      const decoded = decodeDeep(original, opts);
+      let start = m.index;
+      let original = m[0];
+      if (inWrapped(start, start + original.length) || inLink(text, links, start)) continue;
+      let decoded = decodeDeep(original, opts);
+      if (!decoded) {
+        // `-`, `_`, `+`도 Base64 글자라 구분자로 붙으면(`링크-UmFk...`) 한 덩어리로 잡힌다. 통째로 풀리지 않을 때만 뗀다.
+        const lead = original.search(/[^+_-]/);
+        const trimmed = original.slice(Math.max(lead, 0)).replace(/[+_-]+$/, '');
+        if (trimmed !== original) {
+          start += Math.max(lead, 0);
+          original = trimmed;
+          decoded = decodeDeep(original, opts);
+        }
+      }
       if (decoded) {
-        push(m.index, original, decoded);
+        push(start, original, decoded);
         continue;
       }
       // `/`는 Base64 글자이기도 해서 `후타/UmFk...==`처럼 구분자로 붙으면 한 덩어리로 잡힌다.
       // 통째로 풀리지 않을 때만 `/`로 나눠 다시 본다(findInParts). 주소의 경로는 나누지 않는다.
-      if (original.includes('/') && !inUrl(text, m.index)) {
-        for (const p of findInParts(original.split('/'), opts)) push(m.index + p.offset, p.original, p.decoded);
+      if (original.includes('/') && !inUrl(text, start)) {
+        for (const p of findInParts(original.split('/'), opts)) push(start + p.offset, p.original, p.decoded);
       }
     }
     if (wrapped.length > 0) out.sort((a, b) => a.start - b.start);
@@ -531,6 +569,26 @@
     return /:\/\/|(?:^|[^A-Za-z0-9])www\./i.test(word);
   }
 
+  /** 글 속 주소들의 [시작, 끝] */
+  function linkRanges(text) {
+    if (!text.includes('://')) return [];
+    const out = [];
+    let at = 0;
+    for (const part of splitLinks(text)) {
+      if (part.link) out.push([at, at + part.text.length]);
+      at += part.text.length;
+    }
+    return out;
+  }
+
+  /**
+   * index에서 시작하는 덩어리가 주소의 일부인지(`https://example.com/view?UmFk...`, `https://mega.nz/#!ID!키`).
+   * 쉼표·쌍점·괄호·따옴표 뒤에 붙은 것은 주소에 이어 쓴 다른 글로 본다.
+   */
+  function inLink(text, links, index) {
+    return links.some(([start, end]) => start < index && index < end) && !/[,;:()[\]{}']/.test(text[index - 1]);
+  }
+
   /** 링크로 만들어도 되는 http·https URL인지. */
   function isHttpUrl(text) {
     const t = text.trim();
@@ -596,6 +654,12 @@
     return parts;
   }
 
+  /** 글 전체가 주소 하나인지. 주소에 비밀번호나 다른 주소가 붙어 있으면(`https://.../abc비번1234`) 아니다. */
+  function isOneLink(text) {
+    const parts = splitLinks(text.trim());
+    return parts.length === 1 && parts[0].link;
+  }
+
   const base64 = {
     CANDIDATE,
     AREA,
@@ -610,6 +674,7 @@
     findMatches,
     findJoined,
     isHttpUrl,
+    isOneLink,
     splitLinks,
   };
 

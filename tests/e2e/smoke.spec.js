@@ -189,6 +189,32 @@ test('게시물의 Base64 문장이 디코딩되어 보인다', async () => {
   await page.close();
 });
 
+test('풀린 주소에 다른 글이 붙어 있으면 카드로 만들지 않고 주소만 링크로 만든다', async () => {
+  const url = 'https://a.example/c/abc';
+  const cases = {
+    plain: [url, [url]],
+    password: [`${url}비번1234`, [url]],
+    two: [`${url},https://b.example/2`, [url, 'https://b.example/2']],
+    bar: [`${url}|pw1234`, [url]],
+    dot: [`${url}.`, [url]],
+  };
+  const page = await context.newPage();
+  await page.goto(POST_URL);
+  await page.evaluate((texts) => {
+    for (const [name, text] of Object.entries(texts)) {
+      document.querySelector('#post-article .article-prose').append(Object.assign(document.createElement('p'), { id: `one-${name}`, textContent: text }));
+    }
+  }, Object.fromEntries(Object.entries(cases).map(([name, [text]]) => [name, Buffer.from(text).toString('base64')])));
+  for (const [name, [text, urls]] of Object.entries(cases)) {
+    const result = page.locator(`#one-${name} .b64d`);
+    await expect(result).toHaveAttribute('data-b64d-decoded', text);
+    await expect(result.locator('a')).toHaveText(urls);
+    expect(await result.locator('a').evaluateAll((els) => els.map((el) => el.getAttribute('href')))).toEqual(urls);
+    await expect(page.locator(`#one-${name} .b64d-card`)).toHaveCount(name === 'plain' ? 1 : 0);
+  }
+  await page.close();
+});
+
 test.describe('시작 시점', () => {
   const ANNOUNCER = /<div id="svelte-announcer"[^>]*><\/div>/;
   const SLOW_IMAGE = 'https://kone.gg/e2e-slow.png';
@@ -509,6 +535,40 @@ test.describe('여러 노드에 나뉜 Base64', () => {
     await page.locator('#c-split .b64d').click();
     await expect(page.locator('.b64d-pop')).toHaveCount(0);
     await expect(row).toHaveAttribute('data-row-clicks', '0');
+  });
+
+  test('묶음의 첫 줄 앞과 마지막 줄 뒤에 있는 다른 Base64도 풀리고, 끄거나 줄이 바뀌면 남는 것이 없다', async () => {
+    const enc = (s) => Buffer.from(s).toString('base64');
+    const lines = [`먼저 ${enc('첫 비밀번호')} 다음 ${TWO_LINES[0]}`, `${TWO_LINES[1]} 비번: ${enc('password')} 끝`];
+    await page.evaluate((texts) => {
+      const box = document.createElement('div');
+      box.append(...texts.map((text) => Object.assign(document.createElement('p'), { className: 'edge', textContent: text })));
+      window.edges = [...box.children].map((p) => p.firstChild);
+      document.querySelector('#post-article .article-prose').append(document.createElement('hr'), box);
+    }, lines);
+    const edge = page.locator('p.edge');
+    const decoded = () => edge.locator('.b64d').evaluateAll((els) => els.map((el) => el.dataset.b64dDecoded));
+    await expect.poll(decoded).toEqual(['첫 비밀번호', TWO_TEXT, 'password']);
+    await expect(edge.nth(0)).toHaveText(`먼저 첫 비밀번호 다음 ${TWO_TEXT}`);
+    await expect(edge.nth(1)).toHaveText('비번: password 끝');
+
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${await getExtensionId()}/${MANIFEST.action.default_popup}`);
+    const setEnabled = (enabled) => popup.evaluate((v) => chrome.storage.sync.set({ enabled: v }), enabled);
+    try {
+      await setEnabled(false);
+      await expect(edge.locator('.b64d')).toHaveCount(0);
+      expect(await page.evaluate(() => window.edges.map((n) => [n.data, n.parentElement.childNodes.length]))).toEqual(lines.map((l) => [l, 1]));
+    } finally {
+      await setEnabled(true);
+    }
+    await popup.close();
+    await expect.poll(decoded).toEqual(['첫 비밀번호', TWO_TEXT, 'password']);
+
+    // 프레임워크가 마지막 줄을 바꾸면 그 줄에 붙인 것도 사라진다
+    await page.evaluate(() => { window.edges[1].data = '새 글'; });
+    await expect(edge.nth(1)).toHaveText('새 글');
+    await expect.poll(decoded).toEqual(['첫 비밀번호']);
   });
 
   test('팝업에서 끄면 원래 텍스트·노드 구조로 돌아오고, 다시 켜면 다시 풀린다', async () => {
