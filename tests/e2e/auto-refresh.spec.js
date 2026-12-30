@@ -475,6 +475,19 @@ test('목록의 응답을 읽지 못하면 주기마다 페이지를 다시 그�
   await expect(indicator()).not.toHaveClass(/is-failing/, { timeout: 15_000 });
 });
 
+test('잘 읽던 응답을 읽지 못하게 되면 실패로 보고 간격을 늘린다', async () => {
+  await open();
+  await settle();
+  await expect(indicator()).not.toHaveClass(/is-failing/);
+  server.garbage = true;
+  await expect(indicator()).toHaveClass(/is-failing/);
+  const before = server.requests;
+  await page.waitForTimeout(INTERVAL_MS * 10);
+  expect(server.requests - before).toBeLessThan(6);
+  server.garbage = false;
+  await expect(indicator()).not.toHaveClass(/is-failing/, { timeout: 15_000 });
+});
+
 test('답이 주기보다 늦게 와도 받은 뒤에 한 주기를 쉰다', async () => {
   await open();
   await settle();

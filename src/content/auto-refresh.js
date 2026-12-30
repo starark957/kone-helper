@@ -164,7 +164,7 @@
     if (typeof e.detail !== 'string') return;
     const [key, body] = e.detail.split(' ');
     if (key === '0') return; // HTML에 들어 있던 응답은 다시 보낼 요청이 없다
-    requests.set(key, articleList.articleIds(articleList.fromBase64(body)).join());
+    requests.set(key, articleList.articleIds(articleList.fromBase64(body))?.join() ?? '');
     if (requests.size > MAX_REQUESTS) requests.delete(requests.keys().next().value);
   }
 
@@ -176,7 +176,7 @@
     return null;
   }
 
-  /** 그 요청을 다시 보내 지금의 글 ID들을 받는다. 실패하면 null. 그만둔 확인의 늦은 답과 섞이지 않게 확인 번호(turn)를 붙인다. */
+  /** 그 요청을 다시 보내 지금의 글 ID들을 받는다. 받지 못하거나 읽을 수 없으면 null. 그만둔 확인의 늦은 답과 섞이지 않게 확인 번호(turn)를 붙인다. */
   function ask(key) {
     const question = `${key}.${turn}`;
     return new Promise((resolve) => {

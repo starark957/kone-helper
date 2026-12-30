@@ -125,6 +125,7 @@
    *   (변경이 계속 이어져도 처리가 무한히 밀리지 않게).
    */
   function onMutations(records) {
+    replacer.closeStalePopover(); // 글이나 댓글이 사라지기만 한 변경은 아래에서 처리하지 않는다
     if (timer || !isRelevant(records)) return;
     if (lastScanMs < CHEAP_SCAN_MS) scan();
     else timer = setTimeout(scan, THROTTLE_MS);

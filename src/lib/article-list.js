@@ -118,13 +118,13 @@
     return out;
   }
 
-  /** 응답의 글들. 모르는 형식이면 빈 배열 */
+  /** 응답의 글들. 모르는 형식이면 null */
   function articlesOf(bytes) {
     try {
       const articles = decode(bytes).get(ARTICLES);
-      return Array.isArray(articles) ? articles.filter((item) => item instanceof Map) : [];
+      return Array.isArray(articles) ? articles.filter((item) => item instanceof Map) : null;
     } catch {
-      return [];
+      return null;
     }
   }
 
@@ -134,9 +134,9 @@
     return uuid instanceof Uint8Array && uuid.length === 16 ? articleId(uuid) : null;
   }
 
-  /** 응답에 있는 모든 글의 ID(화면의 순서대로) */
+  /** 응답에 있는 모든 글의 ID(화면의 순서대로). 모르는 형식이면 null */
   function articleIds(bytes) {
-    return articlesOf(bytes).map(idOf).filter(Boolean);
+    return articlesOf(bytes)?.map(idOf).filter(Boolean) ?? null;
   }
 
   /** list-data.js가 Base64로 넘긴 응답을 바이트로 바꾼다. 잘못된 글자면 빈 값 */
@@ -155,7 +155,7 @@
    */
   function parse(bytes) {
     const out = [];
-    for (const item of articlesOf(bytes)) {
+    for (const item of articlesOf(bytes) ?? []) {
       const article = idOf(item);
       const author = item.get(ARTICLE_AUTHOR);
       if (!article || !(author instanceof Map)) continue;

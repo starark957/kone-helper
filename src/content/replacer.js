@@ -498,8 +498,7 @@
    * 묶음은 노드 하나라도 바뀌었으면 묶음 전체를 되돌린다.
    */
   function reconcile() {
-    // 화면이 바뀌어 원래 글자가 사라졌거나, 차단해서 가려졌으면 닫는다
-    if (pop && (!pop.anchor.isConnected || pop.anchor.closest('[data-b64d-blocked]'))) closePopover();
+    closeStalePopover();
     let removed = 0;
     for (const bundle of [...bundles]) {
       if (isBroken(bundle)) {
@@ -648,6 +647,11 @@
     pop = null;
   }
 
+  /** 화면이 바뀌어 원래 글자가 사라졌거나, 차단해서 가려졌으면 말풍선을 닫는다. */
+  function closeStalePopover() {
+    if (pop && (!pop.anchor.isConnected || pop.anchor.closest('[data-b64d-blocked]'))) closePopover();
+  }
+
   function placePopover() {
     if (!pop) return;
     const GAP = 6;
@@ -717,6 +721,6 @@
     root.addEventListener('resize', placePopover);
   }
 
-  const replacer = { decorateArea, decorateTextNode, reconcile, restoreAll, installClickHandler, linkTargets, linkUrl, setLinkState, icon };
+  const replacer = { decorateArea, decorateTextNode, reconcile, restoreAll, closeStalePopover, installClickHandler, linkTargets, linkUrl, setLinkState, icon };
   root.B64D = Object.assign(root.B64D || {}, { replacer });
 })(globalThis);

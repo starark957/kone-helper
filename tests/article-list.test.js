@@ -35,10 +35,12 @@ test('모르는 형식이면 아무것도 읽지 않는다', () => {
   assert.deepEqual(parse(Uint8Array.from(Array(500).fill(0x40))), []); // 지나치게 깊음
 });
 
-test('글 ID는 작성자가 없는 글까지 화면의 순서대로 읽고, 모르는 형식이면 빈 배열이다', () => {
+test('글 ID는 작성자가 없는 글까지 화면의 순서대로 읽고, 모르는 형식이면 null이다', () => {
   assert.deepEqual(articleIds(encodeList(LIST)), [1, 2, 3].map((n) => articleId(uuid(n))));
   assert.deepEqual(articleIds(encodeList([])), []);
-  assert.deepEqual(articleIds(encodeList(LIST).subarray(0, 50)), []);
+  assert.equal(articleIds(encodeList(LIST).subarray(0, 50)), null);
+  assert.equal(articleIds(new TextEncoder().encode('<html>')), null);
+  assert.equal(articleIds(new Uint8Array()), null);
 });
 
 test('Base64로 받은 응답을 바이트로 바꾸고, 잘못된 글자면 빈 값이다', () => {
