@@ -85,8 +85,16 @@ test('팝업과 우클릭 메뉴의 이름이 manifest의 이름과 같다', () 
 });
 
 test('browser-api.js가 콘텐츠 스크립트 중 가장 먼저 로드된다', () => {
-  for (const cs of manifest.content_scripts.filter((c) => c.world !== 'MAIN')) {
-    assert.equal(cs.js[0], 'src/lib/browser-api.js');
-    assert.equal(cs.js[cs.js.length - 1], 'src/content/content.js');
-  }
+  // 같은 실행 환경(ISOLATED)을 함께 쓰므로, 먼저 실행되는 묶음이 불러온 것을 다음 묶음이 이어서 쓴다
+  const isolated = manifest.content_scripts.filter((c) => c.world !== 'MAIN');
+  assert.deepEqual(isolated.map((cs) => cs.run_at), ['document_start', 'document_idle']);
+  const files = isolated.flatMap((cs) => cs.js);
+  assert.equal(files[0], 'src/lib/browser-api.js');
+  assert.equal(files.at(-1), 'src/content/content.js');
+  assert.equal(new Set(files).size, files.length, '두 번 불러오는 파일이 없다');
+});
+
+test('화면 너비는 페이지를 그리기 전에 정하도록 document_start에서 설정을 읽는다', () => {
+  const early = manifest.content_scripts.find((c) => c.world !== 'MAIN' && c.run_at === 'document_start');
+  assert.deepEqual(early.js, ['src/lib/browser-api.js', 'src/lib/settings.js', 'src/content/layout.js']);
 });

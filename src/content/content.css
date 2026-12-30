@@ -837,6 +837,19 @@ a.b64d-product.b64d-product:focus-visible {
   filter: blur(16px);
 }
 
+/*
+ * ── 화면 너비 (layout.js) ──
+ * 코네는 위쪽 막대, 본문, 글 화면 아래의 이동 버튼을 저마다 max-w-7xl로 묶는다(2026-12-31 확인).
+ * 우측 칸은 글 목록·글과 나란히 놓인 칸이다. 왼쪽 메뉴(aside)와 다른 너비 제한은 그대로 둔다.
+ */
+:root[data-b64d-wide] :is(header, #main) .max-w-7xl {
+  max-width: none !important;
+}
+
+:root[data-b64d-no-side] #main .flex.gap-4 > .hidden.w-64.shrink-0 {
+  display: none !important;
+}
+
 /* ── 글 목록 자동 새로고침 (auto-refresh.js) ── */
 
 /* 새 글과 원래 있던 글 사이의 경계선. 줄 높이가 바뀌지 않게 그림자로 그린다. */

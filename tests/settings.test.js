@@ -21,6 +21,8 @@ const DEFAULTS = {
   autoRefresh: true,
   refreshSeconds: 30,
   refreshIndicator: true,
+  wideLayout: false,
+  hideSubInfo: false,
 };
 
 test('빈 값이면 기본값 (1.0.0과 같은 동작)', () => {
@@ -50,6 +52,8 @@ test('저장된 값이 기본값보다 우선', () => {
     autoRefresh: false,
     refreshSeconds: 60,
     refreshIndicator: false,
+    wideLayout: true,
+    hideSubInfo: true,
   };
   assert.deepEqual(settings.normalize(saved), saved);
 });

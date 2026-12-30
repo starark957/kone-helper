@@ -17,6 +17,7 @@
     <button type="button" role="tab" id="tab-users" aria-controls="users" aria-selected="false" tabindex="-1">메모·차단</button>
     <button type="button" role="tab" id="tab-products" aria-controls="products" aria-selected="false" tabindex="-1">DLsite</button>
     <button type="button" role="tab" id="tab-refresh" aria-controls="refresh" aria-selected="false" tabindex="-1">새로고침</button>
+    <button type="button" role="tab" id="tab-layout" aria-controls="layout" aria-selected="false" tabindex="-1">화면</button>
   </div>
 
   <main>
@@ -181,6 +182,25 @@
           <span class="switch"><input type="checkbox" data-key="refreshIndicator"><span class="slider" aria-hidden="true"></span></span>
         </label>
       </fieldset>
+    </div>
+  </div>
+
+  <div id="layout" role="tabpanel" aria-labelledby="tab-layout" hidden>
+    <div class="card list">
+      <label class="row">
+        <span class="text">
+          <span class="title">넓게 보기</span>
+          <span class="desc">코네의 너비 제한을 풀어 창에 꽉 채웁니다</span>
+        </span>
+        <span class="switch"><input type="checkbox" data-key="wideLayout"><span class="slider" aria-hidden="true"></span></span>
+      </label>
+      <label class="row">
+        <span class="text">
+          <span class="title">서브 정보 숨기기</span>
+          <span class="desc">오른쪽의 서브 소개와 규칙을 숨깁니다</span>
+        </span>
+        <span class="switch"><input type="checkbox" data-key="hideSubInfo"><span class="slider" aria-hidden="true"></span></span>
+      </label>
     </div>
   </div>
   </main>

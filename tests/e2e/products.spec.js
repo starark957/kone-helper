@@ -133,7 +133,7 @@ test('팝업에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼
   const popup = await ctx.newPage();
   await popup.goto(popupUrl);
   try {
-    await expect(popup.getByRole('tab')).toHaveText(['디코딩', '메모·차단', 'DLsite', '새로고침']);
+    await expect(popup.getByRole('tab')).toHaveText(['디코딩', '메모·차단', 'DLsite', '새로고침', '화면']);
     await popup.getByRole('tab', { name: 'DLsite' }).click();
     const toggle = popup.locator('input[data-key="productLinks"]');
     const row = popup.locator('#products label.row', { has: toggle });

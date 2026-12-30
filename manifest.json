@@ -23,10 +23,13 @@
     },
     {
       "matches": ["https://kone.gg/*"],
+      "js": ["src/lib/browser-api.js", "src/lib/settings.js", "src/content/layout.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://kone.gg/*"],
       "js": [
-        "src/lib/browser-api.js",
         "src/lib/base64.js",
-        "src/lib/settings.js",
         "src/lib/user-entries.js",
         "src/lib/blocklist.js",
         "src/lib/memos.js",

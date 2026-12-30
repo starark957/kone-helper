@@ -42,6 +42,10 @@
     refreshSeconds: 30,
     /** 자동 새로고침이 도는 동안 화면 왼쪽 아래에 도는 아이콘 보이기 */
     refreshIndicator: true,
+    /** 코네의 너비 제한을 풀어 창에 꽉 채우기 */
+    wideLayout: false,
+    /** 오른쪽의 서브 소개와 규칙 숨기기 */
+    hideSubInfo: false,
   });
 
   const BOOLEAN_KEYS = Object.keys(DEFAULTS).filter((k) => typeof DEFAULTS[k] === 'boolean');
