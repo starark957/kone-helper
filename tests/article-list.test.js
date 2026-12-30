@@ -41,6 +41,9 @@ test('글 ID는 작성자가 없는 글까지 화면의 순서대로 읽고, 모
   assert.equal(articleIds(encodeList(LIST).subarray(0, 50)), null);
   assert.equal(articleIds(new TextEncoder().encode('<html>')), null);
   assert.equal(articleIds(new Uint8Array()), null);
+  // 글은 있는데 ID를 하나도 읽을 수 없는 응답: 글의 자리에 글자, ID의 자리에 숫자
+  assert.equal(articleIds(Uint8Array.from([0x41, 1, 0x10, 0, 0x40, 0x31, 1, 1, 0x61])), null);
+  assert.equal(articleIds(Uint8Array.from([0x41, 1, 0x10, 0, 0x40, 0x41, 1, 1, 0x10, 0, 0x10, 7])), null);
 });
 
 test('Base64로 받은 응답을 바이트로 바꾸고, 잘못된 글자면 빈 값이다', () => {
