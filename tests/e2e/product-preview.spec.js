@@ -251,8 +251,12 @@ test('팝업: 흐리게와 흐림 정도를 고를 수 있고, 미리보기를 �
     await expect(box()).toHaveCount(0);
     expect(requests).toEqual([]);
 
+    // 미리보기가 켜진 채로 품번 링크만 꺼도 딸린 것이 모두 막힌다
     await popup.bringToFront();
+    await row('미리보기 이미지').click();
+    await expect(input('원본 크기로 보기')).toBeEnabled();
     await row('품번 링크').click();
+    await expect(input('미리보기 이미지')).toBeChecked();
     for (const title of ['미리보기 이미지', '원본 크기로 보기', '흐리게 보기', '흐림 정도']) await expect(input(title)).toBeDisabled();
     await expect(input('품번 링크')).toBeEnabled();
     await popup.screenshot({ path: test.info().outputPath('popup-off.png') });
@@ -298,6 +302,25 @@ test('원본 크기로 보기: 기본은 320px까지 줄이고, 켜면 그대로
     expect(small.height).toBeLessThanOrEqual(300 - 16);
     const [w, h] = await size();
     expect(w / h).toBeCloseTo(560 / 420, 1);
+  } finally {
+    await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.sync.clear());
+  }
+});
+
+test('원본 크기로 보기: 화면보다 넓은 이미지가 세로 스크롤바에 가려지지 않는다', async () => {
+  try {
+    await set({ productFullSize: true });
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await usePicture(1200, 400);
+    await page.waitForTimeout(100);
+    await link('v-one').hover();
+    await expect(box()).toBeVisible();
+    expect(await image().evaluate((img) => img.naturalWidth)).toBe(1200);
+    const wide = await box().boundingBox();
+    const visible = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(visible).toBeLessThan(1000); // 스크롤바가 자리를 차지하는 화면이다
+    expect(wide.x).toBeGreaterThanOrEqual(8);
+    expect(wide.x + wide.width).toBeLessThanOrEqual(visible - 8);
   } finally {
     await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.sync.clear());
   }

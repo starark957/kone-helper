@@ -847,7 +847,7 @@ a.b64d-product.b64d-product:focus-visible {
   display: block;
   width: auto;
   height: auto;
-  max-width: min(var(--b64d-preview-max, 320px), calc(100vw - 18px));
+  max-width: min(var(--b64d-preview-max, 320px), calc(var(--b64d-preview-vw, 100vw) - 18px));
   max-height: min(var(--b64d-preview-max, 320px), calc(100vh - 18px));
   margin: 0;
   padding: 0;
