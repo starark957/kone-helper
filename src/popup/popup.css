@@ -216,13 +216,16 @@ main,
   transition: opacity 0.15s;
 }
 
-.options:disabled {
+.options:disabled,
+.options:not(:disabled) .row:has(input:disabled) {
   opacity: 0.55;
 }
 
 .options:disabled .row,
 .options:disabled .switch input,
-.options:disabled .swatch {
+.options:disabled .swatch,
+.row:has(input:disabled),
+.switch input:disabled {
   cursor: default;
 }
 

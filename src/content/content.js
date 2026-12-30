@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
 
-  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus, autoRefresh } = root.B64D;
+  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus, productPreview, autoRefresh } = root.B64D;
 
   /** 처리가 무거울 때(긴 글 등) 다음 처리까지 기다리는 시간 */
   const THROTTLE_MS = 200;
@@ -140,6 +140,7 @@
    */
   function onMutations(records) {
     replacer.closeStalePopover(); // 글이나 댓글이 사라지기만 한 변경은 아래에서 처리하지 않는다
+    productPreview.closeStale();
     if (timer || !isRelevant(records)) return;
     if (lastScanMs < CHEAP_SCAN_MS) scan();
     else timer = setTimeout(scan, THROTTLE_MS);
@@ -162,6 +163,7 @@
       memoView.clear();
     });
     userMenu.close();
+    productPreview.setOptions(next);
     updateMenu();
     scan();
     autoRefresh.setOptions(next);
@@ -169,6 +171,7 @@
 
   replacer.installClickHandler();
   userMenu.install();
+  productPreview.install();
   observer = new MutationObserver(onMutations);
 
   function start() {

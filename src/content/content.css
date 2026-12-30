@@ -24,9 +24,10 @@
   --b64d-text-color: #eef4ff;
 }
 
-/* 페이지 위에 뜨는 상자(우클릭 메뉴, 원문 말풍선)의 색. 팝업의 색과 같다. */
+/* 페이지 위에 뜨는 상자(우클릭 메뉴, 원문 말풍선, 품번 미리보기)의 색. 팝업의 색과 같다. */
 .b64d-menu,
-.b64d-pop {
+.b64d-pop,
+.b64d-preview {
   --b64d-surface: #ffffff;
   --b64d-surface-line: #d8dee4;
   --b64d-surface-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
@@ -34,7 +35,8 @@
 }
 
 :root.dark .b64d-menu,
-:root.dark .b64d-pop {
+:root.dark .b64d-pop,
+:root.dark .b64d-preview {
   --b64d-surface: #22262b;
   --b64d-surface-line: #3d444d;
   --b64d-surface-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -802,6 +804,37 @@ a.b64d-product.b64d-product:focus-visible {
   .b64d-pop {
     animation: none;
   }
+}
+
+/* ── 품번 대표 이미지 미리보기(body 끝에 붙는다) ── */
+.b64d-preview {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--b64d-surface-line);
+  border-radius: 10px;
+  background: var(--b64d-surface);
+  box-shadow: var(--b64d-surface-shadow);
+  pointer-events: none;
+}
+
+.b64d-preview img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(320px, calc(100vw - 18px));
+  max-height: min(320px, calc(100vh - 18px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.b64d-preview.is-blurred img {
+  filter: blur(16px);
 }
 
 /* ── 글 목록 자동 새로고침 (auto-refresh.js) ── */

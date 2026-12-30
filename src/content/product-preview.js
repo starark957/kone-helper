@@ -1,0 +1,146 @@
+// 품번 링크에 커서를 올리거나 키보드로 옮겨 오면 DLsite의 대표 이미지를 작은 상자로 보여 준다.
+(function (root) {
+  'use strict';
+
+  const { productCode } = root.B64D;
+
+  const LINK = 'a.b64d-product';
+  const CLS = 'b64d-preview';
+  /** 마우스가 스치기만 했을 때 이미지를 받지 않도록 기다리는 시간 */
+  const DELAY_MS = 150;
+  const GAP = 6;
+  const MARGIN = 8;
+
+  let active = false;
+  let blurred = false;
+  /** 지금 미리보기를 띄웠거나 띄우려는 링크 */
+  let current = null;
+  let box = null;
+  let timer = 0;
+  /** 닫히거나 다른 링크로 옮긴 뒤에 늦게 온 이미지를 걸러 내는 번호 */
+  let token = 0;
+
+  function findLink(target) {
+    return target instanceof Element ? target.closest(LINK) : null;
+  }
+
+  function close() {
+    clearTimeout(timer);
+    timer = 0;
+    token++;
+    current = null;
+    box?.remove();
+    box = null;
+  }
+
+  /** 링크 첫 줄의 아래(자리가 없으면 위)에 두고, 화면 끝에서 여백만큼 안쪽에 맞춘다. */
+  function place(el, anchor) {
+    const r = anchor.getClientRects()[0] || anchor.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const vh = root.innerHeight;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = Math.max(MARGIN, Math.min(r.left, vw - w - MARGIN));
+    const below = r.bottom + GAP;
+    const above = r.top - GAP - h;
+    let top = below;
+    if (below + h > vh - MARGIN && above >= MARGIN) top = above;
+    top = Math.max(MARGIN, Math.min(top, vh - h - MARGIN));
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }
+
+  function show(link, img) {
+    const el = document.createElement('div');
+    el.className = blurred ? `${CLS} is-blurred` : CLS;
+    el.setAttribute('aria-hidden', 'true');
+    el.append(img);
+    document.body.append(el);
+    box = el;
+    place(el, link);
+  }
+
+  function load(link) {
+    timer = 0;
+    if (!active || current !== link || !link.isConnected) return;
+    const code = link.textContent.trim().toUpperCase();
+    const url = productCode.imageUrl(code);
+    if (!url) return;
+    const id = ++token;
+    const img = document.createElement('img');
+    // 쿠키와 보고 있던 글의 주소를 보내지 않으려면 src보다 먼저 정해야 한다
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    img.alt = `${code} 대표 이미지`;
+    img.addEventListener('load', () => {
+      if (id !== token || current !== link || !link.isConnected || !active) return;
+      if (link.closest('[data-b64d-blocked]')) {
+        close();
+        return;
+      }
+      show(link, img);
+    }, { once: true });
+    img.src = url;
+  }
+
+  function schedule(link, delay) {
+    close();
+    current = link;
+    if (delay > 0) timer = setTimeout(() => load(link), delay);
+    else load(link);
+  }
+
+  function onPointerOver(e) {
+    if (!active || e.pointerType !== 'mouse') return;
+    const link = findLink(e.target);
+    if (!link || link === current) return;
+    schedule(link, DELAY_MS);
+  }
+
+  function onPointerOut(e) {
+    if (e.pointerType !== 'mouse') return;
+    const link = findLink(e.target);
+    if (!link || link !== current) return;
+    if (e.relatedTarget instanceof Node && link.contains(e.relatedTarget)) return;
+    close();
+  }
+
+  function onFocusIn(e) {
+    if (!active) return;
+    const link = findLink(e.target);
+    if (!link || link === current || !link.matches(':focus-visible')) return;
+    schedule(link, 0);
+  }
+
+  function onFocusOut(e) {
+    const link = findLink(e.target);
+    if (link && link === current) close();
+  }
+
+  function install() {
+    document.addEventListener('pointerover', onPointerOver);
+    document.addEventListener('pointerout', onPointerOut);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') close();
+    }, true);
+    document.addEventListener('pointerdown', close, true);
+    document.addEventListener('scroll', (e) => {
+      if (current && e.target.contains(current)) close(); // 링크와 상관없는 곳의 스크롤은 무시한다
+    }, { capture: true, passive: true });
+    root.addEventListener('resize', close);
+  }
+
+  function setOptions(s) {
+    active = Boolean(s.productLinks && s.productPreview);
+    blurred = Boolean(s.productBlur);
+    close();
+  }
+
+  function closeStale() {
+    if (current && (!current.isConnected || current.closest('[data-b64d-blocked]'))) close();
+  }
+
+  root.B64D = Object.assign(root.B64D || {}, { productPreview: { install, setOptions, closeStale } });
+})(globalThis);

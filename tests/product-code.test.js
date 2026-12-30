@@ -46,3 +46,12 @@ test('여러 번 불러도 결과가 같다', () => {
 test('작품 페이지 주소', () => {
   assert.equal(productCode.pageUrl('RJ071591'), 'https://www.dlsite.com/home/work/=/product_id/RJ071591.html');
 });
+
+test('대표 이미지 주소: 매장별 폴더와, 1000 단위로 올린 번호의 폴더 (2026-12-30에 실제 주소와 맞춰 본 것)', () => {
+  const base = 'https://img.dlsite.jp/modpub/images2/work';
+  assert.equal(productCode.imageUrl('RJ071591'), `${base}/doujin/RJ072000/RJ071591_img_main.jpg`);
+  assert.equal(productCode.imageUrl('RJ01235295'), `${base}/doujin/RJ01236000/RJ01235295_img_main.jpg`);
+  assert.equal(productCode.imageUrl('RJ01696000'), `${base}/doujin/RJ01696000/RJ01696000_img_main.jpg`);
+  assert.equal(productCode.imageUrl('VJ015443'), `${base}/professional/VJ016000/VJ015443_img_main.jpg`);
+  assert.equal(productCode.imageUrl('BJ02928040'), `${base}/books/BJ02929000/BJ02928040_img_main.jpg`);
+});

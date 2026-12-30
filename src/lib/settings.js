@@ -32,6 +32,10 @@
     blockNoTrace: false,
     /** 본문·제목·댓글의 DLsite 품번(RJ·VJ·BJ)을 작품 페이지 링크로 바꾸기 */
     productLinks: true,
+    /** 품번 링크에 커서를 올리면 DLsite 이미지 서버에서 대표 이미지를 받아 미리 보이기 */
+    productPreview: true,
+    /** 미리보기 이미지를 흐리게 보이기 */
+    productBlur: false,
     /** 글 목록을 주기마다 확인해 새 글을 자동으로 보여 주기 */
     autoRefresh: true,
     /** 새 글을 확인하는 주기(초) */

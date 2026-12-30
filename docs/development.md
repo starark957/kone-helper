@@ -52,6 +52,8 @@
   - kio.ac, PikPak, TeraBox는 응답을 다른 사이트에 열어 두지 않아 호스트 권한이 필요합니다. 기본으로 동작해야 하는 기능이라 필수 권한(`host_permissions`)으로 둡니다. 사이트를 더해 이 목록이 늘면, 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼집니다.
 - **품번 링크:** 품번을 찾는 규칙과 작품 페이지 주소는 `src/lib/product-code.js`에 있고, `src/content/replacer.js`가 Base64와 한 번에 처리합니다. 자동 디코딩과 따로 동작하며, 그 영역의 디코딩이 꺼져 있으면 품번만 링크로 만듭니다.
   - 매장(`home`, `maniax`, `girls`, `books` 등)은 품번만으로 알 수 없어 `home` 주소로 보내면 DLsite가 맞는 매장으로 옮겨 줍니다(2026-12-30 확인). AI 작품 매장(`aix`)의 작품 하나는 한국에서 DLsite 첫 화면으로 옮겨졌습니다.
+  - 미리보기 이미지(`src/content/product-preview.js`)의 주소도 품번만으로 만듭니다(2026-12-30에 RJ·VJ·BJ 작품 15개로 확인). DLsite가 주소 규칙을 바꾸면 미리보기만 뜨지 않습니다. 이미지는 `<img>`로 불러서 호스트 권한이 필요 없습니다.
+  - 작품의 연령 등급은 DLsite에 따로 물어야 알 수 있고 호스트 권한이 필요해서, 성인 작품을 가려내지 않습니다.
 - **스토어 자료:** 등록 문구와 개인정보 답변은 `store/listing.md`에 있습니다. 스크린샷과 홍보 타일은 `node scripts/store-shots.js`로 `store/images/`에 다시 만듭니다. 헤드리스 Chrome·Edge를 쓰고, 브라우저를 못 찾으면 `BROWSER` 환경 변수로 경로를 지정합니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 먼저 쓰고, 설치돼 있지 않으면 맑은 고딕을 씁니다.
   - README의 GIF는 `node scripts/store-shots.js --frames <빈 폴더>`로 프레임을 찍고 `python scripts/make-gifs.py <그 폴더>`로 묶어 만듭니다(Pillow 필요). 기능마다 하나씩이고, 뒤에 이름을 적으면(`… --frames <빈 폴더> users`) 그것만 만듭니다. 장면의 순서는 `store-shots.js`의 `GIFS`에 있습니다.
 - **아이콘:** `scripts/icons.html`을 브라우저로 열어 다시 그릴 수 있습니다(결과는 `icons/`).

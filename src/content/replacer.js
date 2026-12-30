@@ -157,7 +157,9 @@
   }
 
   function makeProductLink(m) {
-    return makeAnchor(PRODUCT_CLS, productCode.pageUrl(m.code), false, m.text);
+    const a = makeAnchor(PRODUCT_CLS, productCode.pageUrl(m.code), false, m.text);
+    a.title = '';
+    return a;
   }
 
   /** 글자 조각을 넣는다. products가 켜져 있으면 품번은 DLsite 링크로 만든다. */
