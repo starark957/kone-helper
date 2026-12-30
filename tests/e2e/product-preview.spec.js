@@ -133,6 +133,27 @@ test('작성자가 링크를 건 품번에서도 뜬다', async () => {
   }
 });
 
+test('떠 있는 동안 페이지가 링크의 글자나 주소를 바꾸면 닫힌다', async () => {
+  const a = page.locator('#v-other a');
+  for (const change of [
+    (node) => { node.firstChild.data = '받기'; },
+    (node) => { node.firstChild.data = 'VJ015443'; },
+    (node) => { node.removeAttribute('href'); },
+  ]) {
+    await a.evaluate((node) => {
+      node.href = 'https://example.com/file';
+      node.firstChild.data = 'RJ071591';
+    });
+    await expect(a).toHaveAttribute('data-b64d-product', 'RJ071591');
+    await a.hover();
+    await expect(box()).toBeVisible();
+    await a.evaluate(change);
+    await expect(box()).toHaveCount(0);
+    await away();
+  }
+  await expect(a).not.toHaveAttribute('data-b64d-product'); // 링크가 아니게 되면 속성도 남기지 않는다
+});
+
 test('스치기만 하면 받지 않고, 다른 품번으로 옮기면 그 이미지로 바뀐다', async () => {
   await link('v-one').hover();
   await away();

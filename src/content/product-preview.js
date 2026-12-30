@@ -19,6 +19,8 @@
   let fullSize = false;
   /** 지금 미리보기를 띄웠거나 띄우려는 링크 */
   let current = null;
+  /** current의 품번. 페이지가 링크를 다른 글로 바꿨는지 알아낸다. */
+  let currentCode = '';
   let box = null;
   let timer = 0;
   /** 닫히거나 다른 링크로 옮긴 뒤에 늦게 온 이미지를 걸러 내는 번호 */
@@ -97,6 +99,7 @@
   function schedule(link, delay) {
     close();
     current = link;
+    currentCode = link.dataset.b64dProduct;
     if (delay > 0) timer = setTimeout(() => load(link), delay);
     else load(link);
   }
@@ -151,7 +154,8 @@
   }
 
   function closeStale() {
-    if (current && (!current.isConnected || current.closest('[data-b64d-blocked]'))) close();
+    if (!current) return;
+    if (!current.isConnected || current.dataset.b64dProduct !== currentCode || current.closest('[data-b64d-blocked]')) close();
   }
 
   root.B64D = Object.assign(root.B64D || {}, { productPreview: { install, setOptions, closeStale } });
