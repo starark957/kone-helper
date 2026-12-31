@@ -197,7 +197,7 @@ test.describe('바꿔야 하는 문자열', () => {
       assert.equal(only(`${lead}${token}/비번`).text, 'https://files.example/c/abc', lead);
       assert.deepEqual(findMatches(`${lead}${token}/${enc('1234')}`).map((m) => m.text), ['https://files.example/c/abc', '1234'], lead);
     }
-    for (const text of [`example.com/${token}/x`, `192.168.0.1/${token}/x`, `v1.2/${token}/x`, `10.com/${token}`, `글 1.kr/${token}`, `file:abc/${token}/x`]) {
+    for (const text of [`example.com/${token}/x`, `192.168.0.1/${token}/x`, `v1.2/${token}/x`, `10.com/${token}`, `글 1.kr/${token}`, `https://wiki.example/분류:foo/${token}/x`, `file:abc/${token}/x`]) {
       assert.deepEqual(findMatches(text), [], text);
     }
   });
@@ -798,7 +798,7 @@ test.describe('줄바꿈된 Base64의 마지막 줄 판정과 긴 주소', () =>
     const long = `${URL57}${'a'.repeat(57)}`; // 두 줄로 나뉜다
     for (const url of [URL48, URL57, slash(URL48), slash(URL57), long, slash(long)]) {
       const token = url.length === 48 ? enc(url) : wrap(enc(url), 76);
-      for (const next of ['password: 123456', '비밀번호: 1234', '비밀번호는 abcdefgh12345678', '두 번째 https://mirror.example/f/1']) {
+      for (const next of ['password: 123456', 'PW:123456789012', 'pw=123456789012', '비밀번호: 1234', '비밀번호는 abcdefgh12345678', '두 번째 https://mirror.example/f/1']) {
         assert.deepEqual(texts(`${token}\n${enc(next)}`), [url, next], `${url} ${next}`);
       }
     }

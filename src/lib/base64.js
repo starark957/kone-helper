@@ -330,8 +330,8 @@
   const ASCII = /^[\u0000-\u007F]+$/;
   const HTTP_SCHEME = /^https?:\/\//i;
 
-  /** `ID: abc`, `password 1234`처럼 주소의 나머지가 아니라 따로 쓴 글로 보이는 줄 */
-  const LABEL_LINE = /^(?:[A-Za-z]+[ \t]*[:=][ \t]|(?:pass(?:word)?|pw)[ \t])/i;
+  /** `ID:abc`, `password 1234`처럼 주소의 나머지가 아니라 따로 쓴 글로 보이는 줄. 나뉜 `https://`의 뒷부분(`ps://`)은 아니다. */
+  const LABEL_LINE = /^(?:[A-Za-z]+[ \t]*(?::(?!\/\/)|=[ \t])|(?:pass(?:word)?|pwd?)[ \t=])/i;
 
   /**
    * 모든 줄이 각자 풀려도 표준 너비(64·76)로 줄바꿈된 긴 주소인지 본다. 주소만 있거나, 글에 섞인 주소가 줄 경계에 걸친 것이다.
@@ -345,7 +345,7 @@
     if (width !== 64 && width !== 76) return false;
     if (each.slice(1).some((d, i) => HTTP_SCHEME.test(d.text) && !/\s$/.test(each[i].text))) return false;
     const shortTail = isShort(lines[lines.length - 1]);
-    if (ASCII.test(decoded.text) && isHttpUrl(decoded.text)) return !shortTail;
+    if (ASCII.test(decoded.text) && isHttpUrl(decoded.text)) return !shortTail && !LABEL_LINE.test(each[each.length - 1].text);
     if (each.map((d) => d.text).join('') !== decoded.text) return false; // 중첩 인코딩은 줄의 위치를 알 수 없다
 
     const links = linkRanges(decoded.text);
@@ -644,11 +644,9 @@
    */
   function inUrl(text, index) {
     const near = text.slice(Math.max(0, index - 4), index);
-    if (/[.:]$/.test(near)) {
-      if (/[가-힣]:$/.test(near)) return false;
-      // `10.com/...`처럼 숫자로 된 도메인은 번호가 아니다
-      return !/(?:^|\s)\d{1,2}\.$/.test(near) || /^[A-Za-z]{2,6}\//.test(text.slice(index, index + 7));
-    }
+    // `10.com/...`처럼 숫자로 된 도메인은 번호가 아니다
+    const numbered = /(?:^|\s)\d{1,2}\.$/.test(near) && !/^[A-Za-z]{2,6}\//.test(text.slice(index, index + 7));
+    if (/[.:]$/.test(near) && !/[가-힣]:$/.test(near) && !numbered) return true;
     let start = index;
     while (start > 0 && index - start < MAX_URL_LOOKBACK && !/\s/.test(text[start - 1])) start--;
     const word = text.slice(start, index);
