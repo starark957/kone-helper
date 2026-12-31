@@ -17,8 +17,9 @@ const OUT = path.join(ROOT, 'store', 'images');
 const PORT = 9333;
 
 /**
- * 장면: 한 장에 기능 하나를 보이는 스크린샷 1280×800 4장, 로고와 한 줄만 있는 작은 홍보 타일 440×280과 README 배너.
+ * 장면: 한 장에 기능 하나를 보이는 스크린샷 1280×800 5장, 로고와 한 줄만 있는 작은 홍보 타일 440×280과 README 배너.
  * w·h는 이미지 크기이고, scale이 있으면 그만큼 작게 그려 키워 찍는다.
+ * hover가 있으면 마우스를 그 요소에 올려 두고 찍는다.
  * board가 있으면 게시판 주소로 열고, 새 글을 올려 자동 새로고침이 펼친 모습을 찍는다.
  */
 const SHOTS = [
@@ -26,6 +27,7 @@ const SHOTS = [
   { scene: 'refresh', file: 'screenshot-3-refresh.jpg', w: 1280, h: 800, scale: 1.25, board: true },
   { scene: 'links', file: 'screenshot-4-links.jpg', w: 1280, h: 800, scale: 1.25 },
   { scene: 'users', file: 'screenshot-5-users.jpg', w: 1280, h: 800, scale: 1.25, rightClick: '#comment-9002 a' },
+  { scene: 'products', file: 'screenshot-6-products.jpg', w: 1280, h: 800, scale: 1.25, hover: 'a[data-b64d-product]' },
   { scene: 'tile', file: 'promo-small-440x280.jpg', w: 440, h: 280 },
   { scene: 'banner', file: 'banner.jpg', w: 1280, h: 400, scale: 1.6 },
 ];
@@ -77,6 +79,26 @@ const GIFS = {
       [2200, 'run', '__b64dAnswerLink(0)'],
       [2600, 'run', '__b64dAnswerLink(1)'],
       [3000, 'run', '__b64dAnswerLink(2)'],
+    ],
+  },
+  products: {
+    scene: 'products',
+    ms: 7200,
+    steps: [
+      [1200, 'run', '__b64dStart()'],
+      [1900, 'move', ['a[data-b64d-product]', 0]],
+      [4300, 'move', ['a[data-b64d-product]', 1]],
+      [6500, 'move', '#post-article h1'],
+    ],
+  },
+  wide: {
+    scene: 'wide',
+    ms: 7200,
+    steps: [
+      [700, 'move', '[data-key="wideLayout"]'],
+      [1600, 'click'],
+      [3200, 'move', '[data-key="hideSubInfo"]'],
+      [4000, 'click'],
     ],
   },
 };
@@ -325,6 +347,16 @@ async function main() {
         });
         if (!result.value) throw new Error(`${s.scene}: 누를 요소(${s.click})가 없습니다.`);
         await sleep(500); // 애니메이션
+      }
+      if (s.hover) {
+        const { result } = await page.send('Runtime.evaluate', {
+          expression: `(() => { const r = document.querySelector(${JSON.stringify(s.hover)})?.getBoundingClientRect();
+            return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
+          returnByValue: true,
+        });
+        if (!result.value) throw new Error(`${s.scene}: 마우스를 올릴 요소(${s.hover})가 없습니다.`);
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...result.value });
+        await sleep(800); // 미리보기가 뜰 때까지
       }
       if (s.rightClick) {
         const { result } = await page.send('Runtime.evaluate', {

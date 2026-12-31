@@ -2,7 +2,7 @@
   "name": "kone-helper",
   "version": "1.6.0",
   "private": true,
-  "description": "코네(kone.gg)를 편하게 보는 확장 프로그램: Base64 자동 디코딩, 사용자 차단, 메모",
+  "description": "코네(kone.gg)를 더 편하게 쓰도록 여러 기능을 더하는 브라우저 확장 프로그램",
   "license": "MIT",
   "repository": {
     "type": "git",

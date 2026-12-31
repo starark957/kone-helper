@@ -13,46 +13,34 @@
   </header>
 
   <div class="tabs" role="tablist" aria-label="설정 묶음">
-    <button type="button" role="tab" id="tab-decode" aria-controls="decode" aria-selected="true">디코딩</button>
-    <button type="button" role="tab" id="tab-general" aria-controls="general" aria-selected="false" tabindex="-1">편의·화면</button>
+    <button type="button" role="tab" id="tab-decode" aria-controls="decode" aria-selected="true">디코딩·작품</button>
+    <button type="button" role="tab" id="tab-general" aria-controls="general" aria-selected="false" tabindex="-1">목록·화면</button>
     <button type="button" role="tab" id="tab-users" aria-controls="users" aria-selected="false" tabindex="-1">메모·차단</button>
   </div>
 
+  <!-- 설정을 더할 때의 규칙은 docs/development.md의 "팝업"에 있다 -->
   <main>
   <div id="decode" role="tabpanel" aria-labelledby="tab-decode">
     <section class="group">
       <label class="row main-toggle">
         <input type="checkbox" id="enabled">
-        <span class="text"><span class="title">자동 디코딩</span></span>
+        <span class="text"><span class="title strong">자동 디코딩</span></span>
       </label>
-    </section>
-
-    <!-- 자동 디코딩이 꺼져 있으면 아래 옵션은 흐리게 막아 둔다(popup.js) -->
-    <fieldset class="options" id="options">
-      <section class="group">
-        <h2 class="group-title" id="areas-title">범위</h2>
-        <div class="segments" id="areas" role="group" aria-labelledby="areas-title">
-          <label><input type="checkbox" data-key="areaTitle">제목</label>
-          <label><input type="checkbox" data-key="areaBody">본문</label>
-          <label><input type="checkbox" data-key="areaComment">댓글</label>
-          <label title="게시판, 검색, 홈 화면, 프로필의 글 제목"><input type="checkbox" data-key="areaList" aria-description="게시판, 검색, 홈 화면, 프로필의 글 제목">글 목록</label>
+      <!-- 자동 디코딩이 꺼져 있으면 딸린 설정은 흐리게 막아 둔다(popup.js) -->
+      <fieldset class="options sub" id="options">
+        <div class="areas" id="areas" role="group" aria-label="디코딩 범위">
+          <label><input type="checkbox" data-key="areaTitle"><span class="title">제목</span></label>
+          <label><input type="checkbox" data-key="areaBody"><span class="title">본문</span></label>
+          <label><input type="checkbox" data-key="areaComment"><span class="title">댓글</span></label>
+          <label title="게시판, 검색, 홈 화면, 프로필의 글 제목"><input type="checkbox" data-key="areaList" aria-description="게시판, 검색, 홈 화면, 프로필의 글 제목"><span class="title">글 목록</span></label>
         </div>
-      </section>
-
-      <section class="group">
-        <h2 class="group-title">옵션</h2>
         <label class="row">
           <input type="checkbox" data-key="shortTokens">
-          <span class="text">
-            <span class="title">짧은 Base64도 풀기</span>
-            <span class="desc">Qw==처럼 16자보다 짧은 것도 풉니다</span>
-          </span>
+          <span class="text"><span class="title">짧은 Base64도 풀기 (16자 미만)</span></span>
         </label>
         <label class="row">
           <input type="checkbox" data-key="koneSameTab">
-          <span class="text">
-            <span class="title">코네 주소는 지금 탭에서 열기</span>
-          </span>
+          <span class="text"><span class="title">코네 주소는 지금 탭에서 열기</span></span>
         </label>
         <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
         <label class="row">
@@ -62,47 +50,25 @@
             <span class="desc">링크 사이트에 접속해 만료 여부를 확인합니다</span>
           </span>
         </label>
-      </section>
-    </fieldset>
+      </fieldset>
+    </section>
 
-    <!-- 품번 링크도 이 색을 쓰므로, 자동 디코딩을 꺼도 고를 수 있게 따로 둔다 -->
-    <fieldset class="options" id="color-options">
-      <section class="group">
-        <div class="field">
-          <h2 class="group-title" id="color-title">강조 색상</h2>
-          <div class="swatches" role="radiogroup" aria-labelledby="color-title">
-            <label class="swatch" title="파랑"><input type="radio" name="color" value="blue" aria-label="파랑"><span style="--c: #2563eb"></span></label>
-            <label class="swatch" title="초록"><input type="radio" name="color" value="green" aria-label="초록"><span style="--c: #16a34a"></span></label>
-            <label class="swatch" title="보라"><input type="radio" name="color" value="purple" aria-label="보라"><span style="--c: #7c3aed"></span></label>
-            <label class="swatch" title="주황"><input type="radio" name="color" value="orange" aria-label="주황"><span style="--c: #ea580c"></span></label>
-            <label class="swatch" title="분홍"><input type="radio" name="color" value="pink" aria-label="분홍"><span style="--c: #db2777"></span></label>
-            <label class="swatch" title="회색"><input type="radio" name="color" value="gray" aria-label="회색"><span style="--c: #64748b"></span></label>
-          </div>
-        </div>
-      </section>
-    </fieldset>
-  </div>
-
-  <div id="general" role="tabpanel" aria-labelledby="tab-general" hidden>
     <section class="group" id="products">
-      <h2 class="group-title">작품</h2>
-        <label class="row">
-          <input type="checkbox" data-key="productLinks">
-          <span class="text">
-            <span class="title">품번 링크</span>
-            <span class="desc">RJ, VJ, BJ 번호를 누르면 작품 페이지를 엽니다</span>
-          </span>
-        </label>
+      <label class="row">
+        <input type="checkbox" data-key="productLinks">
+        <span class="text"><span class="title strong">작품 링크 (RJ·VJ·BJ)</span></span>
+      </label>
       <fieldset class="options sub" id="product-options">
         <div class="field">
-          <span class="title" id="preview-title">미리보기</span>
-          <div class="segments" id="preview" role="radiogroup" aria-labelledby="preview-title" aria-describedby="preview-desc">
-            <label><input type="radio" name="preview" value="off">끔</label>
-            <label><input type="radio" name="preview" value="small">작게</label>
-            <label><input type="radio" name="preview" value="full">원본 크기</label>
-          </div>
+          <label class="title" for="preview">미리보기</label>
+          <select id="preview" aria-describedby="preview-desc">
+            <option value="off">끔</option>
+            <option value="small">작게</option>
+            <option value="full">원본 크기</option>
+          </select>
         </div>
-        <p class="desc" id="preview-desc">커서를 올리면 DLsite에서 대표 이미지를 받아 옵니다</p>
+        <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
+        <p class="desc" id="preview-desc">커서를 올리면 DLsite에서 이미지를 받습니다</p>
         <fieldset class="options" id="preview-options">
           <div class="field">
             <label class="title" for="blur-level">흐림</label>
@@ -115,81 +81,92 @@
       </fieldset>
     </section>
 
-    <section class="group" id="refresh">
-      <h2 class="group-title" id="refresh-title">글 목록 자동 새로고침</h2>
-      <div class="segments" id="refresh-seconds" role="radiogroup" aria-labelledby="refresh-title">
-        <label><input type="radio" name="refresh" value="0">끔</label>
-        <label><input type="radio" name="refresh" value="auto" aria-describedby="refresh-desc">자동</label>
-        <label><input type="radio" name="refresh" value="5">5초</label>
-        <label><input type="radio" name="refresh" value="10">10초</label>
-        <label><input type="radio" name="refresh" value="30">30초</label>
-        <label><input type="radio" name="refresh" value="60">1분</label>
-        <label><input type="radio" name="refresh" value="180">3분</label>
-        <label><input type="radio" name="refresh" value="300">5분</label>
-      </div>
-      <p class="desc" id="refresh-desc">자동은 글이 올라오는 속도에 맞춰 10초~3분마다 확인합니다</p>
-      <fieldset class="options" id="refresh-options">
-        <div class="field">
-          <span class="title" id="max-skip-title">새 글이 없어도 갱신</span>
-          <div class="segments" id="refresh-max-skip" role="radiogroup" aria-labelledby="max-skip-title" aria-describedby="max-skip-desc">
-            <label><input type="radio" name="max-skip" value="0">끔</label>
-            <label><input type="radio" name="max-skip" value="60">1분</label>
-            <label><input type="radio" name="max-skip" value="120">2분</label>
-            <label><input type="radio" name="max-skip" value="300">5분</label>
-            <label><input type="radio" name="max-skip" value="600">10분</label>
-          </div>
+    <!-- 디코딩과 작품 링크가 함께 쓰므로 어느 한쪽에 딸리지 않게 둔다 -->
+    <fieldset class="options group" id="color-options">
+      <div class="field">
+        <div class="text">
+          <span class="title strong" id="color-title">강조 색상</span>
+          <span class="desc" id="color-desc">디코딩 결과와 작품 링크</span>
         </div>
-        <p class="desc" id="max-skip-desc">고른 시간이 지나면 댓글 수와 지워진 글도 반영합니다</p>
+        <div class="swatches" role="radiogroup" aria-labelledby="color-title" aria-describedby="color-desc">
+          <label class="swatch" title="파랑"><input type="radio" name="color" value="blue" aria-label="파랑"><span style="--c: #2563eb"></span></label>
+          <label class="swatch" title="초록"><input type="radio" name="color" value="green" aria-label="초록"><span style="--c: #16a34a"></span></label>
+          <label class="swatch" title="보라"><input type="radio" name="color" value="purple" aria-label="보라"><span style="--c: #7c3aed"></span></label>
+          <label class="swatch" title="주황"><input type="radio" name="color" value="orange" aria-label="주황"><span style="--c: #ea580c"></span></label>
+          <label class="swatch" title="분홍"><input type="radio" name="color" value="pink" aria-label="분홍"><span style="--c: #db2777"></span></label>
+          <label class="swatch" title="회색"><input type="radio" name="color" value="gray" aria-label="회색"><span style="--c: #64748b"></span></label>
+        </div>
+      </div>
+    </fieldset>
+  </div>
+
+  <div id="general" role="tabpanel" aria-labelledby="tab-general" hidden>
+    <section class="group" id="refresh">
+      <div class="field">
+        <label class="title strong" for="refresh-seconds">글 목록 자동 새로고침</label>
+        <select id="refresh-seconds">
+          <option value="0">끔</option>
+          <option value="auto">자동</option>
+          <option value="5">5초</option>
+          <option value="10">10초</option>
+          <option value="30">30초</option>
+          <option value="60">1분</option>
+          <option value="180">3분</option>
+          <option value="300">5분</option>
+        </select>
+      </div>
+      <!-- 자동을 골랐을 때만 보인다(popup.js) -->
+      <p class="desc" id="refresh-desc" hidden>글이 올라오는 속도에 맞춰 10초~3분마다 확인합니다</p>
+      <fieldset class="options sub" id="refresh-options">
+        <div class="field">
+          <label class="title" for="refresh-max-skip">새 글이 없어도 갱신</label>
+          <select id="refresh-max-skip" aria-describedby="max-skip-desc">
+            <option value="0">끔</option>
+            <option value="60">1분</option>
+            <option value="120">2분</option>
+            <option value="300">5분</option>
+            <option value="600">10분</option>
+          </select>
+        </div>
+        <p class="desc" id="max-skip-desc">댓글 수와 지워진 글도 반영합니다</p>
         <label class="row">
           <input type="checkbox" data-key="refreshIndicator">
-          <span class="text">
-            <span class="title">새로고침 표시</span>
-            <span class="desc">화면 왼쪽 아래에 도는 아이콘을 보입니다</span>
-          </span>
+          <span class="text"><span class="title">왼쪽 아래에 새로고침 아이콘 표시</span></span>
         </label>
       </fieldset>
     </section>
 
     <section class="group" id="layout">
-      <h2 class="group-title">화면</h2>
-        <label class="row">
-          <input type="checkbox" data-key="wideLayout">
-          <span class="text">
-            <span class="title">넓게 보기</span>
-            <span class="desc">코네의 너비 제한을 풀어 창에 꽉 채웁니다</span>
-          </span>
-        </label>
-        <label class="row">
-          <input type="checkbox" data-key="hideSubInfo">
-          <span class="text">
-            <span class="title">서브 정보 숨기기</span>
-            <span class="desc">오른쪽의 서브 소개와 규칙을 숨깁니다</span>
-          </span>
-        </label>
+      <label class="row">
+        <input type="checkbox" data-key="wideLayout">
+        <span class="text"><span class="title">창 너비에 맞춰 넓게 보기</span></span>
+      </label>
+      <label class="row">
+        <input type="checkbox" data-key="hideSubInfo">
+        <span class="text"><span class="title">오른쪽 서브 소개·규칙 숨기기</span></span>
+      </label>
     </section>
   </div>
 
-  <!-- 메모와 차단은 자동 디코딩과 따로 동작하므로 탭을 나눈다 -->
-  <div id="users" role="tabpanel" aria-labelledby="tab-users" hidden>
+  <!-- 메모와 차단은 자동 디코딩과 따로 동작하므로 탭을 나눈다. 둘 다 비어 있으면(.is-empty) 제목 대신 안내 한 줄만 보인다. -->
+  <div id="users" class="is-empty" role="tabpanel" aria-labelledby="tab-users" hidden>
     <input type="search" class="search" id="search" placeholder="닉네임, 사용자 ID, 메모 검색" aria-label="메모와 차단 목록 검색" autocomplete="off" spellcheck="false" hidden>
+    <p class="group desc" id="users-hint">코네에서 닉네임을 우클릭해 메모하거나 차단하세요</p>
 
-    <section class="group">
-      <h2 class="group-title">사용자 메모</h2>
-      <p class="users-empty desc" id="memos-empty">코네에서 닉네임을 우클릭하면 메모할 수 있습니다</p>
+    <section class="group" id="memos-group">
+      <h2 class="group-title">메모 <span class="count" id="memos-count"></span></h2>
+      <p class="users-empty desc" id="memos-empty">메모한 사용자가 없습니다</p>
       <ul class="users" id="memos" aria-label="메모한 사용자" hidden></ul>
     </section>
 
-    <section class="group">
-      <h2 class="group-title">사용자 차단</h2>
+    <section class="group" id="blocked-group">
+      <h2 class="group-title">차단 <span class="count" id="blocked-count"></span></h2>
       <!-- 목록이 길어도 묻히지 않게 목록 위에 둔다 -->
-        <label class="row">
-          <input type="checkbox" data-key="blockNoTrace">
-          <span class="text">
-            <span class="title">흔적 없이 숨기기</span>
-            <span class="desc">차단했다는 표시도 남기지 않습니다</span>
-          </span>
-        </label>
-      <p class="users-empty desc" id="blocked-empty">코네에서 닉네임을 우클릭하면 차단할 수 있습니다</p>
+      <label class="row">
+        <input type="checkbox" data-key="blockNoTrace">
+        <span class="text"><span class="title">차단 표시도 숨기기</span></span>
+      </label>
+      <p class="users-empty desc" id="blocked-empty">차단한 사용자가 없습니다</p>
       <ul class="users" id="blocked" aria-label="차단한 사용자" hidden></ul>
     </section>
 

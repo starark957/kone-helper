@@ -240,15 +240,13 @@ test('팝업: 미리보기의 크기와 흐림을 고르고, 끄면 이미지를
   const stored = () => popup.evaluate(() => chrome.storage.sync.get(null));
   try {
     await popup.goto(popupUrl);
-    await popup.getByRole('tab', { name: '편의·화면' }).click();
-    await expect(popup.locator('#products .title')).toHaveText(['품번 링크', '미리보기', '흐림']);
-    await expect(popup.locator('#preview label')).toHaveText(['끔', '작게', '원본 크기']);
-    await expect(popup.locator('#preview-desc')).toHaveText('커서를 올리면 DLsite에서 대표 이미지를 받아 옵니다');
-    const size = (name) => popup.locator('#preview label', { hasText: name });
-    const picked = (name) => expect(size(name).locator('input')).toBeChecked();
+    await expect(popup.locator('#products .title')).toHaveText(['작품 링크 (RJ·VJ·BJ)', '미리보기', '흐림']);
+    const preview = popup.getByRole('combobox', { name: '미리보기' });
+    await expect(preview.locator('option')).toHaveText(['끔', '작게', '원본 크기']);
+    await expect(preview).toHaveAccessibleDescription('커서를 올리면 DLsite에서 이미지를 받습니다');
     const level = popup.locator('#blur-level');
     const shown = popup.locator('#blur-level-value');
-    await picked('작게');
+    await expect(preview).toHaveValue('small');
     await expect(level).toHaveValue('0');
     await expect(level).toHaveAttribute('aria-valuetext', '끔');
     await expect(shown).toHaveText('끔');
@@ -283,9 +281,9 @@ test('팝업: 미리보기의 크기와 흐림을 고르고, 끄면 이미지를
     await expect.poll(stored).toEqual({ productBlur: false, productBlurLevel: last });
     await expect.poll(blur).toBe(0);
 
-    await size('원본 크기').click();
+    await preview.selectOption('원본 크기');
     await expect.poll(async () => (await stored()).productFullSize).toBe(true);
-    await size('끔').click();
+    await preview.selectOption('끔');
     await expect(level).toBeDisabled();
     await page.bringToFront();
     requests = [];
@@ -296,14 +294,14 @@ test('팝업: 미리보기의 크기와 흐림을 고르고, 끄면 이미지를
 
     // 미리보기가 켜진 채로 품번 링크만 꺼도 딸린 것이 모두 막힌다
     await popup.bringToFront();
-    await size('작게').click();
+    await preview.selectOption('작게');
     await expect(level).toBeEnabled();
     await expect.poll(async () => (await stored()).productFullSize).toBe(false);
     const links = popup.locator('input[data-key="productLinks"]');
     await links.click();
     await expect(level).toBeDisabled();
-    for (const input of await popup.locator('#preview input').all()) await expect(input).toBeDisabled();
-    await picked('작게');
+    await expect(preview).toBeDisabled();
+    await expect(preview).toHaveValue('small');
     await expect(links).toBeEnabled();
     await popup.screenshot({ path: test.info().outputPath('popup-off.png') });
   } finally {
