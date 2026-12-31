@@ -390,7 +390,8 @@ test('왼쪽 메뉴를 펼치면 표시가 맨 아래의 링크를 가리지 않
     const main = document.createElement('main');
     main.id = 'main';
     main.innerHTML = `<style>
-      #main aside { position: fixed; left: 0; top: 0; bottom: 0; width: 16rem; }
+      #main aside { position: fixed; left: 0; top: 0; bottom: 0; width: 2rem; }
+      #main aside:is([data-open=true], [data-hover=true]) { width: 16rem; }
       #main footer { position: absolute; left: 24px; bottom: 12px; width: 206px; height: 32px; }
       @media (max-width: 1279px) { #main aside { display: none; } }
     </style><aside data-open="false" data-hover="false"><footer>개인정보 처리방침 이용약관 사이트 규칙</footer></aside>`;
@@ -398,6 +399,7 @@ test('왼쪽 메뉴를 펼치면 표시가 맨 아래의 링크를 가리지 않
   });
   await page.setViewportSize({ width: 1400, height: 800 });
   const folded = await indicator().boundingBox();
+  expect([folded.x, 32 - (folded.x + folded.width)]).toEqual([6, 6]); // 접힌 메뉴의 가운데
   for (const name of ['open', 'hover']) {
     await page.locator('#main aside').evaluate((el, n) => { el.dataset[n] = 'true'; }, name);
     const [icon, footer] = [await indicator().boundingBox(), await page.locator('#main footer').boundingBox()];
@@ -406,10 +408,10 @@ test('왼쪽 메뉴를 펼치면 표시가 맨 아래의 링크를 가리지 않
     await page.locator('#main aside').evaluate((el, n) => { el.dataset[n] = 'false'; }, name);
     expect(await indicator().boundingBox()).toEqual(folded);
   }
-  // 좁은 화면에는 메뉴가 없으므로 펴 두었어도 제자리다
+  // 좁은 화면에는 메뉴가 없으므로 펴 두었어도 옮기지 않는다
   await page.locator('#main aside').evaluate((el) => { el.dataset.open = 'true'; });
   await page.setViewportSize({ width: 1000, height: 800 });
-  expect(await indicator().boundingBox()).toEqual(folded);
+  expect(await indicator().boundingBox()).toEqual({ ...folded, x: 12 });
 });
 
 test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인에도 바로 적용된다', async () => {

@@ -907,10 +907,14 @@ a[data-b64d-new-line='below'] {
 }
 
 /*
- * 왼쪽 메뉴를 펼치면 맨 아래의 링크를 가리므로, 그 위 언어 고르기 줄의 비어 있는 오른쪽으로 옮긴다(2026-12-31 확인).
- * 메뉴는 80rem부터 보인다.
+ * 코네의 왼쪽 메뉴는 80rem부터 보인다. 접혀 있으면(폭 2rem) 그 가운데에 둔다.
+ * 펼치면 맨 아래의 링크를 가리므로, 그 위 언어 고르기 줄의 비어 있는 오른쪽으로 옮긴다(2026-12-31 확인).
  */
 @media (min-width: 80rem) {
+  .b64d-refresh {
+    left: calc(1rem - 10px);
+  }
+
   :root:has(#main > aside:is([data-open='true'], [data-hover='true'])) .b64d-refresh {
     bottom: 50px;
     left: calc(16rem - 32px);
