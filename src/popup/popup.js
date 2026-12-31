@@ -4,6 +4,7 @@
   const { api, settings, blocklist, memos, backup } = root.B64D;
   const enabled = document.getElementById('enabled');
   const options = document.getElementById('options');
+  const colorOptions = document.getElementById('color-options');
   const productOptions = document.getElementById('product-options');
   const previewOptions = document.getElementById('preview-options');
   const blurLevel = document.getElementById('blur-level');
@@ -59,6 +60,7 @@
   function render(s) {
     enabled.checked = s.enabled;
     options.disabled = !s.enabled; // 꺼져 있으면 나머지 옵션은 흐리게 막는다
+    colorOptions.disabled = !s.enabled && !s.productLinks; // 품번 링크도 이 색을 쓴다
     productOptions.disabled = !s.productLinks;
     previewOptions.disabled = !s.productPreview;
     blurLevel.value = String(s.productBlur ? s.productBlurLevel : 0);

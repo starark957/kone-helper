@@ -131,7 +131,7 @@ test('확장이 로드되고 확장 ID로 팝업이 열린다', async () => {
   await expect(linkRow.locator('input[data-key="linkStatus"]')).toBeChecked();
   await expect(page.locator('input[name="refresh"][value="30"]')).toBeChecked();
   await expect(page.getByRole('tab')).toHaveText(['디코딩', '편의·화면', '메모·차단']);
-  await expect(page.locator('.group-title')).toHaveText(['범위', '옵션', '작품', '글 목록 자동 새로고침', '화면', '사용자 메모', '사용자 차단', '백업']);
+  await expect(page.locator('.group-title')).toHaveText(['범위', '옵션', '강조 색상', '작품', '글 목록 자동 새로고침', '화면', '사용자 메모', '사용자 차단', '백업']);
   // 범위: 게시물 제목 → 게시물 본문 → 게시물 댓글 → 글 목록 순서이고, 댓글은 기본으로 켜져 있다
   await expect(page.locator('#areas label')).toHaveText(['제목', '본문', '댓글', '글 목록']);
   const keys = await page.locator('#areas input[data-key]').evaluateAll((els) => els.map((e) => e.dataset.key));

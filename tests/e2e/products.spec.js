@@ -206,6 +206,26 @@ test('팝업에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼
   }
 });
 
+test('자동 디코딩을 꺼도 품번 링크를 쓰면 팝업에서 강조 색상을 바꿀 수 있다', async () => {
+  const popup = await ctx.newPage();
+  await popup.goto(popupUrl);
+  try {
+    const green = popup.locator('input[name="color"][value="green"]');
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: false }));
+    await expect(popup.locator('input[data-key="areaTitle"]')).toBeDisabled();
+    await popup.locator('.swatch', { has: green }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-b64d-color', 'green');
+    // 색을 쓰는 것이 하나도 없으면 막는다
+    await popup.evaluate(() => chrome.storage.sync.set({ productLinks: false }));
+    await expect(green).toBeDisabled();
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: true }));
+    await expect(green).toBeEnabled();
+  } finally {
+    await popup.evaluate(() => chrome.storage.sync.clear());
+    await popup.close();
+  }
+});
+
 test('앞에 사이트 이름표가 붙지만 복사한 글에는 섞이지 않고, 색은 강조 색상을 따른다', async () => {
   const label = () => link('#r-plain').evaluate((a) => {
     const before = getComputedStyle(a, '::before');

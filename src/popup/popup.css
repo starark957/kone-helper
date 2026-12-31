@@ -120,7 +120,7 @@ main,
 }
 
 .group + .group,
-.group + .options > .group:first-child,
+:is(.group, .options) + .options > .group:first-child,
 .search:not([hidden]) + .group {
   border-top: 1px solid var(--line);
 }
