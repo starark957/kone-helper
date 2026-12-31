@@ -1,4 +1,4 @@
-// 코네 글 목록 응답(api.kone.gg/v1/article/list)에서 글마다 작성자의 ID와 닉네임을 읽는다. DOM에 의존하지 않는다.
+// 코네 글 목록 응답(api.kone.gg/v1/article/list)에서 글마다 작성자의 ID와 닉네임, 올린 시각을 읽는다. DOM에 의존하지 않는다.
 // 목록 화면에는 닉네임만 나오지만 응답에는 프로필 주소(/u/<ID>)에 쓰는 ID도 들어 있다(2026-12-27 확인).
 //
 // 응답은 코네가 쓰는 이진 형식(application/sef)이고, 값마다 앞에 종류를 적어 둔다.
@@ -23,11 +23,15 @@
   const STRUCT = 0x41; // map도 같다
   const UNION = 0x42;
   const MAX_DEPTH = 64;
+  /** Date가 나타낼 수 있는 가장 늦은 시각(ms) */
+  const MAX_TIME = 8.64e15;
 
   /** 응답의 필드 번호 */
   const ARTICLES = 0;
   const ARTICLE_ID = 0;
   const ARTICLE_AUTHOR = 32;
+  /** 올린 시각(2026-12-31 확인). 글 ID에도 시각이 있지만 쓰기 시작한 때라, 임시 저장한 글은 며칠씩 어긋난다. */
+  const ARTICLE_POSTED = 80;
   const AUTHOR_ID = 16;
   const AUTHOR_NICK = 17;
 
@@ -118,11 +122,13 @@
     return out;
   }
 
-  /** 응답의 글들. 모르는 형식이면 null */
+  const isArticle = (item) => item instanceof Map;
+
+  /** 응답의 글들. 읽을 수 없는 글이 섞여 있을 수 있다. 모르는 형식이면 null */
   function articlesOf(bytes) {
     try {
       const articles = decode(bytes).get(ARTICLES);
-      return Array.isArray(articles) && articles.every((item) => item instanceof Map) ? articles : null;
+      return Array.isArray(articles) ? articles : null;
     } catch {
       return null;
     }
@@ -134,11 +140,50 @@
     return uuid instanceof Uint8Array && uuid.length === 16 ? articleId(uuid) : null;
   }
 
-  /** 응답에 있는 모든 글의 ID(화면의 순서대로). 모르는 형식이거나, 글이 있는데 ID를 하나도 읽을 수 없으면 null */
+  /**
+   * 응답에 있는 모든 글의 ID(화면의 순서대로). 모르는 형식이거나, 글이 있는데 ID를 하나도 읽을 수 없으면 null.
+   * 화면의 목록과 비교하는 값이므로, 읽을 수 없는 글이 섞여 있을 때도 null이다.
+   */
   function articleIds(bytes) {
     const articles = articlesOf(bytes);
-    const ids = articles?.map(idOf).filter(Boolean);
-    return ids?.length > 0 || articles?.length === 0 ? ids : null;
+    if (!articles?.every(isArticle)) return null;
+    const ids = articles.map(idOf).filter(Boolean);
+    return ids.length > 0 || articles.length === 0 ? ids : null;
+  }
+
+  /**
+   * 글마다 올린 시각(ms). 읽을 수 없는 글은 뺀다.
+   * @returns {Array<[string, number]>} [글 ID, 시각]
+   */
+  function postedTimes(bytes) {
+    const out = [];
+    for (const item of articlesOf(bytes)?.filter(isArticle) ?? []) {
+      const id = idOf(item);
+      const raw = item.get(ARTICLE_POSTED);
+      if (!id || !(raw instanceof Uint8Array) || raw.length !== 12) continue;
+      const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+      const ms = Number(view.getBigInt64(0, true)) * 1000 + Math.floor(view.getUint32(8, true) / 1e6);
+      if (ms > 0 && ms < MAX_TIME) out.push([id, ms]);
+    }
+    return out;
+  }
+
+  /** 자동 주기를 정할 때 보는 최근 글의 수와, 주기의 범위(초) */
+  const RECENT = 10;
+  const MIN_CHECK = 10;
+  const MAX_CHECK = 180;
+
+  /**
+   * 글이 올라온 간격에 맞춘 확인 주기(초). 최근 글의 평균 간격의 절반이다. 시각이 하나도 없으면 null.
+   * 마지막 글 뒤로 지난 시간도 세므로 새 글이 끊기면 길어진다. 컴퓨터의 시계가 늦으면 글끼리의 간격만 본다.
+   * 시계가 빠르면 그만큼 간격이 길게 나온다(길어도 MAX_CHECK).
+   * @param {number[]} times 글을 올린 시각(ms)
+   */
+  function checkSeconds(times, now) {
+    const recent = [...times].sort((a, b) => b - a).slice(0, RECENT);
+    if (recent.length === 0) return null;
+    const gap = (Math.max(now, recent[0]) - recent.at(-1)) / recent.length / 1000;
+    return Math.min(Math.max(gap / 2, MIN_CHECK), MAX_CHECK);
   }
 
   /** list-data.js가 Base64로 넘긴 응답을 바이트로 바꾼다. 잘못된 글자면 빈 값 */
@@ -157,7 +202,7 @@
    */
   function parse(bytes) {
     const out = [];
-    for (const item of articlesOf(bytes) ?? []) {
+    for (const item of articlesOf(bytes)?.filter(isArticle) ?? []) {
       const article = idOf(item);
       const author = item.get(ARTICLE_AUTHOR);
       if (!article || !(author instanceof Map)) continue;
@@ -168,7 +213,7 @@
     return out;
   }
 
-  const articleList = { parse, articleIds, articleId, fromBase64 };
+  const articleList = { parse, articleIds, postedTimes, checkSeconds, articleId, fromBase64 };
 
   if (typeof module === 'object' && module.exports) module.exports = articleList;
   else root.B64D = Object.assign(root.B64D || {}, { articleList });

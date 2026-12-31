@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kone Helper",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "코네(kone.gg)에 글 목록 자동 새로고침, 사용자 차단과 메모, Base64 자동 디코딩, 링크 만료 표시를 더하는 비공식 확장 프로그램입니다.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -23,14 +23,18 @@
     },
     {
       "matches": ["https://kone.gg/*"],
+      "js": ["src/lib/browser-api.js", "src/lib/settings.js", "src/content/layout.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://kone.gg/*"],
       "js": [
-        "src/lib/browser-api.js",
         "src/lib/base64.js",
-        "src/lib/settings.js",
         "src/lib/user-entries.js",
         "src/lib/blocklist.js",
         "src/lib/memos.js",
         "src/lib/link-check.js",
+        "src/lib/product-code.js",
         "src/lib/article-list.js",
         "src/content/selectors.js",
         "src/content/replacer.js",
@@ -40,6 +44,7 @@
         "src/content/memo-view.js",
         "src/content/user-menu.js",
         "src/content/link-status.js",
+        "src/content/product-preview.js",
         "src/content/auto-refresh.js",
         "src/content/content.js"
       ],

@@ -8,6 +8,14 @@
 
   /** 새 글을 확인하는 주기로 고를 수 있는 값(초). 팝업의 목록(popup.html)과 같다. */
   const REFRESH_SECONDS = Object.freeze([5, 10, 30, 60, 180, 300]);
+  /** 주기를 글이 올라오는 속도에 맞춘다(article-list.js의 checkSeconds). */
+  const REFRESH_AUTO = 'auto';
+
+  /** 새 글이 없어도 목록을 다시 받을 때까지의 시간으로 고를 수 있는 값(초). 0은 끔이다. 팝업의 목록(popup.html)과 같다. */
+  const REFRESH_MAX_SKIPS = Object.freeze([0, 60, 120, 300, 600]);
+
+  /** 미리보기 흐림 정도의 범위. 팝업의 막대(popup.html)는 여기에 끔(0)을 더한 것이다. */
+  const BLUR_LEVELS = Object.freeze({ min: 1, max: 10 });
 
   const DEFAULTS = Object.freeze({
     /** 자동 디코딩 전체 켜기·끄기 */
@@ -30,12 +38,28 @@
     linkStatus: true,
     /** 차단한 사용자의 글·댓글 자리에 안내 문구도 남기지 않고 없애기 (꺼져 있으면 문구로 가린다) */
     blockNoTrace: false,
+    /** 본문·제목·댓글의 DLsite 품번(RJ·VJ·BJ)을 작품 페이지 링크로 바꾸기 */
+    productLinks: true,
+    /** 품번 링크에 커서를 올리면 DLsite 이미지 서버에서 대표 이미지를 받아 미리 보이기 */
+    productPreview: true,
+    /** 미리보기 이미지를 줄이지 않고 원본 크기로 보이기 */
+    productFullSize: false,
+    /** 미리보기 이미지를 흐리게 보이기 */
+    productBlur: false,
+    /** 흐림 정도(BLUR_LEVELS) */
+    productBlurLevel: 5,
     /** 글 목록을 주기마다 확인해 새 글을 자동으로 보여 주기 */
     autoRefresh: true,
-    /** 새 글을 확인하는 주기(초) */
-    refreshSeconds: 30,
+    /** 새 글을 확인하는 주기(초) 또는 REFRESH_AUTO */
+    refreshSeconds: REFRESH_AUTO,
+    /** 새 글이 없어도 이 시간(초)이 지나면 목록을 다시 받아 댓글 수와 지워진 글을 반영하기. 0이면 하지 않는다 */
+    refreshMaxSkip: 60,
     /** 자동 새로고침이 도는 동안 화면 왼쪽 아래에 도는 아이콘 보이기 */
     refreshIndicator: true,
+    /** 코네의 너비 제한을 풀어 창에 꽉 채우기 */
+    wideLayout: false,
+    /** 오른쪽의 서브 소개와 규칙 숨기기 */
+    hideSubInfo: false,
   });
 
   const BOOLEAN_KEYS = Object.keys(DEFAULTS).filter((k) => typeof DEFAULTS[k] === 'boolean');
@@ -46,7 +70,11 @@
     const out = {};
     for (const k of BOOLEAN_KEYS) out[k] = typeof src[k] === 'boolean' ? src[k] : DEFAULTS[k];
     out.color = COLORS.includes(src.color) ? src.color : DEFAULTS.color;
-    out.refreshSeconds = REFRESH_SECONDS.includes(src.refreshSeconds) ? src.refreshSeconds : DEFAULTS.refreshSeconds;
+    out.refreshSeconds = src.refreshSeconds === REFRESH_AUTO || REFRESH_SECONDS.includes(src.refreshSeconds) ? src.refreshSeconds : DEFAULTS.refreshSeconds;
+    out.refreshMaxSkip = REFRESH_MAX_SKIPS.includes(src.refreshMaxSkip) ? src.refreshMaxSkip : DEFAULTS.refreshMaxSkip;
+    const level = src.productBlurLevel;
+    const validLevel = Number.isInteger(level) && level >= BLUR_LEVELS.min && level <= BLUR_LEVELS.max;
+    out.productBlurLevel = validLevel ? level : DEFAULTS.productBlurLevel;
     return out;
   }
 
@@ -77,7 +105,7 @@
     });
   }
 
-  const settings = { COLORS, REFRESH_SECONDS, DEFAULTS, normalize, load, save, onChange };
+  const settings = { COLORS, REFRESH_SECONDS, REFRESH_AUTO, REFRESH_MAX_SKIPS, BLUR_LEVELS, DEFAULTS, normalize, load, save, onChange };
 
   if (typeof module === 'object' && module.exports) module.exports = settings;
   else root.B64D = Object.assign(root.B64D || {}, { settings });

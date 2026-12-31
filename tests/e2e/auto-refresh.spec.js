@@ -14,7 +14,7 @@ const LIST_URL = 'https://kone.gg/s/live';
 const LIST_API = 'https://api.kone.gg/v1/article/list';
 /** 확장의 1초를 이만큼으로 줄인다. */
 const SECOND_MS = 40;
-/** 테스트에서 쓰는 주기(10초). 기본값(30초)은 기다리기에 길다. */
+/** 테스트에서 쓰는 주기(10초). 기본값(자동)은 글이 올라온 시각에 따라 달라진다. */
 const INTERVAL_MS = SECOND_MS * 10;
 /** 새로고침이 몇 번은 돌았을 시간 */
 const SOME_ROUNDS_MS = INTERVAL_MS * 4;
@@ -29,12 +29,20 @@ let page;
 /** @type {import('@playwright/test').Page} */
 let popup;
 
-/** 서버에 있는 글 번호(최신순)와 받은 요청 수, 요청을 받은 시각. fail이면 실패로, delay면 그만큼 늦게, garbage면 읽을 수 없는 형식으로 답한다. */
+/** 서버에 있는 글 번호(최신순)와 글마다의 댓글 수, 받은 요청 수, 요청을 받은 시각. fail이면 실패로, delay면 그만큼 늦게, garbage면 읽을 수 없는 형식으로 답한다.
+ * every는 글이 올라온 간격(초)이고, embed면 처음 연 화면의 응답을 코네처럼 HTML에 넣는다. */
 let server;
 
 const id = (n) => articleId(uuid(n));
 const authorOf = (n) => ({ id: `fake_${n}`, nick: `가짜${n}` });
-const rowsOf = (posts) => posts.map((n) => [id(n), `글 ${n}`, authorOf(n).nick]);
+const rowsOf = (posts) => posts.map((n) => [id(n), `글 ${n}`, authorOf(n).nick, server.comments[n] ?? 0]);
+const encode = (posts) => Buffer.from(encodeList(posts.map((n, i) => ({
+  uuid: uuid(n),
+  author: n % 5 === 0 ? null : authorOf(n), // 작성자가 없는 글도 섞는다
+  posted: Date.now() - (i + 1) * server.every * 1000,
+}))));
+/** 코네가 HTML에 넣어 보내는 목록 응답. 페이지가 시작하면서 지운다. */
+const embedded = (posts) => `<script type="application/json" data-sveltekit-fetched data-url="${LIST_API}" data-b64>${JSON.stringify({ body: encode(posts).toString('base64') })}</script>`;
 const listOf = (p) => ({ 2: [2, 1], empty: [] })[p] ?? server.posts;
 
 async function reply(route) {
@@ -52,8 +60,7 @@ async function reply(route) {
       'access-control-expose-headers': 'x-rows',
       'x-rows': encodeURIComponent(JSON.stringify(rowsOf(posts))),
     },
-    // 작성자가 없는 글도 섞는다
-    body: server.garbage ? Buffer.from([1, 2, 3]) : Buffer.from(encodeList(posts.map((n) => ({ uuid: uuid(n), author: n % 5 === 0 ? null : authorOf(n) })))),
+    body: server.garbage ? Buffer.from([1, 2, 3]) : encode(posts),
   });
 }
 
@@ -76,7 +83,7 @@ test.beforeAll(async () => {
     if (url.href === LIST_API) return reply(route);
     if (url.origin === 'https://kone.gg' && url.pathname.startsWith('/s/')) {
       const rows = JSON.stringify(rowsOf(listOf(url.searchParams.get('p'))));
-      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fixture.replace('FIRST_ROWS', () => rows) });
+      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fixture.replace('FIRST_ROWS', () => rows).replace('</body>', () => `${server.embed ? embedded(listOf(url.searchParams.get('p'))) : ''}</body>`) });
     }
     return route.abort('blockedbyclient');
   });
@@ -90,10 +97,10 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async () => {
-  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], requests: 0, times: [], fail: null, delay: 0, garbage: false };
+  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], comments: {}, requests: 0, times: [], fail: null, delay: 0, garbage: false, every: 60, embed: false };
   popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
-  await set({ refreshSeconds: 10 });
+  await set({ refreshSeconds: 10, refreshMaxSkip: 0 });
   page = await context.newPage();
 });
 
@@ -214,6 +221,109 @@ test('새 글이 없으면 확인만 하고 페이지는 다시 그리지 않는
   await expect(page.locator(LINE)).toHaveCount(0);
 });
 
+/** 새 글이 없어도 목록을 다시 받을 때까지의 시간(1분). 줄인 시간으로 2.4초 */
+const MAX_SKIP_MS = SECOND_MS * 60;
+const routedAt = () => page.evaluate(() => window.routedAt ?? []);
+
+test('새 글이 없어도 고른 시간이 지나면 목록을 다시 받아 댓글 수와 지워진 글을 반영한다', async () => {
+  await set({ refreshMaxSkip: 60 });
+  await open();
+  await settle();
+  await page.evaluate(() => {
+    window.first = document.querySelector('#items > div');
+  });
+  server.comments = { 14: 3 };
+  server.posts = [14, 13, 11, 10, 9, 8, 7, 6, 5, 4];
+  await expect.poll(items).toEqual(server.posts.map(id));
+  await expect(page.locator('#items .comments').first()).toHaveText('[3]');
+  const [first, second] = await routedAt();
+  expect(second - first).toBeGreaterThanOrEqual(MAX_SKIP_MS - 50);
+  // 있던 행은 그대로이고, 새 글이 아니므로 경계선도 없다
+  expect(await page.evaluate(() => window.first === document.querySelector('#items > div'))).toBe(true);
+  await expect(page.locator(LINE)).toHaveCount(0);
+  // 한 번으로 끝나지 않는다
+  await expect.poll(async () => (await routedAt()).length).toBeGreaterThan(2);
+});
+
+test('새 글로 목록을 다시 받았으면 그때부터 다시 센다', async () => {
+  const wait = MAX_SKIP_MS * 2; // 1분이면 준비하는 사이에 지나가 버린다
+  await set({ refreshMaxSkip: 120 });
+  await open();
+  await settle();
+  await page.waitForTimeout(INTERVAL_MS);
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+  await expect.poll(async () => (await routedAt()).length, { timeout: wait * 2 }).toBe(3);
+  const [first, second, third] = await routedAt();
+  expect(second - first).toBeLessThan(wait);
+  expect(third - second).toBeGreaterThanOrEqual(wait - 50);
+  // 경계선은 새 글이 없는 갱신으로 지워지거나 옮겨지지 않는다
+  expect(await line()).toEqual([[id(14), 'above']]);
+});
+
+test('새 글이 없어도 갱신할 때가 되었어도, 코네가 답하지 못하면 보던 목록을 남긴다', async () => {
+  await set({ refreshMaxSkip: 60 });
+  await open();
+  await settle();
+  server.fail = 'error';
+  await page.waitForTimeout(MAX_SKIP_MS * 1.5);
+  expect(await routedAt()).toHaveLength(1);
+  await expect(page.locator('#items > div')).toHaveCount(10);
+  server.fail = null;
+  await expect.poll(async () => (await routedAt()).length, { timeout: 15_000 }).toBeGreaterThan(1);
+  await expect(page.locator('#items > div')).toHaveCount(10);
+});
+
+test('새 글이 없어도 갱신할 때가 되었어도, 목록 위에서 마우스를 움직이는 동안은 기다린다', async () => {
+  await set({ refreshMaxSkip: 60 });
+  await open();
+  await settle();
+  const box = await page.locator('#items > div').nth(3).boundingBox();
+  const [first] = await routedAt();
+  for (let i = 0; Date.now() - first < MAX_SKIP_MS * 1.5; i++) {
+    await page.mouse.move(box.x + 20 + (i % 2) * 5, box.y + 10);
+    await page.waitForTimeout(20);
+  }
+  expect(await routedAt()).toHaveLength(1);
+  await expect.poll(async () => (await routedAt()).length).toBe(2);
+});
+
+test('새 글이 없어도 갱신할 때가 되었어도, 닉네임 메뉴가 열려 있는 동안은 기다린다', async () => {
+  await set({ refreshMaxSkip: 60 });
+  await open();
+  await settle();
+  await page.locator(`[data-id="${id(13)}"] .align-middle`).click({ button: 'right' });
+  await expect(page.locator('.b64d-menu')).toBeVisible();
+  await page.mouse.move(5, 5); // 목록 위의 마우스 때문에 기다리는 것과 구분한다
+  await page.waitForTimeout(MAX_SKIP_MS * 1.5);
+  expect(await routedAt()).toHaveLength(1);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await routedAt()).length).toBe(2);
+});
+
+test('팝업에서 새 글이 없어도 갱신하는 시간을 고르고 끌 수 있다', async () => {
+  await popup.evaluate(() => chrome.storage.sync.remove('refreshMaxSkip'));
+  await popup.bringToFront();
+  await popup.reload();
+  await popup.locator('#tab-general').click();
+  const skip = (name) => popup.locator('#refresh-max-skip label', { hasText: new RegExp(`^${name}$`) });
+  await expect(skip('1분').locator('input')).toBeChecked(); // 기본값
+  await skip('끔').click();
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshMaxSkip'))).toEqual({ refreshMaxSkip: 0 });
+  await open();
+  await settle();
+  await page.waitForTimeout(MAX_SKIP_MS * 1.3);
+  expect(await routedAt()).toHaveLength(1);
+
+  // 이미 지난 시간을 고르면 다음 확인 때 바로 다시 받는다
+  await popup.bringToFront();
+  await skip('1분').click();
+  await expect.poll(async () => (await routedAt()).length, { timeout: INTERVAL_MS * 4 }).toBe(2);
+
+  await popup.locator('#refresh-seconds label', { hasText: '끔' }).click();
+  await expect(skip('1분').locator('input')).toBeDisabled();
+});
+
 test('화면에 있던 글이 모두 밀려날 만큼 올라오면 경계선은 마지막 글 아래에 있다', async () => {
   await open();
   await settle();
@@ -253,10 +363,10 @@ test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계�
   await settle();
 
   await popup.bringToFront();
-  await popup.locator('#tab-refresh').click();
-  const auto = popup.locator('input[data-key="autoRefresh"]');
+  await popup.locator('#tab-general').click();
+  const interval = (name) => popup.locator('#refresh-seconds label', { hasText: name });
   const show = popup.locator('input[data-key="refreshIndicator"]');
-  await expect(auto).toBeChecked();
+  await expect(interval('10초').locator('input')).toBeChecked();
   await expect(show).toBeChecked();
   await show.click();
   await expect(indicator()).toHaveCount(0);
@@ -265,7 +375,7 @@ test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계�
 
   await show.click();
   await expect(indicator()).toHaveCount(1);
-  await auto.click();
+  await interval('끔').click();
   await expect(show).toBeDisabled();
   await expect(indicator()).toHaveCount(0);
   await expect(page.locator(LINE)).toHaveCount(0);
@@ -275,8 +385,40 @@ test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계�
   await page.waitForTimeout(SOME_ROUNDS_MS);
   expect(server.requests).toBe(requests);
 
-  await auto.click();
+  await interval('10초').click();
+  await expect(show).toBeEnabled();
   await expect.poll(items).toContain(id(16));
+});
+
+test('왼쪽 메뉴를 펼치면 표시가 맨 아래의 링크를 가리지 않는다', async () => {
+  await open();
+  // 코네의 메뉴: 1280px부터 보이고, 버튼으로 펴면 data-open, 커서를 올려 펴면 data-hover가 true다(2026-12-31 확인)
+  await page.evaluate(() => {
+    const main = document.createElement('main');
+    main.id = 'main';
+    main.innerHTML = `<style>
+      #main aside { position: fixed; left: 0; top: 0; bottom: 0; width: 2rem; }
+      #main aside:is([data-open=true], [data-hover=true]) { width: 16rem; }
+      #main footer { position: absolute; left: 24px; bottom: 12px; width: 206px; height: 32px; }
+      @media (max-width: 1279px) { #main aside { display: none; } }
+    </style><aside data-open="false" data-hover="false"><footer>개인정보 처리방침 이용약관 사이트 규칙</footer></aside>`;
+    document.body.append(main);
+  });
+  await page.setViewportSize({ width: 1400, height: 800 });
+  const folded = await indicator().boundingBox();
+  expect([folded.x, 32 - (folded.x + folded.width)]).toEqual([6, 6]); // 접힌 메뉴의 가운데
+  for (const name of ['open', 'hover']) {
+    await page.locator('#main aside').evaluate((el, n) => { el.dataset[n] = 'true'; }, name);
+    const [icon, footer] = [await indicator().boundingBox(), await page.locator('#main footer').boundingBox()];
+    expect(icon.y + icon.height <= footer.y || icon.x >= footer.x + footer.width, name).toBe(true);
+    expect(icon.x + icon.width).toBeLessThanOrEqual(256);
+    await page.locator('#main aside').evaluate((el, n) => { el.dataset[n] = 'false'; }, name);
+    expect(await indicator().boundingBox()).toEqual(folded);
+  }
+  // 좁은 화면에는 메뉴가 없으므로 펴 두었어도 옮기지 않는다
+  await page.locator('#main aside').evaluate((el) => { el.dataset.open = 'true'; });
+  await page.setViewportSize({ width: 1000, height: 800 });
+  expect(await indicator().boundingBox()).toEqual({ ...folded, x: 12 });
 });
 
 test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인에도 바로 적용된다', async () => {
@@ -284,11 +426,11 @@ test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인�
   await settle();
   await popup.bringToFront();
   await popup.reload();
-  await popup.locator('#tab-refresh').click();
-  const seconds = popup.locator('#refresh-seconds');
-  await expect(seconds).toHaveValue('10');
+  await popup.locator('#tab-general').click();
+  const interval = (name) => popup.locator('#refresh-seconds label', { hasText: name });
+  await expect(interval('10초').locator('input')).toBeChecked();
 
-  await seconds.selectOption('5분'); // 줄인 시간으로 12초
+  await interval('5분').click(); // 줄인 시간으로 12초
   await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 300 });
   await page.waitForTimeout(INTERVAL_MS);
   const requests = server.requests;
@@ -296,17 +438,96 @@ test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인�
   await page.waitForTimeout(SOME_ROUNDS_MS);
   expect(server.requests).toBe(requests);
 
-  await seconds.selectOption('5초');
+  await interval('5초').click();
   await expect.poll(line, { timeout: 3000 }).toEqual([[id(14), 'above']]);
   const from = server.requests;
   await page.waitForTimeout(INTERVAL_MS * 5);
   expect(server.requests - from).toBeGreaterThan(5); // 10초라면 많아야 5번
 
   await popup.reload();
-  await expect(seconds).toHaveValue('5');
-  await popup.locator('#tab-refresh').click();
-  await popup.locator('input[data-key="autoRefresh"]').click();
-  await expect(seconds).toBeDisabled();
+  await expect(interval('5초').locator('input')).toBeChecked();
+  await popup.locator('#tab-general').click();
+  await interval('끔').click();
+  // 꺼도 고른 주기는 남긴다
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get(['autoRefresh', 'refreshSeconds']))).toEqual({ autoRefresh: false, refreshSeconds: 5 });
+});
+
+test('자동 주기: 처음 연 화면부터 글이 드문 게시판은 뜸하게, 잦은 게시판은 자주 확인한다', async () => {
+  await set({ refreshSeconds: 'auto' });
+  server.embed = true;
+  server.every = 3600; // 3분마다
+  await open();
+  await page.waitForTimeout(SECOND_MS * 60);
+  expect(server.requests).toBe(0);
+
+  server.every = 5; // 10초마다
+  await open();
+  await expect.poll(() => server.requests, { timeout: SECOND_MS * 60 }).toBeGreaterThan(2);
+});
+
+test('자동 주기: 올린 시각을 모르면 30초마다 확인하고, 알게 되면 바로 맞춘다', async () => {
+  await set({ refreshSeconds: 'auto' });
+  server.every = 5;
+  await open();
+  const opened = Date.now();
+  await expect.poll(() => server.requests).toBeGreaterThan(4);
+  const [first, ...rest] = server.times;
+  expect(first - opened).toBeGreaterThan(SECOND_MS * 20);
+  // 첫 확인은 라우터에 맡기므로 응답이 목록을 그린 뒤부터 센다
+  const gaps = rest.map((t, i) => t - server.times[i]);
+  for (const gap of gaps) expect(gap).toBeLessThan(SECOND_MS * 25);
+
+  // 게시판이 조용해지면 간격이 늘어난다
+  server.every = 3600;
+  const before = server.requests;
+  await expect.poll(() => server.requests).toBeGreaterThan(before);
+  const quiet = server.requests;
+  await page.waitForTimeout(SECOND_MS * 60);
+  expect(server.requests).toBe(quiet);
+});
+
+test('자동 주기: 조용하던 게시판에 글이 몰리면 새 글이 보이는 때부터 자주 확인한다', async () => {
+  await set({ refreshSeconds: 'auto' });
+  server.embed = true;
+  server.every = 3600;
+  await open();
+  server.every = 5;
+  post(24, 23, 22, 21, 20, 19, 18, 17, 16, 15);
+  await page.locator('#page-1').click(); // 사용자가 직접 목록을 다시 받는다
+  await expect.poll(async () => (await items())[0]).toBe(id(24));
+  const from = server.requests;
+  await expect.poll(() => server.requests, { timeout: SECOND_MS * 60 }).toBeGreaterThan(from + 2);
+});
+
+test('자동 주기: 마우스가 멈추기를 기다리는 동안 다른 목록을 미리 받아도 새 글을 미루지 않는다', async () => {
+  await set({ refreshSeconds: 'auto' });
+  server.embed = true;
+  server.every = 200; // 100초마다 = 4초
+  await open();
+  await expect.poll(() => server.requests, { timeout: 8000 }).toBe(1); // 첫 확인은 라우터에 맡긴다
+  post(15);
+  server.delay = 200;
+  await expect.poll(() => server.requests, { timeout: 8000, intervals: [20] }).toBe(2);
+  // 답을 기다리는 동안부터 답이 온 뒤까지 목록 위에서 마우스를 움직인다
+  const row = await page.locator('#items > div').nth(3).boundingBox();
+  for (let i = 0; i < 20; i++) {
+    await page.mouse.move(row.x + 20 + i, row.y + 10);
+    await page.waitForTimeout(20);
+  }
+  await page.evaluate((detail) => document.dispatchEvent(new CustomEvent('b64d-list-data', { detail })), `0 ${encode([2, 1]).toString('base64')}`);
+  await expect.poll(line, { timeout: 1500 }).toEqual([[id(14), 'above']]);
+});
+
+test('자동 주기가 기본값이고, 이미 고른 주기는 그대로 둔다', async () => {
+  await popup.locator('#tab-general').click();
+  const picked = popup.locator('input[name="refresh"]:checked');
+  await expect(picked).toHaveValue('10');
+  await popup.evaluate(() => chrome.storage.sync.remove('refreshSeconds'));
+  await expect(picked).toHaveValue('auto');
+  await popup.locator('#refresh-seconds label', { hasText: '1분' }).click();
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 60 });
+  await popup.locator('#refresh-seconds label', { hasText: '자동' }).click();
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 'auto' });
 });
 
 test('자동 디코딩을 꺼도 새로고침은 동작한다', async () => {

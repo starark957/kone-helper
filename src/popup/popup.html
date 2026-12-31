@@ -14,78 +14,159 @@
 
   <div class="tabs" role="tablist" aria-label="설정 묶음">
     <button type="button" role="tab" id="tab-decode" aria-controls="decode" aria-selected="true">디코딩</button>
+    <button type="button" role="tab" id="tab-general" aria-controls="general" aria-selected="false" tabindex="-1">편의·화면</button>
     <button type="button" role="tab" id="tab-users" aria-controls="users" aria-selected="false" tabindex="-1">메모·차단</button>
-    <button type="button" role="tab" id="tab-refresh" aria-controls="refresh" aria-selected="false" tabindex="-1">새로고침</button>
   </div>
 
   <main>
   <div id="decode" role="tabpanel" aria-labelledby="tab-decode">
-    <label class="card main-toggle">
-      <span class="text"><span class="title">자동 디코딩</span></span>
-      <span class="switch">
+    <section class="group">
+      <label class="row main-toggle">
         <input type="checkbox" id="enabled">
-        <span class="slider" aria-hidden="true"></span>
-      </span>
-    </label>
+        <span class="text"><span class="title">자동 디코딩</span></span>
+      </label>
+    </section>
 
     <!-- 자동 디코딩이 꺼져 있으면 아래 옵션은 흐리게 막아 둔다(popup.js) -->
     <fieldset class="options" id="options">
       <section class="group">
-        <h2 class="group-title">디코딩 범위</h2>
-        <div class="card list grid">
-          <label class="row">
-            <span class="text"><span class="title">게시물 제목</span></span>
-            <span class="switch"><input type="checkbox" data-key="areaTitle"><span class="slider" aria-hidden="true"></span></span>
-          </label>
-          <label class="row">
-            <span class="text"><span class="title">게시물 본문</span></span>
-            <span class="switch"><input type="checkbox" data-key="areaBody"><span class="slider" aria-hidden="true"></span></span>
-          </label>
-          <label class="row">
-            <span class="text"><span class="title">게시물 댓글</span></span>
-            <span class="switch"><input type="checkbox" data-key="areaComment"><span class="slider" aria-hidden="true"></span></span>
-          </label>
-          <label class="row" title="게시판, 검색, 홈 화면, 프로필의 글 제목">
-            <span class="text"><span class="title">글 목록</span></span>
-            <span class="switch"><input type="checkbox" data-key="areaList" aria-description="게시판, 검색, 홈 화면, 프로필의 글 제목"><span class="slider" aria-hidden="true"></span></span>
-          </label>
+        <h2 class="group-title" id="areas-title">범위</h2>
+        <div class="segments" id="areas" role="group" aria-labelledby="areas-title">
+          <label><input type="checkbox" data-key="areaTitle">제목</label>
+          <label><input type="checkbox" data-key="areaBody">본문</label>
+          <label><input type="checkbox" data-key="areaComment">댓글</label>
+          <label title="게시판, 검색, 홈 화면, 프로필의 글 제목"><input type="checkbox" data-key="areaList" aria-description="게시판, 검색, 홈 화면, 프로필의 글 제목">글 목록</label>
         </div>
       </section>
 
       <section class="group">
-        <h2 class="group-title">디코딩 옵션</h2>
-        <div class="card list">
-          <label class="row" title="Qw==처럼 16자보다 짧은 것">
-            <span class="text"><span class="title">짧은 Base64도 풀기</span></span>
-            <span class="switch"><input type="checkbox" data-key="shortTokens" aria-description="Qw==처럼 16자보다 짧은 것"><span class="slider" aria-hidden="true"></span></span>
-          </label>
-          <label class="row">
-            <span class="text"><span class="title">코네 주소는 지금 탭에서 열기</span></span>
-            <span class="switch"><input type="checkbox" data-key="koneSameTab"><span class="slider" aria-hidden="true"></span></span>
-          </label>
-          <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
-          <label class="row">
-            <span class="text">
-              <span class="title">링크 만료 표시</span>
-              <span class="desc">링크 사이트에 접속해 만료 여부를 확인합니다</span>
-            </span>
-            <span class="switch"><input type="checkbox" data-key="linkStatus"><span class="slider" aria-hidden="true"></span></span>
-          </label>
-          <div class="row colors">
-            <span class="title" id="color-title">디코딩 강조 색상</span>
-            <div class="swatches" role="radiogroup" aria-labelledby="color-title">
-              <label class="swatch" title="파랑"><input type="radio" name="color" value="blue" aria-label="파랑"><span style="--c: #2563eb"></span></label>
-              <label class="swatch" title="초록"><input type="radio" name="color" value="green" aria-label="초록"><span style="--c: #16a34a"></span></label>
-              <label class="swatch" title="보라"><input type="radio" name="color" value="purple" aria-label="보라"><span style="--c: #7c3aed"></span></label>
-              <label class="swatch" title="주황"><input type="radio" name="color" value="orange" aria-label="주황"><span style="--c: #ea580c"></span></label>
-              <label class="swatch" title="분홍"><input type="radio" name="color" value="pink" aria-label="분홍"><span style="--c: #db2777"></span></label>
-              <label class="swatch" title="회색"><input type="radio" name="color" value="gray" aria-label="회색"><span style="--c: #64748b"></span></label>
-            </div>
+        <h2 class="group-title">옵션</h2>
+        <label class="row">
+          <input type="checkbox" data-key="shortTokens">
+          <span class="text">
+            <span class="title">짧은 Base64도 풀기</span>
+            <span class="desc">Qw==처럼 16자보다 짧은 것도 풉니다</span>
+          </span>
+        </label>
+        <label class="row">
+          <input type="checkbox" data-key="koneSameTab">
+          <span class="text">
+            <span class="title">코네 주소는 지금 탭에서 열기</span>
+          </span>
+        </label>
+        <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
+        <label class="row">
+          <input type="checkbox" data-key="linkStatus">
+          <span class="text">
+            <span class="title">링크 만료 표시</span>
+            <span class="desc">링크 사이트에 접속해 만료 여부를 확인합니다</span>
+          </span>
+        </label>
+      </section>
+    </fieldset>
+
+    <!-- 품번 링크도 이 색을 쓰므로, 자동 디코딩을 꺼도 고를 수 있게 따로 둔다 -->
+    <fieldset class="options" id="color-options">
+      <section class="group">
+        <div class="field">
+          <h2 class="group-title" id="color-title">강조 색상</h2>
+          <div class="swatches" role="radiogroup" aria-labelledby="color-title">
+            <label class="swatch" title="파랑"><input type="radio" name="color" value="blue" aria-label="파랑"><span style="--c: #2563eb"></span></label>
+            <label class="swatch" title="초록"><input type="radio" name="color" value="green" aria-label="초록"><span style="--c: #16a34a"></span></label>
+            <label class="swatch" title="보라"><input type="radio" name="color" value="purple" aria-label="보라"><span style="--c: #7c3aed"></span></label>
+            <label class="swatch" title="주황"><input type="radio" name="color" value="orange" aria-label="주황"><span style="--c: #ea580c"></span></label>
+            <label class="swatch" title="분홍"><input type="radio" name="color" value="pink" aria-label="분홍"><span style="--c: #db2777"></span></label>
+            <label class="swatch" title="회색"><input type="radio" name="color" value="gray" aria-label="회색"><span style="--c: #64748b"></span></label>
           </div>
         </div>
       </section>
     </fieldset>
+  </div>
 
+  <div id="general" role="tabpanel" aria-labelledby="tab-general" hidden>
+    <section class="group" id="products">
+      <h2 class="group-title">작품</h2>
+        <label class="row">
+          <input type="checkbox" data-key="productLinks">
+          <span class="text">
+            <span class="title">품번 링크</span>
+            <span class="desc">RJ, VJ, BJ 번호를 누르면 작품 페이지를 엽니다</span>
+          </span>
+        </label>
+      <fieldset class="options sub" id="product-options">
+        <div class="field">
+          <span class="title" id="preview-title">미리보기</span>
+          <div class="segments" id="preview" role="radiogroup" aria-labelledby="preview-title" aria-describedby="preview-desc">
+            <label><input type="radio" name="preview" value="off">끔</label>
+            <label><input type="radio" name="preview" value="small">작게</label>
+            <label><input type="radio" name="preview" value="full">원본 크기</label>
+          </div>
+        </div>
+        <p class="desc" id="preview-desc">커서를 올리면 DLsite에서 대표 이미지를 받아 옵니다</p>
+        <fieldset class="options" id="preview-options">
+          <div class="field">
+            <label class="title" for="blur-level">흐림</label>
+            <span class="level">
+              <input type="range" id="blur-level" min="0" max="10" step="1">
+              <output id="blur-level-value" for="blur-level"></output>
+            </span>
+          </div>
+        </fieldset>
+      </fieldset>
+    </section>
+
+    <section class="group" id="refresh">
+      <h2 class="group-title" id="refresh-title">글 목록 자동 새로고침</h2>
+      <div class="segments" id="refresh-seconds" role="radiogroup" aria-labelledby="refresh-title">
+        <label><input type="radio" name="refresh" value="0">끔</label>
+        <label><input type="radio" name="refresh" value="auto" aria-describedby="refresh-desc">자동</label>
+        <label><input type="radio" name="refresh" value="5">5초</label>
+        <label><input type="radio" name="refresh" value="10">10초</label>
+        <label><input type="radio" name="refresh" value="30">30초</label>
+        <label><input type="radio" name="refresh" value="60">1분</label>
+        <label><input type="radio" name="refresh" value="180">3분</label>
+        <label><input type="radio" name="refresh" value="300">5분</label>
+      </div>
+      <p class="desc" id="refresh-desc">자동은 글이 올라오는 속도에 맞춰 10초~3분마다 확인합니다</p>
+      <fieldset class="options" id="refresh-options">
+        <div class="field">
+          <span class="title" id="max-skip-title">새 글이 없어도 갱신</span>
+          <div class="segments" id="refresh-max-skip" role="radiogroup" aria-labelledby="max-skip-title" aria-describedby="max-skip-desc">
+            <label><input type="radio" name="max-skip" value="0">끔</label>
+            <label><input type="radio" name="max-skip" value="60">1분</label>
+            <label><input type="radio" name="max-skip" value="120">2분</label>
+            <label><input type="radio" name="max-skip" value="300">5분</label>
+            <label><input type="radio" name="max-skip" value="600">10분</label>
+          </div>
+        </div>
+        <p class="desc" id="max-skip-desc">고른 시간이 지나면 댓글 수와 지워진 글도 반영합니다</p>
+        <label class="row">
+          <input type="checkbox" data-key="refreshIndicator">
+          <span class="text">
+            <span class="title">새로고침 표시</span>
+            <span class="desc">화면 왼쪽 아래에 도는 아이콘을 보입니다</span>
+          </span>
+        </label>
+      </fieldset>
+    </section>
+
+    <section class="group" id="layout">
+      <h2 class="group-title">화면</h2>
+        <label class="row">
+          <input type="checkbox" data-key="wideLayout">
+          <span class="text">
+            <span class="title">넓게 보기</span>
+            <span class="desc">코네의 너비 제한을 풀어 창에 꽉 채웁니다</span>
+          </span>
+        </label>
+        <label class="row">
+          <input type="checkbox" data-key="hideSubInfo">
+          <span class="text">
+            <span class="title">서브 정보 숨기기</span>
+            <span class="desc">오른쪽의 서브 소개와 규칙을 숨깁니다</span>
+          </span>
+        </label>
+    </section>
   </div>
 
   <!-- 메모와 차단은 자동 디코딩과 따로 동작하므로 탭을 나눈다 -->
@@ -94,68 +175,37 @@
 
     <section class="group">
       <h2 class="group-title">사용자 메모</h2>
-      <div class="card list">
-        <p class="users-empty desc" id="memos-empty">코네에서 닉네임을 우클릭하면 메모할 수 있습니다</p>
-        <ul class="users" id="memos" aria-label="메모한 사용자" hidden></ul>
-      </div>
+      <p class="users-empty desc" id="memos-empty">코네에서 닉네임을 우클릭하면 메모할 수 있습니다</p>
+      <ul class="users" id="memos" aria-label="메모한 사용자" hidden></ul>
     </section>
 
     <section class="group">
       <h2 class="group-title">사용자 차단</h2>
-      <div class="card list">
-        <p class="users-empty desc" id="blocked-empty">코네에서 닉네임을 우클릭하면 차단할 수 있습니다</p>
-        <ul class="users" id="blocked" aria-label="차단한 사용자" hidden></ul>
+      <!-- 목록이 길어도 묻히지 않게 목록 위에 둔다 -->
         <label class="row">
-          <span class="text"><span class="title">흔적 없이 숨기기</span></span>
-          <span class="switch"><input type="checkbox" data-key="blockNoTrace"><span class="slider" aria-hidden="true"></span></span>
+          <input type="checkbox" data-key="blockNoTrace">
+          <span class="text">
+            <span class="title">흔적 없이 숨기기</span>
+            <span class="desc">차단했다는 표시도 남기지 않습니다</span>
+          </span>
         </label>
-      </div>
+      <p class="users-empty desc" id="blocked-empty">코네에서 닉네임을 우클릭하면 차단할 수 있습니다</p>
+      <ul class="users" id="blocked" aria-label="차단한 사용자" hidden></ul>
     </section>
 
     <section class="group backup">
-      <div class="card list">
-        <div class="row">
-          <span class="text">
-            <span class="title">백업</span>
-            <span class="desc" id="backup-status" role="status"></span>
-          </span>
-          <span class="buttons">
-            <button type="button" id="export">내보내기</button>
-            <button type="button" id="import">가져오기</button>
-          </span>
-          <input type="file" id="import-file" accept=".json,application/json" aria-label="백업 파일" hidden>
+      <div class="field">
+        <div class="text">
+          <h2 class="group-title">백업</h2>
+          <span class="desc" id="backup-status" role="status"></span>
         </div>
+        <span class="buttons">
+          <button type="button" id="export">내보내기</button>
+          <button type="button" id="import">가져오기</button>
+        </span>
+        <input type="file" id="import-file" accept=".json,application/json" aria-label="백업 파일" hidden>
       </div>
     </section>
-  </div>
-
-  <div id="refresh" role="tabpanel" aria-labelledby="tab-refresh" hidden>
-    <div class="card list">
-      <label class="row">
-        <span class="text"><span class="title">글 목록 자동 새로고침</span></span>
-        <span class="switch"><input type="checkbox" data-key="autoRefresh"><span class="slider" aria-hidden="true"></span></span>
-      </label>
-      <fieldset class="options" id="refresh-options">
-        <label class="row">
-          <span class="title">확인 주기</span>
-          <select id="refresh-seconds">
-            <option value="5">5초</option>
-            <option value="10">10초</option>
-            <option value="30">30초</option>
-            <option value="60">1분</option>
-            <option value="180">3분</option>
-            <option value="300">5분</option>
-          </select>
-        </label>
-        <label class="row">
-          <span class="text">
-            <span class="title">새로고침 표시</span>
-            <span class="desc">화면 왼쪽 아래에 도는 아이콘을 보입니다</span>
-          </span>
-          <span class="switch"><input type="checkbox" data-key="refreshIndicator"><span class="slider" aria-hidden="true"></span></span>
-        </label>
-      </fieldset>
-    </div>
   </div>
   </main>
 

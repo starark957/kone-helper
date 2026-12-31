@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
 
-  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus, autoRefresh } = root.B64D;
+  const { settings, selectors, base64, replacer, blocklist, memos, listAuthors, users, blocker, memoView, userMenu, linkStatus, productPreview, autoRefresh } = root.B64D;
 
   /** 처리가 무거울 때(긴 글 등) 다음 처리까지 기다리는 시간 */
   const THROTTLE_MS = 200;
@@ -25,21 +25,23 @@
   /**
    * 처리할 수 있는 영역 목록. 본문·댓글은 풀린 주소를 링크로 만들고,
    * 제목은 텍스트로만 바꾼다(목록 제목은 링크 안이라 클릭 전환 없이 원문 툴팁만 붙는다).
-   * key는 영역별 켜기·끄기 설정 이름이다.
-   * isolateClicks: 디코딩한 요소를 누른 클릭이 바깥(댓글 행의 클릭 처리)으로 퍼지지 않게 한다.
+   * key는 영역별 디코딩 켜기·끄기 설정 이름이다.
+   * products: 품번(RJ·VJ·BJ)을 DLsite 링크로 만들지. 목록 제목은 행 전체가 링크(<a>)라 만들지 않는다.
+   * isolateClicks: 치환한 요소를 누른 클릭이 바깥(댓글 행의 클릭 처리)으로 퍼지지 않게 한다.
    * 목록 제목은 <a> 안이라 막으면 페이지 라우터가 클릭을 못 받으므로 댓글에만 쓴다.
    * join: 여러 노드에 나뉜 Base64를 이어 붙여 푸는 방식(이슈 #26). 본문은 줄마다 <p>('paragraph'),
    * 댓글은 줄마다 텍스트 노드('line')로 그려진다. 제목·목록 제목은 한 줄 영역이라 잇지 않는다.
    */
   const ALL_AREAS = Object.freeze([
-    { key: 'areaBody', selector: selectors.postBody, opts: base64.AREA.body, linkify: true, join: 'paragraph' },
-    { key: 'areaTitle', selector: selectors.postTitle, opts: base64.AREA.title, linkify: false },
-    { key: 'areaList', selector: selectors.listTitle, opts: base64.AREA.title, linkify: false },
+    { key: 'areaBody', selector: selectors.postBody, opts: base64.AREA.body, linkify: true, products: true, join: 'paragraph' },
+    { key: 'areaTitle', selector: selectors.postTitle, opts: base64.AREA.title, linkify: false, products: true },
+    { key: 'areaList', selector: selectors.listTitle, opts: base64.AREA.title, linkify: false, products: false },
     {
       key: 'areaComment',
       selector: selectors.comment,
       opts: base64.AREA.body,
       linkify: true,
+      products: true,
       isolateClicks: true,
       join: 'line',
     },
@@ -54,17 +56,29 @@
     '[data-b64d-blocked]',
   ];
 
-  /** 지금 설정으로 디코딩할 영역들(꺼져 있으면 빈 배열)과, 바뀌면 다시 처리할 곳의 선택자 합집합 */
+  /** 지금 설정으로 처리할 영역들(꺼져 있으면 빈 배열)과, 바뀌면 다시 처리할 곳의 선택자 합집합 */
   let areas = [];
   let watchUnion = '';
 
-  /** 설정에 맞춰 영역별 기준·표시 방식을 만든다. */
+  /** 설정에 맞춰 영역별 기준·표시 방식을 만든다. 디코딩이 꺼진 영역은 opts를 null로 넘겨 품번 링크만 처리한다. */
   function buildAreas(s) {
-    areas = ALL_AREAS.filter((a) => s.enabled && s[a.key]).map((a) => ({
-      selector: a.selector,
-      opts: s.shortTokens ? a.opts : { ...a.opts, allowShort: false },
-      display: { linkify: a.linkify, koneSameTab: s.koneSameTab, isolateClicks: !!a.isolateClicks, join: a.join || null },
-    }));
+    areas = [];
+    for (const a of ALL_AREAS) {
+      const decode = s.enabled && s[a.key];
+      const products = s.productLinks && a.products;
+      if (!decode && !products) continue;
+      areas.push({
+        selector: a.selector,
+        opts: decode ? (s.shortTokens ? a.opts : { ...a.opts, allowShort: false }) : null,
+        display: {
+          linkify: a.linkify,
+          koneSameTab: s.koneSameTab,
+          isolateClicks: !!a.isolateClicks,
+          join: a.join || null,
+          products,
+        },
+      });
+    }
     watchUnion = [...areas.map((a) => a.selector), ...USER_WATCH].join(', ');
   }
 
@@ -96,6 +110,7 @@
         }
       }
     });
+    productPreview.closeStale();
     if (current.linkStatus) linkStatus.watch();
     lastScanMs = performance.now() - t0;
   }
@@ -126,6 +141,7 @@
    */
   function onMutations(records) {
     replacer.closeStalePopover(); // 글이나 댓글이 사라지기만 한 변경은 아래에서 처리하지 않는다
+    productPreview.closeStale();
     if (timer || !isRelevant(records)) return;
     if (lastScanMs < CHEAP_SCAN_MS) scan();
     else timer = setTimeout(scan, THROTTLE_MS);
@@ -148,6 +164,7 @@
       memoView.clear();
     });
     userMenu.close();
+    productPreview.setOptions(next);
     updateMenu();
     scan();
     autoRefresh.setOptions(next);
@@ -155,6 +172,7 @@
 
   replacer.installClickHandler();
   userMenu.install();
+  productPreview.install();
   observer = new MutationObserver(onMutations);
 
   function start() {

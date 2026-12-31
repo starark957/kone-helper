@@ -64,7 +64,7 @@
       file = null;
     }
     // 새 형식은 구조도 다를 수 있으므로 형식의 번호를 먼저 본다
-    if (file?.app === APP && file.format > FORMAT && typeof file.format === 'number') {
+    if (file?.app === APP && typeof file.format === 'number' && file.format > FORMAT) {
       throw new Error('더 새로운 버전에서 만든 백업 파일입니다. 확장을 업데이트한 뒤 다시 해 보세요.');
     }
     if (file?.app !== APP || file.format !== FORMAT || !Array.isArray(file.memos) || !Array.isArray(file.blocked)) {

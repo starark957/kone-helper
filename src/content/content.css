@@ -9,7 +9,8 @@
  */
 
 .b64d,
-.b64d-pop {
+.b64d-pop,
+[data-b64d-site] {
   --b64d-hl: #2563eb;
   --b64d-text-fill: color-mix(in srgb, var(--b64d-hl) 20%, transparent);
   --b64d-text-fill-hover: color-mix(in srgb, var(--b64d-hl) 30%, transparent);
@@ -17,16 +18,18 @@
 }
 
 :root.dark .b64d,
-:root.dark .b64d-pop {
+:root.dark .b64d-pop,
+:root.dark [data-b64d-site] {
   --b64d-hl: #60a5fa;
   --b64d-text-fill: color-mix(in srgb, var(--b64d-hl) 40%, transparent);
   --b64d-text-fill-hover: color-mix(in srgb, var(--b64d-hl) 55%, transparent);
   --b64d-text-color: #eef4ff;
 }
 
-/* 페이지 위에 뜨는 상자(우클릭 메뉴, 원문 말풍선)의 색. 팝업의 색과 같다. */
+/* 페이지 위에 뜨는 상자(우클릭 메뉴, 원문 말풍선, 품번 미리보기)의 색. 팝업의 색과 같다. */
 .b64d-menu,
-.b64d-pop {
+.b64d-pop,
+.b64d-preview {
   --b64d-surface: #ffffff;
   --b64d-surface-line: #d8dee4;
   --b64d-surface-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
@@ -34,7 +37,8 @@
 }
 
 :root.dark .b64d-menu,
-:root.dark .b64d-pop {
+:root.dark .b64d-pop,
+:root.dark .b64d-preview {
   --b64d-surface: #22262b;
   --b64d-surface-line: #3d444d;
   --b64d-surface-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -45,16 +49,16 @@
  * 강조 색상 설정: content.js가 <html data-b64d-color="…">를 붙인다. 파랑(blue)은 위의 기본값.
  * 강조색(--b64d-hl)과 칩 글자색만 바꾸고, 칩 배경은 강조색을 섞어 만든다. 다크 모드 쪽이 선택자가 더 구체적이라 이긴다.
  */
-:root[data-b64d-color='green'] :is(.b64d, .b64d-pop) { --b64d-hl: #16a34a; --b64d-text-color: #14532d; }
-:root.dark[data-b64d-color='green'] :is(.b64d, .b64d-pop) { --b64d-hl: #4ade80; --b64d-text-color: #effdf4; }
-:root[data-b64d-color='purple'] :is(.b64d, .b64d-pop) { --b64d-hl: #7c3aed; --b64d-text-color: #4c1d95; }
-:root.dark[data-b64d-color='purple'] :is(.b64d, .b64d-pop) { --b64d-hl: #a78bfa; --b64d-text-color: #f5f3ff; }
-:root[data-b64d-color='orange'] :is(.b64d, .b64d-pop) { --b64d-hl: #ea580c; --b64d-text-color: #7c2d12; }
-:root.dark[data-b64d-color='orange'] :is(.b64d, .b64d-pop) { --b64d-hl: #fb923c; --b64d-text-color: #fff7ed; }
-:root[data-b64d-color='pink'] :is(.b64d, .b64d-pop) { --b64d-hl: #db2777; --b64d-text-color: #831843; }
-:root.dark[data-b64d-color='pink'] :is(.b64d, .b64d-pop) { --b64d-hl: #f472b6; --b64d-text-color: #fdf2f8; }
-:root[data-b64d-color='gray'] :is(.b64d, .b64d-pop) { --b64d-hl: #64748b; --b64d-text-color: #1e293b; }
-:root.dark[data-b64d-color='gray'] :is(.b64d, .b64d-pop) { --b64d-hl: #94a3b8; --b64d-text-color: #f1f5f9; }
+:root[data-b64d-color='green'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #16a34a; --b64d-text-color: #14532d; }
+:root.dark[data-b64d-color='green'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #4ade80; --b64d-text-color: #effdf4; }
+:root[data-b64d-color='purple'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #7c3aed; --b64d-text-color: #4c1d95; }
+:root.dark[data-b64d-color='purple'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #a78bfa; --b64d-text-color: #f5f3ff; }
+:root[data-b64d-color='orange'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #ea580c; --b64d-text-color: #7c2d12; }
+:root.dark[data-b64d-color='orange'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #fb923c; --b64d-text-color: #fff7ed; }
+:root[data-b64d-color='pink'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #db2777; --b64d-text-color: #831843; }
+:root.dark[data-b64d-color='pink'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #f472b6; --b64d-text-color: #fdf2f8; }
+:root[data-b64d-color='gray'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #64748b; --b64d-text-color: #1e293b; }
+:root.dark[data-b64d-color='gray'] :is(.b64d, .b64d-pop, [data-b64d-site]) { --b64d-hl: #94a3b8; --b64d-text-color: #f1f5f9; }
 
 .b64d [hidden] {
   display: none !important;
@@ -518,6 +522,46 @@ span[data-b64d-memo]::after {
   content: '만료됨';
 }
 
+/*
+ * 품번 링크(replacer.js): 사이트 이름표와 품번을 테두리로 묶은 칩. 배경을 채운 Base64 칩과 구분된다.
+ * 이름표는 CSS로만 붙여서, 글을 복사할 때 섞이지 않는다.
+ * 코네 본문의 링크 스타일에 덮이지 않도록 속성을 두 번 써서 우선순위를 높인다.
+ */
+a[data-b64d-site][data-b64d-site] {
+  padding: 0.1em 0.35em 0.1em 0.2em;
+  border: 1px solid color-mix(in srgb, var(--b64d-hl) 55%, transparent);
+  border-radius: 4px;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+
+a[data-b64d-site][data-b64d-site]::before {
+  display: inline-block;
+  margin-right: 0.45em;
+  padding: 0 0.4em;
+  border-radius: 3px;
+  background: var(--b64d-text-fill);
+  color: var(--b64d-text-color);
+  content: attr(data-b64d-site);
+  font-size: 0.7em;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: 0.12em;
+}
+
+a[data-b64d-site][data-b64d-site]:hover {
+  background: color-mix(in srgb, var(--b64d-hl) 15%, transparent);
+}
+
+a[data-b64d-site][data-b64d-site]:focus-visible {
+  outline: 2px solid var(--b64d-hl);
+  outline-offset: 2px;
+}
+
 /* ── 주소로 풀린 결과(본문): 한 줄을 따로 차지하는 카드 ── */
 .b64d.b64d-card {
   display: flex;
@@ -784,6 +828,51 @@ span[data-b64d-memo]::after {
   }
 }
 
+/* ── 품번 대표 이미지 미리보기(body 끝에 붙는다) ── */
+.b64d-preview {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--b64d-surface-line);
+  border-radius: 10px;
+  background: var(--b64d-surface);
+  box-shadow: var(--b64d-surface-shadow);
+  pointer-events: none;
+}
+
+.b64d-preview img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(var(--b64d-preview-max, 320px), calc(var(--b64d-preview-vw, 100vw) - 18px));
+  max-height: min(var(--b64d-preview-max, 320px), calc(100vh - 18px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* 원본 크기로 보기: 화면보다 큰 이미지만 줄인다 */
+.b64d-preview.is-full {
+  --b64d-preview-max: 100vmax;
+}
+
+/*
+ * ── 화면 너비 (layout.js) ──
+ * 코네는 위쪽 막대, 본문, 글 화면 아래의 이동 버튼을 저마다 max-w-7xl로 묶는다(2026-12-31 확인).
+ * 우측 칸은 글 목록·글과 나란히 놓인 칸이다. 왼쪽 메뉴(aside)와 다른 너비 제한은 그대로 둔다.
+ */
+:root[data-b64d-wide] :is(header, #main) .max-w-7xl {
+  max-width: none !important;
+}
+
+:root[data-b64d-no-side] #main .flex.gap-4 > :has(#post-list, #post-article) ~ .hidden.w-64.shrink-0 {
+  display: none !important;
+}
+
 /* ── 글 목록 자동 새로고침 (auto-refresh.js) ── */
 
 /* 새 글과 원래 있던 글 사이의 경계선. 줄 높이가 바뀌지 않게 그림자로 그린다. */
@@ -815,6 +904,21 @@ a[data-b64d-new-line='below'] {
   color: #71717a;
   opacity: 0.8;
   pointer-events: none;
+}
+
+/*
+ * 코네의 왼쪽 메뉴는 80rem부터 보인다. 접혀 있으면(폭 2rem) 그 가운데에 둔다.
+ * 펼치면 맨 아래의 링크를 가리므로, 그 위 언어 고르기 줄의 비어 있는 오른쪽으로 옮긴다(2026-12-31 확인).
+ */
+@media (min-width: 80rem) {
+  .b64d-refresh {
+    left: calc(1rem - 10px);
+  }
+
+  :root:has(#main > aside:is([data-open='true'], [data-hover='true'])) .b64d-refresh {
+    bottom: 50px;
+    left: calc(16rem - 32px);
+  }
 }
 
 :root.dark .b64d-refresh {
