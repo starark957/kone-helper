@@ -16,6 +16,7 @@
   <!--
     코네의 게시판 화면과 라우터를 본뜬 페이지 (2026-12-28 확인 기준). auto-refresh.spec.js가 씁니다.
     - 지금 주소와 같은 링크를 누르면 전체를 새로 열지 않고 목록만 다시 받아, 글 ID가 같은 행은 그대로 두고 그린다.
+    - 남은 행의 댓글 수는 새로 받은 값으로 바뀐다.
     - 받지 못하면 목록이 사라지고 오류 화면이 나온다. 그 화면에서도 같은 링크를 누르면 다시 받는다.
     - 공지는 목록과 다른 상자(.bg-muted)에 있고 목록 응답에 없다.
   -->
@@ -29,10 +30,12 @@
     window.renders = 0;
     window.started = Math.random();
 
-    function row([id, title, author]) {
+    const countOf = (comments) => (comments ? `[${comments}]` : '');
+
+    function row([id, title, author, comments]) {
       const div = document.createElement('div');
       div.innerHTML = `<a class="group/article" href="/s/live/${id}">
-        <div class="md:block"><div title="${title}" class="md:grid"><div class="min-w-0"><div class="flex items-center gap-1"><span class="text-ellipsis">${title}</span></div></div>
+        <div class="md:block"><div title="${title}" class="md:grid"><div class="min-w-0"><div class="flex items-center gap-1"><span class="text-ellipsis">${title}</span><span class="comments">${countOf(comments)}</span></div></div>
         <div class="flex min-w-0"><div class="shrink-0"><span class="align-middle">${author}</span></div></div></div></div></a>`;
       return location.search.includes('gallery') ? div.firstElementChild : div; // 갤러리 보기에서는 행이 링크 자신이다
     }
@@ -49,6 +52,7 @@
       rows.forEach((r, i) => {
         const el = old.get(r[0]) ?? row(r);
         el.dataset.id = r[0];
+        el.querySelector('.comments').textContent = countOf(r[3]);
         old.delete(r[0]);
         if (list.children[i] !== el) list.insertBefore(el, list.children[i] ?? null);
       });
@@ -80,6 +84,7 @@
         await new Promise((resolve) => setTimeout(resolve, 0));
         if (link.href !== location.href) history.pushState(null, '', link.href);
         window.routed = (window.routed ?? 0) + 1;
+        (window.routedAt ??= []).push(Date.now());
         await load();
       });
       addEventListener('popstate', load);

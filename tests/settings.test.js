@@ -22,6 +22,7 @@ const DEFAULTS = {
   productBlurLevel: 5,
   autoRefresh: true,
   refreshSeconds: 30,
+  refreshMaxSkip: 60,
   refreshIndicator: true,
   wideLayout: false,
   hideSubInfo: false,
@@ -55,6 +56,7 @@ test('저장된 값이 기본값보다 우선', () => {
     productBlurLevel: 8,
     autoRefresh: false,
     refreshSeconds: 60,
+    refreshMaxSkip: 0,
     refreshIndicator: false,
     wideLayout: true,
     hideSubInfo: true,
@@ -89,6 +91,15 @@ test('새로고침 주기는 정해진 값만, 팝업의 목록과 같다', () =
   const options = [...html.matchAll(/name="refresh" value="(\d+)">(\d+)(초|분)</g)];
   assert.deepEqual(options.map((m) => Number(m[1])), settings.REFRESH_SECONDS);
   for (const [, value, n, unit] of options) assert.equal(Number(value), n * (unit === '분' ? 60 : 1));
+});
+
+test('새 글이 없어도 갱신하는 시간은 정해진 값만, 팝업의 목록과 같다', () => {
+  for (const n of settings.REFRESH_MAX_SKIPS) assert.equal(settings.normalize({ refreshMaxSkip: n }).refreshMaxSkip, n);
+  for (const n of [1, -60, 90, '60', null, false, Infinity]) assert.equal(settings.normalize({ refreshMaxSkip: n }).refreshMaxSkip, 60);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
+  const options = [...html.matchAll(/name="max-skip" value="(\d+)">(끔|(\d+)분)</g)];
+  assert.deepEqual(options.map((m) => Number(m[1])), settings.REFRESH_MAX_SKIPS);
+  for (const [, value, label, minutes] of options) assert.equal(Number(value), label === '끔' ? 0 : minutes * 60);
 });
 
 test('흐림 정도는 정해진 범위의 정수만, 팝업의 막대와 같다', () => {

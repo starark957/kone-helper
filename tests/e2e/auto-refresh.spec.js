@@ -29,12 +29,12 @@ let page;
 /** @type {import('@playwright/test').Page} */
 let popup;
 
-/** 서버에 있는 글 번호(최신순)와 받은 요청 수, 요청을 받은 시각. fail이면 실패로, delay면 그만큼 늦게, garbage면 읽을 수 없는 형식으로 답한다. */
+/** 서버에 있는 글 번호(최신순)와 글마다의 댓글 수, 받은 요청 수, 요청을 받은 시각. fail이면 실패로, delay면 그만큼 늦게, garbage면 읽을 수 없는 형식으로 답한다. */
 let server;
 
 const id = (n) => articleId(uuid(n));
 const authorOf = (n) => ({ id: `fake_${n}`, nick: `가짜${n}` });
-const rowsOf = (posts) => posts.map((n) => [id(n), `글 ${n}`, authorOf(n).nick]);
+const rowsOf = (posts) => posts.map((n) => [id(n), `글 ${n}`, authorOf(n).nick, server.comments[n] ?? 0]);
 const listOf = (p) => ({ 2: [2, 1], empty: [] })[p] ?? server.posts;
 
 async function reply(route) {
@@ -90,10 +90,10 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async () => {
-  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], requests: 0, times: [], fail: null, delay: 0, garbage: false };
+  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], comments: {}, requests: 0, times: [], fail: null, delay: 0, garbage: false };
   popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
-  await set({ refreshSeconds: 10 });
+  await set({ refreshSeconds: 10, refreshMaxSkip: 0 });
   page = await context.newPage();
 });
 
@@ -212,6 +212,109 @@ test('새 글이 없으면 확인만 하고 페이지는 다시 그리지 않는
   await page.locator('#page-1').click();
   await expect.poll(items).toEqual(server.posts.map(id));
   await expect(page.locator(LINE)).toHaveCount(0);
+});
+
+/** 새 글이 없어도 목록을 다시 받을 때까지의 시간(1분). 줄인 시간으로 2.4초 */
+const MAX_SKIP_MS = SECOND_MS * 60;
+const routedAt = () => page.evaluate(() => window.routedAt ?? []);
+
+test('새 글이 없어도 고른 시간이 지나면 목록을 다시 받아 댓글 수와 지워진 글을 반영한다', async () => {
+  await set({ refreshMaxSkip: 60 });
+  await open();
+  await settle();
+  await page.evaluate(() => {
+    window.first = document.querySelector('#items > div');
+  });
+  server.comments = { 14: 3 };
+  server.posts = [14, 13, 11, 10, 9, 8, 7, 6, 5, 4];
+  await expect.poll(items).toEqual(server.posts.map(id));
+  await expect(page.locator('#items .comments').first()).toHaveText('[3]');
+  const [first, second] = await routedAt();
+  expect(second - first).toBeGreaterThanOrEqual(MAX_SKIP_MS - 50);
+  // 있던 행은 그대로이고, 새 글이 아니므로 경계선도 없다
+  expect(await page.evaluate(() => window.first === document.querySelector('#items > div'))).toBe(true);
+  await expect(page.locator(LINE)).toHaveCount(0);
+  // 한 번으로 끝나지 않는다
+  await expect.poll(async () => (await routedAt()).length).toBeGreaterThan(2);
+});
+
+test('새 글로 목록을 다시 받았으면 그때부터 다시 센다', async () => {
+  const wait = MAX_SKIP_MS * 2; // 1분이면 준비하는 사이에 지나가 버린다
+  await set({ refreshMaxSkip: 120 });
+  await open();
+  await settle();
+  await page.waitForTimeout(INTERVAL_MS);
+  post(15);
+  await expect.poll(line).toEqual([[id(14), 'above']]);
+  await expect.poll(async () => (await routedAt()).length, { timeout: wait * 2 }).toBe(3);
+  const [first, second, third] = await routedAt();
+  expect(second - first).toBeLessThan(wait);
+  expect(third - second).toBeGreaterThanOrEqual(wait - 50);
+  // 경계선은 새 글이 없는 갱신으로 지워지거나 옮겨지지 않는다
+  expect(await line()).toEqual([[id(14), 'above']]);
+});
+
+test('새 글이 없어도 갱신할 때가 되었어도, 코네가 답하지 못하면 보던 목록을 남긴다', async () => {
+  await set({ refreshMaxSkip: 60 });
+  await open();
+  await settle();
+  server.fail = 'error';
+  await page.waitForTimeout(MAX_SKIP_MS * 1.5);
+  expect(await routedAt()).toHaveLength(1);
+  await expect(page.locator('#items > div')).toHaveCount(10);
+  server.fail = null;
+  await expect.poll(async () => (await routedAt()).length, { timeout: 15_000 }).toBeGreaterThan(1);
+  await expect(page.locator('#items > div')).toHaveCount(10);
+});
+
+test('새 글이 없어도 갱신할 때가 되었어도, 목록 위에서 마우스를 움직이는 동안은 기다린다', async () => {
+  await set({ refreshMaxSkip: 60 });
+  await open();
+  await settle();
+  const box = await page.locator('#items > div').nth(3).boundingBox();
+  const [first] = await routedAt();
+  for (let i = 0; Date.now() - first < MAX_SKIP_MS * 1.5; i++) {
+    await page.mouse.move(box.x + 20 + (i % 2) * 5, box.y + 10);
+    await page.waitForTimeout(20);
+  }
+  expect(await routedAt()).toHaveLength(1);
+  await expect.poll(async () => (await routedAt()).length).toBe(2);
+});
+
+test('새 글이 없어도 갱신할 때가 되었어도, 닉네임 메뉴가 열려 있는 동안은 기다린다', async () => {
+  await set({ refreshMaxSkip: 60 });
+  await open();
+  await settle();
+  await page.locator(`[data-id="${id(13)}"] .align-middle`).click({ button: 'right' });
+  await expect(page.locator('.b64d-menu')).toBeVisible();
+  await page.mouse.move(5, 5); // 목록 위의 마우스 때문에 기다리는 것과 구분한다
+  await page.waitForTimeout(MAX_SKIP_MS * 1.5);
+  expect(await routedAt()).toHaveLength(1);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await routedAt()).length).toBe(2);
+});
+
+test('팝업에서 새 글이 없어도 갱신하는 시간을 고르고 끌 수 있다', async () => {
+  await popup.evaluate(() => chrome.storage.sync.remove('refreshMaxSkip'));
+  await popup.bringToFront();
+  await popup.reload();
+  await popup.locator('#tab-general').click();
+  const skip = (name) => popup.locator('#refresh-max-skip label', { hasText: new RegExp(`^${name}$`) });
+  await expect(skip('1분').locator('input')).toBeChecked(); // 기본값
+  await skip('끔').click();
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshMaxSkip'))).toEqual({ refreshMaxSkip: 0 });
+  await open();
+  await settle();
+  await page.waitForTimeout(MAX_SKIP_MS * 1.3);
+  expect(await routedAt()).toHaveLength(1);
+
+  // 이미 지난 시간을 고르면 다음 확인 때 바로 다시 받는다
+  await popup.bringToFront();
+  await skip('1분').click();
+  await expect.poll(async () => (await routedAt()).length, { timeout: INTERVAL_MS * 4 }).toBe(2);
+
+  await popup.locator('#refresh-seconds label', { hasText: '끔' }).click();
+  await expect(skip('1분').locator('input')).toBeDisabled();
 });
 
 test('화면에 있던 글이 모두 밀려날 만큼 올라오면 경계선은 마지막 글 아래에 있다', async () => {

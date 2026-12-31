@@ -1,8 +1,9 @@
 // 글 목록 자동 새로고침: 새 글이 올라오면 사용자가 새로고침하지 않아도 목록 위에 펼쳐 보여 준다.
 //
 // 1. 페이지가 보냈던 목록 요청을 그대로 다시 보내(list-data.js) 첫 글이 처음 보는 글인지 본다.
-// 2. 새 글이 있을 때만 페이지의 라우터에 새로고침을 맡긴다. 지금 주소와 같은 링크를 누르면 코네(SvelteKit)는 화면을
-//    새로 열지 않고 데이터만 다시 받아, 글 ID가 같은 행은 그대로 두고 새 글의 행만 더한다(2026-12-28 확인).
+// 2. 새 글이 있거나 목록을 다시 받은 지 오래되었을 때(refreshMaxSkip)만 페이지의 라우터에 새로고침을 맡긴다.
+//    지금 주소와 같은 링크를 누르면 코네(SvelteKit)는 화면을 새로 열지 않고 데이터만 다시 받아, 글 ID가 같은 행은
+//    그대로 두고 새 글의 행만 더한다(2026-12-28 확인). 남은 행의 댓글 수 등은 제자리에서 바뀐다(2026-12-31 확인).
 //    처음 연 화면의 목록은 HTML에 들어 있어 다시 보낼 요청이 없다. 그때는 1을 건너뛴다.
 // 3. 행이 더해지면 원래 있던 글 위에 경계선을 긋고 새 글을 펼친다. 사용자가 직접 목록을 다시 받은 때도 같다.
 //
@@ -60,6 +61,8 @@
   let lastPage = null;
   let timer = 0;
   let lastTry = 0;
+  /** 라우터가 목록을 마지막으로 다시 받은 시각. 다른 화면에서 왔으면 그 화면을 연 시각 */
+  let lastRefresh = 0;
   /** 목록 위에서 마우스를 마지막으로 움직이거나 누른 시각. 목록을 벗어나면 0 */
   let lastAim = 0;
   let failures = 0;
@@ -220,6 +223,11 @@
     lastAim = e.target instanceof Element && e.target.closest(selectors.list.root) ? Date.now() : 0;
   }
 
+  /** 새 글이 없어도 목록을 다시 받을 때인지. 새 글만 보면 댓글 수와 지워진 글이 옛날 그대로 남는다. */
+  function isStale() {
+    return options.refreshMaxSkip > 0 && Date.now() - lastRefresh >= options.refreshMaxSkip * SECOND_MS;
+  }
+
   async function check() {
     timer = 0;
     if (aimTime() > 0) return schedule(aimTime());
@@ -240,7 +248,8 @@
       lastTry = Date.now(); // 답이 주기보다 늦게 와도 쉬지 않고 다시 묻지 않게 한다
       blind = false;
       setFailures(ids ? 0 : failures + 1);
-      if (!ids || ids.length === 0 || seen.has(ids[0]) || document.querySelector(BUSY)) return arm();
+      if (!ids || ids.length === 0 || document.querySelector(BUSY)) return arm();
+      if (seen.has(ids[0]) && !isStale()) return arm();
     } else {
       // 목록이 사라졌으면(오류 화면) 다시 받아 되돌린다
       const hasRows = rows.length > 0;
@@ -248,6 +257,7 @@
       blind = hasRows;
     }
     if (aimTime() > 0) return schedule(aimTime()); // 묻는 사이에 움직이기 시작했다
+    lastRefresh = lastTry; // 다음 확인의 때를 재는 시각과 같아야, 주기와 같은 시간을 골랐을 때 한 번 더 미뤄지지 않는다
     refreshPage();
     update();
     return arm();
@@ -297,6 +307,7 @@
     // 다른 탭에 다녀온 것이면 남은 시간만 기다린다. 오래 있다 왔으면 바로 확인한다.
     if (next !== null && next !== lastPage) {
       lastTry = Date.now();
+      lastRefresh = lastTry;
       blind = false;
       setFailures(0);
     }

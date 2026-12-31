@@ -16,6 +16,7 @@
   const colors = radios('color');
   const previews = radios('preview');
   const refreshes = radios('refresh');
+  const maxSkips = radios('max-skip');
 
   const tabs = [...document.querySelectorAll('[role="tab"]')];
 
@@ -67,6 +68,7 @@
     check(colors, s.color);
     check(previews, !s.productPreview ? 'off' : s.productFullSize ? 'full' : 'small');
     check(refreshes, String(s.autoRefresh ? s.refreshSeconds : 0));
+    check(maxSkips, String(s.refreshMaxSkip));
   }
 
   /** 저장된 목록. 검색어가 바뀌면 다시 읽지 않고 이것으로 그린다. */
@@ -253,6 +255,7 @@
     onPick(colors, (color) => ({ color }));
     onPick(previews, (size) => (size === 'off' ? { productPreview: false } : { productPreview: true, productFullSize: size === 'full' }));
     onPick(refreshes, (seconds) => (seconds === '0' ? { autoRefresh: false } : { autoRefresh: true, refreshSeconds: Number(seconds) }));
+    onPick(maxSkips, (seconds) => ({ refreshMaxSkip: Number(seconds) }));
     settings.onChange(renderSaved); // 다른 창이나 다른 기기에서 바꿨을 때
   }
 
