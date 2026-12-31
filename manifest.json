@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kone Helper",
   "version": "1.6.0",
-  "description": "코네(kone.gg)에 글 목록 자동 새로고침, 사용자 차단과 메모, Base64 자동 디코딩, 링크 만료 표시, DLsite 작품 링크, 넓게 보기를 더하는 비공식 확장 프로그램입니다.",
+  "description": "코네(kone.gg)에 글 목록 자동 새로고침, 사용자 차단과 메모, Base64 자동 디코딩, 링크 만료 표시, 작품 링크, 넓게 보기를 더하는 비공식 확장 프로그램입니다.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
