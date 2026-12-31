@@ -14,9 +14,8 @@
   --fg: #1f2328;
   --muted: #59636e;
   --line: #d8dee4;
-  --edge: #8c959f; /* 버튼 묶음과 입력 칸의 테두리. 배경과의 명암비가 3을 넘게 한다 */
+  --edge: #8c959f; /* 버튼과 입력 칸의 테두리. 배경과의 명암비가 3을 넘게 한다 */
   --accent: #2563eb;
-  --pick: #dbe7fe; /* 고른 칸의 배경 */
   color-scheme: light dark;
 }
 
@@ -28,7 +27,6 @@
     --line: #30363d;
     --edge: #6e7681;
     --accent: #4c8dff;
-    --pick: #24385c;
   }
 }
 
@@ -116,18 +114,16 @@ main,
 /* 묶음은 상자 없이 가로줄로만 나눈다 */
 .group {
   margin: 0 -16px;
-  padding: 8px 16px;
+  padding: 9px 16px;
 }
 
-.group + .group,
-:is(.group, .options) + .options > .group:first-child,
-.search:not([hidden]) + .group {
+.group + .group {
   border-top: 1px solid var(--line);
 }
 
-/* 묶음 제목은 본문 색의 굵은 글자, 설정 이름(.title)은 더 크고 얇은 글자, 설명(.desc)은 작은 회색 글자로 구분한다 */
+/* 기능의 이름(.strong)은 굵은 글자, 딸린 설정(.title)은 얇은 글자, 설명(.desc)은 작은 회색 글자로 구분한다 */
 .group-title {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
   font-size: 13px;
   font-weight: 700;
 }
@@ -142,6 +138,15 @@ main,
 }
 
 .title {
+  font-weight: 500;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.count {
+  color: var(--muted);
   font-weight: 500;
 }
 
@@ -169,123 +174,77 @@ input[type='checkbox'] {
   cursor: inherit;
 }
 
-.main-toggle .title {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.main-toggle input {
-  margin-top: 3px;
-}
-
 /* 이름은 왼쪽, 고르는 것은 오른쪽 */
 .field {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 32px;
+  min-height: 34px;
 }
 
-/* 딸린 설정. 품번 링크에 딸린 것(.sub)은 체크박스 옆 글자에 맞춰 들여 쓴다 */
+/* 딸린 설정은 위 기능의 이름에 맞춰 들여 쓴다 */
 .options {
   min-width: 0;
+  border: 0;
+}
+
+.options:not(.group) {
   margin: 0;
   padding: 0;
-  border: 0;
-  transition: opacity 0.15s;
 }
 
 .options.sub {
   padding-left: 26px;
 }
 
-.options:disabled {
+/* 막힌 설정은 흐리게 한다. 설명은 켜기 전에도 읽어야 하므로(외부 접속 안내) 그대로 둔다. */
+.options:disabled :is(input:not([type='radio']), select, output, .title, .swatch) {
   opacity: 0.5;
 }
 
-/* 바깥 묶음이 이미 흐리면 안쪽까지 겹쳐서 흐리게 하지 않는다 */
-.options:disabled .options {
-  opacity: 1;
-}
-
-.options:disabled :is(.row, .field, .segments label, .swatch) {
+.options:disabled :is(.row, .areas label, .swatch) {
   cursor: default;
 }
 
-/* 붙은 버튼: 하나를 고르는 것(라디오)과, 체크 표시가 보이는 여러 개 고르기(체크박스) */
-.segments {
+/* 디코딩 범위: 체크박스 네 개를 한 줄에 둔다 */
+.areas {
   display: flex;
+  justify-content: space-between;
+  padding: 4px 0 8px;
 }
 
-.segments label {
-  position: relative;
+.areas label {
   display: flex;
-  flex: 1 0 auto;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 28px;
-  margin-left: -1px;
-  padding: 0 9px;
-  border: 1px solid var(--edge);
-  color: var(--muted);
-  font-size: 13px;
-  white-space: nowrap;
+  gap: 7px;
   cursor: pointer;
 }
 
-.segments label:first-child {
-  margin-left: 0;
-  border-radius: 6px 0 0 6px;
-}
-
-.segments label:last-child {
-  border-radius: 0 6px 6px 0;
-}
-
-.segments label:hover {
-  color: var(--fg);
-}
-
-.segments label:has([type='checkbox']:checked) {
-  color: var(--fg);
-}
-
-.segments label:has([type='radio']:checked) {
-  z-index: 1;
-  border-color: var(--accent);
-  background: var(--pick);
-  color: var(--fg);
-  font-weight: 600;
-}
-
-.segments input[type='checkbox'] {
-  width: 14px;
-  height: 14px;
+.areas input {
   margin: 0;
 }
 
-.segments input[type='radio'],
-.swatch input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: inherit;
+/* 하나를 고르는 것. 화살표는 두 테마에서 모두 보이는 회색이다 */
+select {
+  flex: none;
+  height: 28px;
+  padding: 0 26px 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  appearance: none;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23808891' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;
+  color: inherit;
+  font: 13px/1.5 'Popup Sans', system-ui, sans-serif;
+  cursor: pointer;
 }
 
-/* 같은 너비의 칸으로 한 줄을 채운다 */
-#areas label,
-#refresh-seconds label {
-  flex: 1 1 0;
-  padding: 0;
+select:hover:enabled {
+  border-color: var(--fg);
 }
 
-#refresh-seconds {
-  margin-bottom: 4px;
+select:disabled {
+  cursor: default;
 }
 
 /* 흐림: 막대와 숫자 */
@@ -331,15 +290,23 @@ input[type='checkbox'] {
   pointer-events: none;
 }
 
+.swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
 .swatch input:checked + span {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg);
 }
 
-/* 키보드로 옮겨 왔을 때의 테두리. 고른 칸의 파란 테두리와 겹치지 않게 띄운다 */
-:is(.tabs button, .row input, .level input, .users button, .backup button):focus-visible,
-.segments label:has(:focus-visible),
+/* 키보드로 옮겨 왔을 때의 테두리 */
+:is(.tabs button, .row input, .areas input, .level input, select, .users button, .backup button):focus-visible,
 .swatch:has(:focus-visible) {
-  z-index: 2;
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -348,10 +315,6 @@ input[type='checkbox'] {
 .level input:focus-visible,
 .swatch:has(:focus-visible) {
   border-radius: 4px;
-}
-
-.segments :focus-visible {
-  outline: none;
 }
 
 /* 메모와 차단: 목록이 길면 팝업의 남은 높이를 나눠 갖고 그 안에서 스크롤한다 */
@@ -368,14 +331,24 @@ input[type='checkbox'] {
 
 /*
  * 줄이는 양은 원래 높이에 비례해서, 한쪽이 아주 길면 네댓 명인 쪽이 없어질 만큼 줄어든다.
- * 제목, '흔적 없이 숨기기', 목록 두세 줄이 들어갈 높이는 남긴다.
+ * 제목, '차단 표시도 숨기기', 목록 두세 줄이 들어갈 높이는 남긴다.
  */
 #users .group:has(#memos:not([hidden], .is-short)) {
   min-height: 134px;
 }
 
 #users .group:has(#blocked:not([hidden], .is-short)) {
-  min-height: 184px;
+  min-height: 164px;
+}
+
+#users:not(.is-empty) #users-hint,
+#users.is-empty :is(#memos-group, #blocked-group .group-title, #blocked-empty) {
+  display: none;
+}
+
+#users-hint {
+  margin: 0 -16px;
+  padding: 12px 16px;
 }
 
 /* 비었거나 두세 명뿐인 목록은 다른 목록이 길어도 줄이지 않는다 */
@@ -442,9 +415,17 @@ input[type='checkbox'] {
   cursor: pointer;
 }
 
+/* 줄마다 되풀이되는 버튼은 가리킬 때만 테두리를 보인다. 글자의 오른쪽 끝을 다른 것과 맞춘다. */
+.users button {
+  margin-right: -10px;
+  border-color: transparent;
+  color: var(--muted);
+}
+
 .backup button:hover:enabled,
-.users button:hover {
+.users button:is(:hover, :focus-visible) {
   border-color: var(--fg);
+  color: var(--fg);
 }
 
 .backup button:disabled {

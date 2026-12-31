@@ -174,11 +174,9 @@ test('팝업에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼
   const popup = await ctx.newPage();
   await popup.goto(popupUrl);
   try {
-    await popup.getByRole('tab', { name: '편의·화면' }).click();
     const toggle = popup.locator('input[data-key="productLinks"]');
     const row = popup.locator('#products label.row', { has: toggle });
-    await expect(row.locator('.title')).toHaveText('품번 링크');
-    await expect(row.locator('.desc')).toHaveText('RJ, VJ, BJ 번호를 누르면 작품 페이지를 엽니다');
+    await expect(row.locator('.title')).toHaveText('DLsite 품번 링크 (RJ·VJ·BJ)');
     await expect(toggle).toBeChecked();
 
     await row.click();
