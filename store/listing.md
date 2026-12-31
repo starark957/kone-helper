@@ -14,7 +14,7 @@
 
 **요약** (manifest의 description에서 자동, 132자 이하):
 
-> 코네(kone.gg)에 글 목록 자동 새로고침, 사용자 차단과 메모, Base64 자동 디코딩, 링크 만료 표시를 더하는 비공식 확장 프로그램입니다.
+> 코네(kone.gg)에 글 목록 자동 새로고침, 사용자 차단과 메모, Base64 자동 디코딩, 링크 만료 표시, DLsite 품번 링크, 넓게 보기를 더하는 비공식 확장 프로그램입니다.
 
 **설명**:
 
@@ -22,27 +22,34 @@
 - 지원 사이트 이름을 늘어놓지 않습니다. 1.4.0이 사이트 8개를 적었다가 키워드 스팸으로 거부되었습니다([스토어 기준](https://developer.chrome.com/docs/webstore/program-policies/spam-faq)은 5개까지). 전체 목록은 README에 둡니다.
 
 ```
-설치하고 코네를 열면 바로 동작합니다. 자동 새로고침, 디코딩, 링크 만료 표시, 품번 링크는 필요 없으면 툴바의 확장 아이콘을 눌러 끌 수 있습니다.
+설치하고 코네를 열면 바로 동작합니다. 차단과 메모를 뺀 나머지 기능은 툴바의 확장 아이콘을 눌러 하나씩 켜고 끌 수 있습니다.
 
 [글 목록 자동 새로고침]
-게시판이나 검색 결과의 첫 페이지를 열어 두면 새 글이 목록 위로 올라옵니다. 새 글과 보던 글 사이에는 빨간 선이 생깁니다. 기본은 글이 올라오는 속도에 맞춰 10초에서 3분 사이마다 확인하고, 5초에서 5분까지 직접 고를 수도 있습니다. 새 글이 없어도 1분이 지나면 다음 확인 때 댓글 수와 지워진 글을 반영합니다. 다른 탭을 보는 동안에는 확인하지 않습니다.
+게시판이나 검색 결과의 첫 페이지를 열어 두면 새 글이 목록 위로 올라옵니다. 새 글과 보던 글 사이에는 빨간 선이 생깁니다.
+- 글이 올라오는 속도에 맞춰 10초에서 3분 사이마다 확인합니다. 5초에서 5분까지 직접 고를 수도 있습니다.
+- 새 글이 없어도 1분이 지나면 다음 확인 때 댓글 수와 지워진 글을 반영합니다.
+- 다른 탭을 보는 동안에는 확인하지 않고, 목록 위에서 마우스를 움직이는 동안에는 펼치지 않습니다.
 
 [사용자 차단과 메모]
-닉네임을 우클릭하면 차단하거나 메모를 적을 수 있습니다. 차단한 사람의 글과 댓글은 가려지고, 메모는 닉네임 옆에 붙습니다.
-상대가 닉네임을 바꿔도 유지됩니다. 다만 공지처럼 사용자 ID를 알 수 없는 글에서 저장했다면 닉네임으로 찾기 때문에, 닉네임이 바뀌면 적용되지 않습니다.
-저장한 목록은 확장 아이콘을 눌러 확인하고, 파일로 내보내 다른 컴퓨터에서 가져올 수 있습니다.
+닉네임을 우클릭하면 차단하거나 메모를 적을 수 있습니다. 차단한 사람의 글과 댓글은 목록과 댓글창에서 가려지고, 메모는 닉네임 옆에 붙습니다.
+- 상대가 닉네임을 바꿔도 유지됩니다. 다만 공지처럼 사용자 ID를 알 수 없는 글에서 저장했다면 닉네임으로 찾기 때문에, 닉네임이 바뀌면 적용되지 않습니다.
+- 저장한 목록은 확장 아이콘을 눌러 확인하고, 파일로 내보내 다른 컴퓨터에서 가져올 수 있습니다.
 
 [Base64 자동 디코딩]
-글 목록과 게시물, 댓글에 있는 Base64를 그 자리에서 풀어 보여 줍니다. 본문과 댓글에서 풀린 주소는 바로 누를 수 있는 링크가 됩니다. 여러 번 인코딩한 것도 끝까지 풉니다. 풀린 글을 누르면 원문을 볼 수 있습니다.
+글 목록과 게시물, 댓글에 있는 Base64를 그 자리에서 풀어 보여 줍니다.
+- 본문과 댓글에서 풀린 주소는 바로 누를 수 있는 링크가 됩니다.
+- 여러 번 인코딩했거나 여러 줄에 나눠 적은 것도 풀어 줍니다.
+- 게시물과 댓글에서 풀린 글을 누르면 원문을 볼 수 있습니다.
 
 [링크 만료 표시]
 풀린 다운로드 링크에 파일이 아직 있으면 초록색, 만료되었거나 삭제되었으면 빨간색으로 표시합니다. 확인할 수 없으면 아무 표시도 하지 않습니다. 지원하는 사이트는 아래 GitHub 페이지에 있습니다.
 
 [DLsite 품번 링크]
-게시물과 댓글에 적힌 DLsite 품번을 누르면 작품 페이지가 열리고, 커서를 올리면 대표 이미지가 뜹니다. 성인 작품의 이미지도 그대로 나오므로, 원하지 않으면 흐리게 하거나 끌 수 있습니다.
+게시물과 댓글에 적힌 품번을 누르면 작품 페이지가 열리고, 커서를 올리면 대표 이미지가 뜹니다.
+- 성인 작품의 이미지도 그대로 나옵니다. 원하지 않으면 흐리게 하거나 끌 수 있습니다.
 
 [넓게 보기]
-코네의 너비 제한을 풀어 창에 꽉 채우고, 오른쪽의 서브 정보를 숨길 수 있습니다. 처음에는 꺼져 있습니다.
+코네의 너비 제한을 풀어 글 목록과 게시물을 창에 꽉 채우고, 오른쪽의 서브 소개와 규칙을 숨길 수 있습니다. 처음에는 꺼져 있습니다.
 
 [개인정보]
 개발자에게 전송되는 정보는 없습니다. 다만 다음 세 기능은 브라우저가 서버에 직접 접속합니다. 모두 처음부터 켜져 있고, 끄면 접속하지 않습니다.
@@ -70,11 +77,12 @@
 | 스크린샷 2 | `store/images/screenshot-5-users.jpg` | 1280×800 |
 | 스크린샷 3 | `store/images/screenshot-1-post.jpg` | 1280×800 |
 | 스크린샷 4 | `store/images/screenshot-4-links.jpg` | 1280×800 |
+| 스크린샷 5 | `store/images/screenshot-6-products.jpg` | 1280×800 |
 | 작은 프로모션 타일 | `store/images/promo-small-440x280.jpg` | 440×280 |
 
-기능이 늘 때마다 이미지를 전부 다시 만들지 않도록, 홍보 타일과 README 배너(`store/images/banner.jpg`)에는 로고와 한 줄만 두고 스크린샷은 한 장에 기능 하나만 보입니다. 새 기능은 그 기능의 스크린샷 한 장만 더합니다(5장까지 올릴 수 있어 한 자리가 남아 있음).
+기능이 늘 때마다 이미지를 전부 다시 만들지 않도록, 홍보 타일과 README 배너(`store/images/banner.jpg`)에는 로고와 한 줄만 두고 스크린샷은 한 장에 기능 하나만 보입니다. 스토어에 올릴 수 있는 5장을 모두 쓰고 있어서, 새 기능의 스크린샷은 지금 있는 것 가운데 한 장과 바꿉니다. 넓게 보기는 README의 GIF로만 보입니다.
 움직이는 GIF(`store/images/*.gif`)는 README에만 씁니다(스토어에는 GIF를 올릴 수 없음). 파일 이름의 번호와 올리는 순서는 다릅니다.
-스크린샷의 게시물·목록은 예시 내용으로 만든 화면이고, 실제 코네 게시물은 쓰지 않았습니다.
+스크린샷의 게시물·목록·작품 표지는 예시 내용으로 만든 것이고, 실제 코네 게시물과 DLsite의 이미지는 쓰지 않았습니다.
 
 **공식 URL**: 비워 둡니다(Search Console로 소유 확인한 사이트만 고를 수 있음).
 
@@ -94,7 +102,7 @@ kone.gg의 게시물·댓글·글 목록을 읽기 편하게 만듭니다. Base6
 
 - `storage`
   ```
-  팝업 설정(자동 디코딩 켜기·끄기, 디코딩 범위, 짧은 Base64 풀기, 링크 여는 방식, 링크 만료 표시, 디코딩 강조 색상, 흔적 없이 숨기기, 품번 링크, 미리보기 이미지와 그 크기, 흐리게 보기와 흐림 정도, 글 목록 자동 새로고침, 확인 주기, 새 글이 없어도 갱신하는 시간, 새로고침 표시, 넓게 보기, 서브 정보 숨기기), 사용자가 직접 차단한 코네 사용자의 ID·닉네임·차단한 시각, 직접 적은 메모와 메모 색, 그 대상의 ID·닉네임·적은 시각을 저장하고, 바뀌면 열려 있는 코네 탭에 바로 적용하기 위해 사용합니다. 브라우저 동기화를 켜 둔 사용자는 이 값이 자신의 브라우저 계정에 동기화될 수 있고, 개발자는 접근할 수 없습니다. 링크 만료 확인 결과는 같은 링크를 다시 묻지 않도록 브라우저를 닫으면 지워지는 임시 저장소에 둡니다.
+  팝업 설정(자동 디코딩 켜기·끄기, 디코딩 범위, 짧은 Base64 풀기, 링크 여는 방식, 링크 만료 표시, 디코딩 강조 색상, 차단 표시도 숨기기, 품번 링크, 미리보기 이미지와 그 크기, 흐리게 보기와 흐림 정도, 글 목록 자동 새로고침, 확인 주기, 새 글이 없어도 갱신하는 시간, 새로고침 표시, 넓게 보기, 서브 정보 숨기기), 사용자가 직접 차단한 코네 사용자의 ID·닉네임·차단한 시각, 직접 적은 메모와 메모 색, 그 대상의 ID·닉네임·적은 시각을 저장하고, 바뀌면 열려 있는 코네 탭에 바로 적용하기 위해 사용합니다. 브라우저 동기화를 켜 둔 사용자는 이 값이 자신의 브라우저 계정에 동기화될 수 있고, 개발자는 접근할 수 없습니다. 링크 만료 확인 결과는 같은 링크를 다시 묻지 않도록 브라우저를 닫으면 지워지는 임시 저장소에 둡니다.
   ```
 - 호스트 권한 (`https://kone.gg/*`, 콘텐츠 스크립트)
   ```
@@ -132,9 +140,11 @@ kone.gg의 게시물·댓글·글 목록을 읽기 편하게 만듭니다. Base6
 ```
 No login is required. Open a post on https://kone.gg/s/somisoft that contains Base64 text (e.g. "aHR0cHM6Ly9..."). It is replaced with the decoded text or a link card.
 Link cards for file hosts (kio.ac, MEGA, PikPak, TeraBox, etc.) show whether the file still exists. The host permissions for kio.ac, mypikpak.com and www.terabox.com are used only for this check. Access to kone.gg is used for all features on the page.
-Keep the first page of a board (e.g. https://kone.gg/s/all) open: new posts appear above a red line without reloading. The extension checks Kone every 30 seconds by default (5 seconds can be chosen in the popup). It waits while the mouse is moving over the list. The spinning icon at the bottom left shows that this is on.
+Keep the first page of a board (e.g. https://kone.gg/s/all) open: new posts appear above a red line without reloading. By default the extension checks Kone every 10 seconds to 3 minutes, depending on how often posts appear (5 seconds can be chosen in the popup). It waits while the mouse is moving over the list. The spinning icon at the bottom left shows that this is on.
 Right-click a nickname to block the user or write a note.
-Click the toolbar icon to change settings or turn decoding (and link checks) or auto refresh off.
+A DLsite product code in a post (e.g. "RJ01234567") becomes a link to the product page. Hovering over it loads the product image from img.dlsite.jp.
+The popup can also remove the page width limit and hide the community info column (both off by default).
+Click the toolbar icon to change settings or turn features off.
 ```
 
 ## 6. 제출 전 확인

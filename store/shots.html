@@ -53,6 +53,30 @@
     /* 새로고침 표시는 창의 왼쪽 아래에 나온다. 설명 칸(380px의 0.8배)이 아니라 페이지 쪽에 보이게 옮긴다. */
     .b64d-refresh { margin-left: 304px; }
 
+    /* 넓게 보기: 코네의 화면 전체를 줄여 그린다. 너비 제한(max-w-7xl)과 우측 칸의 구조는 코네를 본뜸 */
+    .page.whole { padding: 0; font-size: 13px; background: #f6f7f9; }
+    .whole .hidden { display: block; }
+    .whole header { border-bottom: 1px solid #e5e7eb; background: #fff; }
+    .whole .max-w-7xl { max-width: 470px; margin: 0 auto; padding: 0 14px; }
+    .whole header .max-w-7xl { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+    .whole header b { font-size: 16px; }
+    .whole header span { padding: 3px 12px; border-radius: 14px; background: #f1f3f6; color: #6b7280; font-size: 12px; }
+    .whole #main .max-w-7xl { padding-top: 16px; }
+    .whole #main .gap-4 { align-items: flex-start; gap: 12px; }
+    .whole .grow { flex: 1; min-width: 0; }
+    .whole #post-list { height: 564px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+    .whole .line { display: flex; gap: 12px; padding: 11px 14px; border-bottom: 1px solid #eef0f3; }
+    .whole .line .text-ellipsis { flex: 1; min-width: 0; font-size: 14px; }
+    .whole .line .when { font-size: 12px; }
+    .whole .shrink-0 { flex: none; }
+    .whole .w-64 { width: 132px; }
+    .whole .side { margin-bottom: 12px; padding: 12px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; color: #6b7280; font-size: 12px; }
+    .whole .side b { display: block; margin-bottom: 4px; color: #1f2328; font-size: 13px; }
+    /* 설정 팝업의 '목록·화면' 탭에서 두 줄만 옮겨 온 것. 이름은 src/popup/popup.html과 같게 둔다. */
+    .switches { margin-top: 34px; padding: 10px 18px; border: 1px solid #3a3f47; border-radius: 10px; background: #1f2227; }
+    .switches label { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: 18px; font-weight: 500; }
+    .switches input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #2563eb; }
+
     /* 브랜드 이미지(홍보 타일, README 배너): 로고와 한 줄만 둔다. 기능을 적지 않아 기능이 늘어도 다시 만들지 않는다. */
     body.cover { width: 100vw; height: 100vh; flex-direction: column; align-items: center; justify-content: center; background: #16181d; color: #fff; }
     .cover .brand { display: flex; align-items: center; gap: 14px; font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -0.5px; }
@@ -175,15 +199,74 @@
           ]) + '</div>';
       },
 
+      // 표지 그림은 이 화면을 위해 그린 것이다. 실제 작품의 이미지는 쓰지 않는다. GIF에서 줄무늬가 생기지 않게 단색으로 칠한다.
+      products: () => {
+        const cover = (sky, ground, title, art) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="560" height="420">
+          <rect width="560" height="420" fill="${sky}"/>${art}<path d="M0 330q140-50 280-14t280-18v122H0z" fill="${ground}"/>
+          <text x="280" y="386" fill="#fff" font-family="Pretendard, sans-serif" font-size="44" font-weight="600" text-anchor="middle">${title}</text></svg>`)}`;
+        const star = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".85"/>`;
+        const house = (x, y, wall, roof) => `<path d="M${x} ${y}h150v130h-150z" fill="${wall}"/><path d="M${x - 22} ${y}l97-74 97 74z" fill="${roof}"/>
+          <path d="M${x + 22} ${y + 28}h36v36h-36zM${x + 92} ${y + 28}h36v36h-36z" fill="#ffe08a"/>`;
+        globalThis.__b64dCovers = {
+          RJ01234567: cover('#2b3268', '#161b3d', '달빛 우체국',
+            `<circle cx="430" cy="96" r="48" fill="#ffeeb0"/>${star(90, 70, 4) + star(170, 130, 3) + star(270, 60, 4) + star(330, 150, 3) + star(520, 190, 3) + star(60, 200, 3)}${house(200, 216, '#8b5e6b', '#c2566b')}`),
+          RJ07654321: cover('#a9dcf2', '#4f9d69', '작은 서점 이야기',
+            `<circle cx="110" cy="92" r="40" fill="#fff3a8"/><path d="M330 110q20-34 56-16 40-22 58 16z" fill="#fff"/>${house(205, 216, '#f3dcc0', '#3f7f8c')}`),
+        };
+        return caption('품번에 커서를<br>올리면 표지가', '품번을 누르면 DLsite 작품 페이지가 열립니다.')
+          + post({
+            title: '이번 주에 읽은 작품 추천합니다',
+            body: `<p>1. 달빛 우체국 (RJ01234567)<br>잔잔한 분위기를 좋아하면 추천합니다.</p>
+              <p>2. 작은 서점 이야기 (RJ07654321)<br>짧아서 하루 만에 다 읽었습니다.</p>`,
+          }) + comments([
+            ['책벌레', '12분 전', '첫 번째 작품은 저도 재미있게 읽었어요'],
+            ['궁금이', '5분 전', '두 번째 작품도 찾아볼게요'],
+          ]) + '</div>';
+      },
+
+      wide: () => {
+        const line = (title, when) => `<div class="line"><span class="text-ellipsis">${title}</span><span class="when">${when}</span></div>`;
+        return caption('코네를<br>창에 꽉 차게', '너비 제한을 풀고, 오른쪽 칸을 숨깁니다.').replace('<div class="page">', '').replace(/<\/div>$/, `
+            <div class="switches">
+              <label><input type="checkbox" data-key="wideLayout">창 너비에 맞춰 넓게 보기</label>
+              <label><input type="checkbox" data-key="hideSubInfo">오른쪽 서브 소개·규칙 숨기기</label>
+            </div></div>`)
+          + `<div class="page whole"><header><div class="max-w-7xl"><b>kone</b><span>검색</span></div></header>
+            <div id="main"><div class="max-w-7xl"><div class="flex gap-4">
+              <div class="min-w-0 grow"><div id="post-list">${[
+                ['오늘 올라온 신작 목록 공유합니다. 번역 예정작도 함께 정리했습니다', '14:18'],
+                ['[번역] 여름밤 단편 모음 1화부터 5화까지 모아서 다시 올립니다', '13:55'],
+                ['겨울 정원 등장인물 정리 (스포일러가 조금 있으니 다 읽고 보세요)', '13:40'],
+                ['주말 동안 읽을 작품 추천 받아요, 잔잔한 이야기면 더 좋습니다', '12:27'],
+                ['비 오는 날의 편지 완결, 끝까지 읽어 주셔서 감사합니다', '11:52'],
+                ['작은 서점 이야기 3화, 이번 화부터 새로운 인물이 나옵니다', '11.27'],
+                ['이 작품 원제 아시는 분? 표지에 우체국이 그려져 있었습니다', '11.27'],
+                ['달빛 우체국 읽는 순서 정리, 외전은 본편 다음에 보세요', '11.26'],
+                ['번역할 때 쓰는 용어집을 새로 만들었습니다. 자유롭게 쓰세요', '11.26'],
+                ['지난달에 가장 많이 읽힌 글 모음과 짧은 감상을 적어 봤습니다', '11.25'],
+                ['처음 오신 분들이 자주 묻는 질문을 한곳에 모았습니다', '11.25'],
+                ['여름밤 단편 모음에서 가장 좋았던 이야기를 골라 주세요', '11.24'],
+              ].map((l) => line(...l)).join('')}</div></div>
+              <div class="hidden w-64 shrink-0">
+                <div class="side"><b>s/example</b>이야기를 좋아하는 사람들이 모인 서브입니다.</div>
+                <div class="side"><b>규칙</b>1. 서로 존중하기<br>2. 스포일러 표시하기<br>3. 출처 남기기</div>
+              </div>
+            </div></div></div></div>`;
+      },
+
       tile: cover,
       banner: cover,
     };
 
-    if (gif && ['post', 'list', 'links'].includes(scene)) {
+    if (gif && ['post', 'list', 'links', 'products'].includes(scene)) {
       globalThis.__b64dHold = new Promise((resolve) => { globalThis.__b64dStart = resolve; });
     }
     if (scenes[scene] === cover) document.body.classList.add('cover');
     document.body.insertAdjacentHTML('afterbegin', scenes[scene]());
+    // 설정 팝업처럼 누른 대로 저장한다. 화면은 layout.js가 바꾼다.
+    for (const input of document.querySelectorAll('.switches input')) {
+      input.addEventListener('change', () => chrome.storage.sync.set({ [input.dataset.key]: input.checked }));
+    }
   </script>
   <script src="../src/page/list-data.js"></script>
   <script src="../src/lib/browser-api.js"></script>
@@ -195,6 +278,7 @@
   <script src="../src/lib/memos.js"></script>
   <script src="../src/lib/link-check.js"></script>
   <script src="../src/lib/product-code.js"></script>
+  <script>if (globalThis.__b64dCovers) B64D.productCode.imageUrl = (code) => __b64dCovers[code]; // DLsite에 접속하지 않는다</script>
   <script src="../src/lib/article-list.js"></script>
   <script src="../src/content/selectors.js"></script>
   <script src="../src/content/replacer.js"></script>
