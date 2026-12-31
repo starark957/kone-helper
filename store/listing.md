@@ -137,14 +137,14 @@ kone.gg의 게시물·댓글·글 목록을 읽기 편하게 만듭니다. Base6
 
 ## 5. 심사 참고 사항 (Test instructions, 선택)
 
+이 칸은 500자까지만 들어갑니다.
+
 ```
-No login is required. Open a post on https://kone.gg/s/somisoft that contains Base64 text (e.g. "aHR0cHM6Ly9..."). It is replaced with the decoded text or a link card.
-Link cards for file hosts (kio.ac, MEGA, PikPak, TeraBox, etc.) show whether the file still exists. The host permissions for kio.ac, mypikpak.com and www.terabox.com are used only for this check. Access to kone.gg is used for all features on the page.
-Keep the first page of a board (e.g. https://kone.gg/s/all) open: new posts appear above a red line without reloading. By default the extension checks Kone every 10 seconds to 3 minutes, depending on how often posts appear (5 seconds can be chosen in the popup). It waits while the mouse is moving over the list. The spinning icon at the bottom left shows that this is on.
-Right-click a nickname to block the user or write a note.
-A DLsite product code in a post (e.g. "RJ01234567") becomes a link to the product page. Hovering over it loads the product image from img.dlsite.jp.
-The popup can also remove the page width limit and hide the community info column (both off by default).
-Click the toolbar icon to change settings or turn features off.
+No login needed. Open a post with Base64 text on https://kone.gg/s/somisoft: it is decoded in place, and file links show if the file still exists (kio.ac, mypikpak.com, terabox.com access is only for this).
+Keep https://kone.gg/s/all open: new posts appear above a red line (checked every 10 s to 3 min, not while the mouse moves on the list).
+Right-click a nickname: block or add a note.
+Hover a code like RJ01234567: image from img.dlsite.jp.
+Toolbar icon: settings, wide layout.
 ```
 
 ## 6. 제출 전 확인
