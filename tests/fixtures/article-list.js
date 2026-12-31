@@ -44,11 +44,13 @@ function article({ uuid: id, title = '제목', author, posted = 0 }) {
   return [fields.length, ...fields.flat()];
 }
 
-/** 글 목록 응답. articles: [{ uuid, title, author: { id, nick } | null, posted: 올린 시각(ms) }] */
+/** 글 목록 응답. articles: [{ uuid, title, author: { id, nick } | null, posted: 올린 시각(ms) }]. null이 섞여 있으면 빈 자리가 있는 배열로 만든다. */
 function encodeList(articles) {
+  const option = articles.includes(null);
+  const items = articles.flatMap((item) => (item === null ? [0] : [...(option ? [1] : []), ...article(item)]));
   return Uint8Array.from([
     0x41, 3,
-    ...field(0, 0x40, 0x41, size(articles.length), articles.flatMap(article)),
+    ...field(0, 0x40, option ? [0x03, 0x41] : 0x41, size(articles.length), items),
     ...field(1, 0x03, 0x1a, 1, zeros(4)),
     ...field(2, 0x41, 1, 0x31, string('이름'), 0x01, 1), // 이름이 글자인 값(map)
   ]);

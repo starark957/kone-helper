@@ -24,6 +24,17 @@ test('글마다 작성자의 ID와 닉네임을 읽고, 작성자가 없는 글�
   assert.deepEqual(parse(encodeList([])), []);
 });
 
+test('읽을 수 없는 글이 섞여 있으면 작성자와 시각은 그 글만 빼고, 글 ID는 모두 믿지 않는다', () => {
+  const now = Date.UTC(2026, 11, 31);
+  const list = [LIST[0], null, { ...LIST[1], posted: now }];
+  const ids = [1, 2].map((n) => articleId(uuid(n)));
+  assert.deepEqual(parse(encodeList(list)).map(({ article }) => article), ids);
+  assert.deepEqual(postedTimes(encodeList(list)), [[ids[1], now]]);
+  assert.deepEqual(parse(encodeList([null, null])), []);
+  // 빠진 글이 있는 목록은 화면의 다른 목록과 같아 보일 수 있다
+  assert.equal(articleIds(encodeList(list)), null);
+});
+
 test('모르는 형식이면 아무것도 읽지 않는다', () => {
   const good = encodeList(LIST.slice(0, 1));
   for (let n = 0; n < good.length; n++) assert.deepEqual(parse(good.subarray(0, n)), [], `${n}바이트에서 끊김`);

@@ -122,11 +122,13 @@
     return out;
   }
 
-  /** 응답의 글들. 모르는 형식이면 null */
+  const isArticle = (item) => item instanceof Map;
+
+  /** 응답의 글들. 읽을 수 없는 글이 섞여 있을 수 있다. 모르는 형식이면 null */
   function articlesOf(bytes) {
     try {
       const articles = decode(bytes).get(ARTICLES);
-      return Array.isArray(articles) && articles.every((item) => item instanceof Map) ? articles : null;
+      return Array.isArray(articles) ? articles : null;
     } catch {
       return null;
     }
@@ -138,11 +140,15 @@
     return uuid instanceof Uint8Array && uuid.length === 16 ? articleId(uuid) : null;
   }
 
-  /** 응답에 있는 모든 글의 ID(화면의 순서대로). 모르는 형식이거나, 글이 있는데 ID를 하나도 읽을 수 없으면 null */
+  /**
+   * 응답에 있는 모든 글의 ID(화면의 순서대로). 모르는 형식이거나, 글이 있는데 ID를 하나도 읽을 수 없으면 null.
+   * 화면의 목록과 비교하는 값이므로, 읽을 수 없는 글이 섞여 있을 때도 null이다.
+   */
   function articleIds(bytes) {
     const articles = articlesOf(bytes);
-    const ids = articles?.map(idOf).filter(Boolean);
-    return ids?.length > 0 || articles?.length === 0 ? ids : null;
+    if (!articles?.every(isArticle)) return null;
+    const ids = articles.map(idOf).filter(Boolean);
+    return ids.length > 0 || articles.length === 0 ? ids : null;
   }
 
   /**
@@ -151,7 +157,7 @@
    */
   function postedTimes(bytes) {
     const out = [];
-    for (const item of articlesOf(bytes) ?? []) {
+    for (const item of articlesOf(bytes)?.filter(isArticle) ?? []) {
       const id = idOf(item);
       const raw = item.get(ARTICLE_POSTED);
       if (!id || !(raw instanceof Uint8Array) || raw.length !== 12) continue;
@@ -196,7 +202,7 @@
    */
   function parse(bytes) {
     const out = [];
-    for (const item of articlesOf(bytes) ?? []) {
+    for (const item of articlesOf(bytes)?.filter(isArticle) ?? []) {
       const article = idOf(item);
       const author = item.get(ARTICLE_AUTHOR);
       if (!article || !(author instanceof Map)) continue;
