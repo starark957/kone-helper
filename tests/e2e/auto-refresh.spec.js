@@ -486,6 +486,38 @@ test('자동 주기: 올린 시각을 모르면 30초마다 확인하고, 알게
   expect(server.requests).toBe(quiet);
 });
 
+test('자동 주기: 조용하던 게시판에 글이 몰리면 새 글이 보이는 때부터 자주 확인한다', async () => {
+  await set({ refreshSeconds: 'auto' });
+  server.embed = true;
+  server.every = 3600;
+  await open();
+  server.every = 5;
+  post(24, 23, 22, 21, 20, 19, 18, 17, 16, 15);
+  await page.locator('#page-1').click(); // 사용자가 직접 목록을 다시 받는다
+  await expect.poll(async () => (await items())[0]).toBe(id(24));
+  const from = server.requests;
+  await expect.poll(() => server.requests, { timeout: SECOND_MS * 60 }).toBeGreaterThan(from + 2);
+});
+
+test('자동 주기: 마우스가 멈추기를 기다리는 동안 다른 목록을 미리 받아도 새 글을 미루지 않는다', async () => {
+  await set({ refreshSeconds: 'auto' });
+  server.embed = true;
+  server.every = 200; // 100초마다 = 4초
+  await open();
+  await expect.poll(() => server.requests, { timeout: 8000 }).toBe(1); // 첫 확인은 라우터에 맡긴다
+  post(15);
+  server.delay = 200;
+  await expect.poll(() => server.requests, { timeout: 8000, intervals: [20] }).toBe(2);
+  // 답을 기다리는 동안부터 답이 온 뒤까지 목록 위에서 마우스를 움직인다
+  const row = await page.locator('#items > div').nth(3).boundingBox();
+  for (let i = 0; i < 20; i++) {
+    await page.mouse.move(row.x + 20 + i, row.y + 10);
+    await page.waitForTimeout(20);
+  }
+  await page.evaluate((detail) => document.dispatchEvent(new CustomEvent('b64d-list-data', { detail })), `0 ${encode([2, 1]).toString('base64')}`);
+  await expect.poll(line, { timeout: 1500 }).toEqual([[id(14), 'above']]);
+});
+
 test('자동 주기가 기본값이고, 이미 고른 주기는 그대로 둔다', async () => {
   await popup.locator('#tab-general').click();
   const picked = popup.locator('input[name="refresh"]:checked');

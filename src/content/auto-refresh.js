@@ -72,6 +72,8 @@
   let lastRefresh = 0;
   /** 목록 위에서 마우스를 마지막으로 움직이거나 누른 시각. 목록을 벗어나면 0 */
   let lastAim = 0;
+  /** 예약된 확인이 마우스가 멈추기를 기다리는 것인지 */
+  let aiming = false;
   let failures = 0;
   /** 물어볼 요청을 찾지 못해 라우터에 바로 맡겼는지. 맡긴 뒤에도 찾지 못하면 응답을 읽지 못하는 것이다. */
   let blind = false;
@@ -187,7 +189,12 @@
       posted.set(id, time);
     }
     while (posted.size > MAX_POSTED) posted.delete(posted.keys().next().value);
-    if (timer && options.refreshSeconds === settings.REFRESH_AUTO) arm();
+    retune();
+  }
+
+  /** 자동 주기가 달라졌을 수 있을 때 기다리던 확인을 다시 예약한다. 찾아 둔 새 글을 펼치려고 마우스를 기다리는 중이면 두고 본다. */
+  function retune() {
+    if (timer && !aiming && options.refreshSeconds === settings.REFRESH_AUTO) arm();
   }
 
   /** 확인 주기(ms). 다른 목록을 미리 받은 응답도 섞여 있으므로 화면에 있는 글의 시각만 본다. */
@@ -258,7 +265,8 @@
 
   async function check() {
     timer = 0;
-    if (aimTime() > 0) return schedule(aimTime());
+    aiming = false;
+    if (aimTime() > 0) return waitForAim();
     lastTry = Date.now();
     // 주소만 바뀌고 행은 그대로였던 화면. 주소가 바뀐 직후에는 앞 화면의 행이 남아 있을 수 있어 여기서 읽는다.
     if (page !== here()) readList();
@@ -284,7 +292,7 @@
       setFailures(hasRows && !blind ? 0 : failures + 1);
       blind = hasRows;
     }
-    if (aimTime() > 0) return schedule(aimTime()); // 묻는 사이에 움직이기 시작했다
+    if (aimTime() > 0) return waitForAim(); // 묻는 사이에 움직이기 시작했다
     lastRefresh = lastTry; // 다음 확인의 때를 재는 시각과 같아야, 주기와 같은 시간을 골랐을 때 한 번 더 미뤄지지 않는다
     refreshPage();
     update();
@@ -294,9 +302,16 @@
   function arm() {
     clearTimeout(timer);
     timer = 0;
+    aiming = false;
     if (running === null) return;
     const wait = Math.min(period() * 2 ** failures, MAX_INTERVAL_MS);
     schedule(Math.max(0, lastTry + wait - Date.now()));
+  }
+
+  /** 목록 위에서 움직이는 마우스가 멈출 때까지 기다린다. */
+  function waitForAim() {
+    aiming = true;
+    schedule(aimTime());
   }
 
   function schedule(ms) {
@@ -368,6 +383,7 @@
         lastTry = Date.now();
         if (timer) arm();
       }
+      retune(); // 응답은 행보다 먼저 오므로, 새 행의 시각은 여기서 반영한다
     }
     update();
   }

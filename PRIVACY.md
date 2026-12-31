@@ -38,7 +38,7 @@
   - The site receives the file ID in the link and, as with any web request, your IP address and browser information. Cookies, the address of the page you are viewing, MEGA decryption keys, and passwords attached to links are not sent.
   - Nothing passes through the developer's servers. Results are kept only in temporary storage (`chrome.storage.session`) that is cleared when the browser closes.
   - No connection is made while link status or automatic decoding is turned off in the popup. For kio.ac, PikPak, and TeraBox, you can also stop the connections by removing site access in the browser's extension settings.
-- **Post list auto refresh:** While it is on (the default) and you are viewing the first page of a board or of search results, the extension checks Kone (kone.gg) for new posts at the interval chosen in the popup (5 seconds to 5 minutes, 30 seconds by default).
+- **Post list auto refresh:** While it is on (the default) and you are viewing the first page of a board or of search results, the extension checks Kone (kone.gg) for new posts at the interval chosen in the popup (5 seconds to 5 minutes; by default 10 seconds to 3 minutes, depending on how often posts appear).
   - It repeats the request the Kone page sent to load the list, or has the page load the list again. As when you refresh the page yourself, Kone receives the board or search you are viewing, its own cookies (including your login), your IP address and browser information.
   - Nothing is sent anywhere other than Kone. The request and the response are kept only in memory while the page is open and are not stored.
   - No check is made while you are viewing another tab, or while post list auto refresh is turned off in the popup.
