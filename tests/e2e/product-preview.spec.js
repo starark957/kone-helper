@@ -240,7 +240,7 @@ test('팝업: 미리보기의 크기와 흐림을 고르고, 끄면 이미지를
   const stored = () => popup.evaluate(() => chrome.storage.sync.get(null));
   try {
     await popup.goto(popupUrl);
-    await expect(popup.locator('#products .title')).toHaveText(['DLsite 품번 링크 (RJ·VJ·BJ)', '미리보기', '흐림']);
+    await expect(popup.locator('#products .title')).toHaveText(['작품 링크 (RJ·VJ·BJ)', '미리보기', '흐림']);
     const preview = popup.getByRole('combobox', { name: '미리보기' });
     await expect(preview.locator('option')).toHaveText(['끔', '작게', '원본 크기']);
     await expect(preview).toHaveAccessibleDescription('커서를 올리면 DLsite에서 이미지를 받습니다');
