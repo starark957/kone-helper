@@ -1,8 +1,9 @@
 // 글 목록 자동 새로고침: 새 글이 올라오면 사용자가 새로고침하지 않아도 목록 위에 펼쳐 보여 준다.
 //
 // 1. 페이지가 보냈던 목록 요청을 그대로 다시 보내(list-data.js) 첫 글이 처음 보는 글인지 본다.
-// 2. 새 글이 있을 때만 페이지의 라우터에 새로고침을 맡긴다. 지금 주소와 같은 링크를 누르면 코네(SvelteKit)는 화면을
-//    새로 열지 않고 데이터만 다시 받아, 글 ID가 같은 행은 그대로 두고 새 글의 행만 더한다(2026-12-28 확인).
+// 2. 새 글이 있거나 목록을 다시 받은 지 오래되었을 때(refreshMaxSkip)만 페이지의 라우터에 새로고침을 맡긴다.
+//    지금 주소와 같은 링크를 누르면 코네(SvelteKit)는 화면을 새로 열지 않고 데이터만 다시 받아, 글 ID가 같은 행은
+//    그대로 두고 새 글의 행만 더한다(2026-12-28 확인). 남은 행의 댓글 수 등은 제자리에서 바뀐다(2026-12-31 확인).
 //    처음 연 화면의 목록은 HTML에 들어 있어 다시 보낼 요청이 없다. 그때는 1을 건너뛴다.
 // 3. 행이 더해지면 원래 있던 글 위에 경계선을 긋고 새 글을 펼친다. 사용자가 직접 목록을 다시 받은 때도 같다.
 //
@@ -11,11 +12,15 @@
 (function (root) {
   'use strict';
 
-  const { articleList, replacer, selectors } = root.B64D;
+  const { articleList, replacer, selectors, settings } = root.B64D;
 
-  /** 주기는 설정(refreshSeconds)에서 고른다. 실패하면 두 배씩, MAX_INTERVAL_MS까지 늘린다. */
+  /** 주기는 설정(refreshSeconds)에서 고른다. 자동이면 period가 정한다. 실패하면 두 배씩, MAX_INTERVAL_MS까지 늘린다. */
   const SECOND_MS = 1000; // E2E가 이 값을 줄여서 돌린다
   const MAX_INTERVAL_MS = 5 * 60_000;
+  /** 자동인데 글을 올린 시각을 모를 때의 주기(초) */
+  const DEFAULT_SECONDS = 30;
+  /** 올린 시각을 기억할 글의 수 */
+  const MAX_POSTED = 500;
   /** 기억할 목록 요청 수(list-data.js와 같다) */
   const MAX_REQUESTS = 10;
 
@@ -51,6 +56,9 @@
   /** 목록 요청의 번호 → 받은 글 ID들. 번호의 요청은 list-data.js가 기억한다. */
   const requests = new Map();
 
+  /** 글 ID → 올린 시각(ms) */
+  const posted = new Map();
+
   /** 경계선을 LINE_MS 뒤에 지우는 애니메이션. 경계선이 없으면 null */
   let lineFade = null;
 
@@ -60,8 +68,12 @@
   let lastPage = null;
   let timer = 0;
   let lastTry = 0;
+  /** 라우터가 목록을 마지막으로 다시 받은 시각. 다른 화면에서 왔으면 그 화면을 연 시각 */
+  let lastRefresh = 0;
   /** 목록 위에서 마우스를 마지막으로 움직이거나 누른 시각. 목록을 벗어나면 0 */
   let lastAim = 0;
+  /** 예약된 확인이 마우스가 멈추기를 기다리는 것인지 */
+  let aiming = false;
   let failures = 0;
   /** 물어볼 요청을 찾지 못해 라우터에 바로 맡겼는지. 맡긴 뒤에도 찾지 못하면 응답을 읽지 못하는 것이다. */
   let blind = false;
@@ -163,9 +175,33 @@
   function onListData(e) {
     if (typeof e.detail !== 'string') return;
     const [key, body] = e.detail.split(' ');
+    const bytes = articleList.fromBase64(body);
+    learnTimes(bytes);
     if (key === '0') return; // HTML에 들어 있던 응답은 다시 보낼 요청이 없다
-    requests.set(key, articleList.articleIds(articleList.fromBase64(body))?.join() ?? '');
+    requests.set(key, articleList.articleIds(bytes)?.join() ?? '');
     if (requests.size > MAX_REQUESTS) requests.delete(requests.keys().next().value);
+  }
+
+  /** 응답에서 글을 올린 시각을 읽어 두고, 기다리던 확인을 그에 맞춘다. */
+  function learnTimes(bytes) {
+    for (const [id, time] of articleList.postedTimes(bytes)) {
+      posted.delete(id); // 다시 넣어 오래된 것부터 지워지게 한다
+      posted.set(id, time);
+    }
+    while (posted.size > MAX_POSTED) posted.delete(posted.keys().next().value);
+    retune();
+  }
+
+  /** 자동 주기가 달라졌을 수 있을 때 기다리던 확인을 다시 예약한다. 찾아 둔 새 글을 펼치려고 마우스를 기다리는 중이면 두고 본다. */
+  function retune() {
+    if (timer && !aiming && options.refreshSeconds === settings.REFRESH_AUTO) arm();
+  }
+
+  /** 확인 주기(ms). 다른 목록을 미리 받은 응답도 섞여 있으므로 화면에 있는 글의 시각만 본다. */
+  function period() {
+    if (options.refreshSeconds !== settings.REFRESH_AUTO) return options.refreshSeconds * SECOND_MS;
+    const times = readRows().map(({ id }) => posted.get(id)).filter((time) => time !== undefined);
+    return (articleList.checkSeconds(times, Date.now()) ?? DEFAULT_SECONDS) * SECOND_MS;
   }
 
   /** 화면의 목록을 받아 온 요청의 번호. 링크에 마우스를 올리기만 해도 다른 목록을 미리 받으므로 글 ID로 확인한다. */
@@ -184,7 +220,9 @@
         const [answered, body] = String(e.detail).split(' ');
         if (answered !== question) return;
         document.removeEventListener('b64d-list-answer', onAnswer);
-        resolve(body ? articleList.articleIds(articleList.fromBase64(body)) : null);
+        const bytes = articleList.fromBase64(body ?? '');
+        learnTimes(bytes);
+        resolve(articleList.articleIds(bytes));
       });
       document.dispatchEvent(new CustomEvent('b64d-list-ask', { detail: question }));
     });
@@ -220,9 +258,15 @@
     lastAim = e.target instanceof Element && e.target.closest(selectors.list.root) ? Date.now() : 0;
   }
 
+  /** 새 글이 없어도 목록을 다시 받을 때인지. 새 글만 보면 댓글 수와 지워진 글이 옛날 그대로 남는다. */
+  function isStale() {
+    return options.refreshMaxSkip > 0 && Date.now() - lastRefresh >= options.refreshMaxSkip * SECOND_MS;
+  }
+
   async function check() {
     timer = 0;
-    if (aimTime() > 0) return schedule(aimTime());
+    aiming = false;
+    if (aimTime() > 0) return waitForAim();
     lastTry = Date.now();
     // 주소만 바뀌고 행은 그대로였던 화면. 주소가 바뀐 직후에는 앞 화면의 행이 남아 있을 수 있어 여기서 읽는다.
     if (page !== here()) readList();
@@ -240,14 +284,16 @@
       lastTry = Date.now(); // 답이 주기보다 늦게 와도 쉬지 않고 다시 묻지 않게 한다
       blind = false;
       setFailures(ids ? 0 : failures + 1);
-      if (!ids || ids.length === 0 || seen.has(ids[0]) || document.querySelector(BUSY)) return arm();
+      if (!ids || ids.length === 0 || document.querySelector(BUSY)) return arm();
+      if (seen.has(ids[0]) && !isStale()) return arm();
     } else {
       // 목록이 사라졌으면(오류 화면) 다시 받아 되돌린다
       const hasRows = rows.length > 0;
       setFailures(hasRows && !blind ? 0 : failures + 1);
       blind = hasRows;
     }
-    if (aimTime() > 0) return schedule(aimTime()); // 묻는 사이에 움직이기 시작했다
+    if (aimTime() > 0) return waitForAim(); // 묻는 사이에 움직이기 시작했다
+    lastRefresh = lastTry; // 다음 확인의 때를 재는 시각과 같아야, 주기와 같은 시간을 골랐을 때 한 번 더 미뤄지지 않는다
     refreshPage();
     update();
     return arm();
@@ -256,9 +302,16 @@
   function arm() {
     clearTimeout(timer);
     timer = 0;
+    aiming = false;
     if (running === null) return;
-    const wait = Math.min(options.refreshSeconds * SECOND_MS * 2 ** failures, MAX_INTERVAL_MS);
+    const wait = Math.min(period() * 2 ** failures, MAX_INTERVAL_MS);
     schedule(Math.max(0, lastTry + wait - Date.now()));
+  }
+
+  /** 목록 위에서 움직이는 마우스가 멈출 때까지 기다린다. */
+  function waitForAim() {
+    aiming = true;
+    schedule(aimTime());
   }
 
   function schedule(ms) {
@@ -297,6 +350,7 @@
     // 다른 탭에 다녀온 것이면 남은 시간만 기다린다. 오래 있다 왔으면 바로 확인한다.
     if (next !== null && next !== lastPage) {
       lastTry = Date.now();
+      lastRefresh = lastTry;
       blind = false;
       setFailures(0);
     }
@@ -329,6 +383,7 @@
         lastTry = Date.now();
         if (timer) arm();
       }
+      retune(); // 응답은 행보다 먼저 오므로, 새 행의 시각은 여기서 반영한다
     }
     update();
   }

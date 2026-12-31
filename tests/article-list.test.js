@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parse, articleIds, articleId, fromBase64 } = require('../src/lib/article-list.js');
+const { parse, articleIds, postedTimes, checkSeconds, articleId, fromBase64 } = require('../src/lib/article-list.js');
 const { uuid, encodeList } = require('./fixtures/article-list.js');
 
 const LIST = [
@@ -44,6 +44,31 @@ test('글 ID는 작성자가 없는 글까지 화면의 순서대로 읽고, 모
   // 글은 있는데 ID를 하나도 읽을 수 없는 응답: 글의 자리에 글자, ID의 자리에 숫자
   assert.equal(articleIds(Uint8Array.from([0x41, 1, 0x10, 0, 0x40, 0x31, 1, 1, 0x61])), null);
   assert.equal(articleIds(Uint8Array.from([0x41, 1, 0x10, 0, 0x40, 0x41, 1, 1, 0x10, 0, 0x10, 7])), null);
+});
+
+test('글마다 올린 시각을 읽고, 시각이 이상하거나 모르는 형식이면 뺀다', () => {
+  const now = Date.UTC(2026, 11, 31, 5, 55, 27, 250);
+  const list = [{ uuid: uuid(1), author: null, posted: now }, { uuid: uuid(2), author: null, posted: now - 3_600_000 }, { uuid: uuid(3), author: null }];
+  assert.deepEqual(postedTimes(encodeList(list)), [[articleId(uuid(1)), now], [articleId(uuid(2)), now - 3_600_000]]);
+  assert.deepEqual(postedTimes(encodeList(list).subarray(0, 50)), []);
+  assert.deepEqual(postedTimes(new Uint8Array()), []);
+  // 시각의 자리에 다른 종류가 있는 글
+  assert.deepEqual(postedTimes(Uint8Array.from([0x41, 1, 0x10, 0, 0x40, 0x41, 1, 1, 0x10, 80, 0x10, 7])), []);
+});
+
+test('확인 주기는 최근 글이 올라온 간격의 절반이고, 10초보다 짧거나 3분보다 길지 않다', () => {
+  const now = Date.UTC(2026, 11, 31);
+  const every = (seconds, n = 30) => Array.from({ length: n }, (_, i) => now - (i + 1) * seconds * 1000);
+  assert.equal(checkSeconds(every(60), now), 30);
+  assert.equal(checkSeconds(every(100), now), 50);
+  assert.equal(checkSeconds(every(5), now), 10);
+  assert.equal(checkSeconds(every(3600), now), 180);
+  assert.equal(checkSeconds(every(60).reverse(), now), 30); // 순서는 상관없다
+  assert.equal(checkSeconds([...every(60), now - 1e10], now), 30); // 공지처럼 아주 오래된 글이 섞여도 같다
+  assert.equal(checkSeconds(every(60), now + 600_000), 60); // 새 글이 끊기면 길어진다
+  assert.equal(checkSeconds(every(60), now - 3_600_000), 27); // 컴퓨터의 시계가 늦어도 글끼리의 간격으로 센다
+  assert.equal(checkSeconds(every(60, 3), now), 30);
+  assert.equal(checkSeconds([], now), null); // 모르면 부른 쪽이 정한다
 });
 
 test('Base64로 받은 응답을 바이트로 바꾸고, 잘못된 글자면 빈 값이다', () => {

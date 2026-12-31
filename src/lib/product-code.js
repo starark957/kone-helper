@@ -1,4 +1,4 @@
-// DLsite 품번(RJ·VJ·BJ + 숫자 6자리·8자리) 찾기와 작품 페이지 주소. DOM에 의존하지 않는다.
+// DLsite 품번(RJ·VJ·BJ + 숫자 6자리·8자리) 찾기와 작품 페이지·대표 이미지 주소. DOM에 의존하지 않는다.
 (function (root) {
   'use strict';
 
@@ -6,6 +6,8 @@
   const CODE = /(?<![A-Za-z0-9])(?:RJ|VJ|BJ)(?:[0-9]{8}|[0-9]{6})(?![A-Za-z0-9])/gi;
   const WS = /\s/;
   const PAGE_BASE = 'https://www.dlsite.com/home/work/=/product_id/';
+  const IMAGE_BASE = 'https://img.dlsite.jp/modpub/images2/work/';
+  const IMAGE_FOLDERS = { RJ: 'doujin', VJ: 'professional', BJ: 'books' };
 
   /**
    * 글 안에서 품번을 순서대로 찾는다.
@@ -45,7 +47,23 @@
     return `${PAGE_BASE}${code.toUpperCase()}.html`;
   }
 
-  const productCode = { find, pageUrl };
+  /** DLsite의 호스트인지 */
+  function isSiteHost(host) {
+    return host === 'dlsite.com' || host.endsWith('.dlsite.com');
+  }
+
+  /** 대표 이미지 주소. 매장별 폴더 아래에 1000 단위로 올린 번호의 폴더가 온다. */
+  function imageUrl(code) {
+    const upper = code.toUpperCase();
+    const prefix = upper.slice(0, 2);
+    const folder = IMAGE_FOLDERS[prefix];
+    if (!folder) return '';
+    const digits = upper.slice(2);
+    const group = `${prefix}${String(Math.ceil(Number(digits) / 1000) * 1000).padStart(digits.length, '0')}`;
+    return `${IMAGE_BASE}${folder}/${group}/${upper}_img_main.jpg`;
+  }
+
+  const productCode = { find, pageUrl, imageUrl, isSiteHost };
 
   if (typeof module === 'object' && module.exports) module.exports = productCode;
   else root.B64D = Object.assign(root.B64D || {}, { productCode });
