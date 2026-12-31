@@ -906,6 +906,17 @@ a[data-b64d-new-line='below'] {
   pointer-events: none;
 }
 
+/*
+ * 왼쪽 메뉴를 펼치면 맨 아래의 링크를 가리므로, 그 위 언어 고르기 줄의 비어 있는 오른쪽으로 옮긴다(2026-12-31 확인).
+ * 메뉴는 80rem부터 보인다.
+ */
+@media (min-width: 80rem) {
+  :root:has(#main > aside:is([data-open='true'], [data-hover='true'])) .b64d-refresh {
+    bottom: 50px;
+    left: calc(16rem - 32px);
+  }
+}
+
 :root.dark .b64d-refresh {
   color: #a1a1aa;
 }
