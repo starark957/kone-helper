@@ -119,6 +119,7 @@
       <h2 class="group-title" id="refresh-title">글 목록 자동 새로고침</h2>
       <div class="segments" id="refresh-seconds" role="radiogroup" aria-labelledby="refresh-title">
         <label><input type="radio" name="refresh" value="0">끔</label>
+        <label><input type="radio" name="refresh" value="auto" aria-describedby="refresh-desc">자동</label>
         <label><input type="radio" name="refresh" value="5">5초</label>
         <label><input type="radio" name="refresh" value="10">10초</label>
         <label><input type="radio" name="refresh" value="30">30초</label>
@@ -126,6 +127,7 @@
         <label><input type="radio" name="refresh" value="180">3분</label>
         <label><input type="radio" name="refresh" value="300">5분</label>
       </div>
+      <p class="desc" id="refresh-desc">자동은 글이 올라오는 속도에 맞춰 10초~3분마다 확인합니다</p>
       <fieldset class="options" id="refresh-options">
         <div class="field">
           <span class="title" id="max-skip-title">새 글이 없어도 갱신</span>

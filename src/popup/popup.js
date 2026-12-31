@@ -256,7 +256,7 @@
     };
     onPick(colors, (color) => ({ color }));
     onPick(previews, (size) => (size === 'off' ? { productPreview: false } : { productPreview: true, productFullSize: size === 'full' }));
-    onPick(refreshes, (seconds) => (seconds === '0' ? { autoRefresh: false } : { autoRefresh: true, refreshSeconds: Number(seconds) }));
+    onPick(refreshes, (value) => (value === '0' ? { autoRefresh: false } : { autoRefresh: true, refreshSeconds: value === 'auto' ? value : Number(value) }));
     onPick(maxSkips, (seconds) => ({ refreshMaxSkip: Number(seconds) }));
     settings.onChange(renderSaved); // 다른 창이나 다른 기기에서 바꿨을 때
   }

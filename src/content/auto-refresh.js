@@ -12,11 +12,15 @@
 (function (root) {
   'use strict';
 
-  const { articleList, replacer, selectors } = root.B64D;
+  const { articleList, replacer, selectors, settings } = root.B64D;
 
-  /** 주기는 설정(refreshSeconds)에서 고른다. 실패하면 두 배씩, MAX_INTERVAL_MS까지 늘린다. */
+  /** 주기는 설정(refreshSeconds)에서 고른다. 자동이면 period가 정한다. 실패하면 두 배씩, MAX_INTERVAL_MS까지 늘린다. */
   const SECOND_MS = 1000; // E2E가 이 값을 줄여서 돌린다
   const MAX_INTERVAL_MS = 5 * 60_000;
+  /** 자동인데 글을 올린 시각을 모를 때의 주기(초) */
+  const DEFAULT_SECONDS = 30;
+  /** 올린 시각을 기억할 글의 수 */
+  const MAX_POSTED = 500;
   /** 기억할 목록 요청 수(list-data.js와 같다) */
   const MAX_REQUESTS = 10;
 
@@ -51,6 +55,9 @@
   let seen = new Set();
   /** 목록 요청의 번호 → 받은 글 ID들. 번호의 요청은 list-data.js가 기억한다. */
   const requests = new Map();
+
+  /** 글 ID → 올린 시각(ms) */
+  const posted = new Map();
 
   /** 경계선을 LINE_MS 뒤에 지우는 애니메이션. 경계선이 없으면 null */
   let lineFade = null;
@@ -166,9 +173,28 @@
   function onListData(e) {
     if (typeof e.detail !== 'string') return;
     const [key, body] = e.detail.split(' ');
+    const bytes = articleList.fromBase64(body);
+    learnTimes(bytes);
     if (key === '0') return; // HTML에 들어 있던 응답은 다시 보낼 요청이 없다
-    requests.set(key, articleList.articleIds(articleList.fromBase64(body))?.join() ?? '');
+    requests.set(key, articleList.articleIds(bytes)?.join() ?? '');
     if (requests.size > MAX_REQUESTS) requests.delete(requests.keys().next().value);
+  }
+
+  /** 응답에서 글을 올린 시각을 읽어 두고, 기다리던 확인을 그에 맞춘다. */
+  function learnTimes(bytes) {
+    for (const [id, time] of articleList.postedTimes(bytes)) {
+      posted.delete(id); // 다시 넣어 오래된 것부터 지워지게 한다
+      posted.set(id, time);
+    }
+    while (posted.size > MAX_POSTED) posted.delete(posted.keys().next().value);
+    if (timer && options.refreshSeconds === settings.REFRESH_AUTO) arm();
+  }
+
+  /** 확인 주기(ms). 다른 목록을 미리 받은 응답도 섞여 있으므로 화면에 있는 글의 시각만 본다. */
+  function period() {
+    if (options.refreshSeconds !== settings.REFRESH_AUTO) return options.refreshSeconds * SECOND_MS;
+    const times = readRows().map(({ id }) => posted.get(id)).filter((time) => time !== undefined);
+    return (articleList.checkSeconds(times, Date.now()) ?? DEFAULT_SECONDS) * SECOND_MS;
   }
 
   /** 화면의 목록을 받아 온 요청의 번호. 링크에 마우스를 올리기만 해도 다른 목록을 미리 받으므로 글 ID로 확인한다. */
@@ -187,7 +213,9 @@
         const [answered, body] = String(e.detail).split(' ');
         if (answered !== question) return;
         document.removeEventListener('b64d-list-answer', onAnswer);
-        resolve(body ? articleList.articleIds(articleList.fromBase64(body)) : null);
+        const bytes = articleList.fromBase64(body ?? '');
+        learnTimes(bytes);
+        resolve(articleList.articleIds(bytes));
       });
       document.dispatchEvent(new CustomEvent('b64d-list-ask', { detail: question }));
     });
@@ -267,7 +295,7 @@
     clearTimeout(timer);
     timer = 0;
     if (running === null) return;
-    const wait = Math.min(options.refreshSeconds * SECOND_MS * 2 ** failures, MAX_INTERVAL_MS);
+    const wait = Math.min(period() * 2 ** failures, MAX_INTERVAL_MS);
     schedule(Math.max(0, lastTry + wait - Date.now()));
   }
 

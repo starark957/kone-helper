@@ -14,7 +14,7 @@ const LIST_URL = 'https://kone.gg/s/live';
 const LIST_API = 'https://api.kone.gg/v1/article/list';
 /** 확장의 1초를 이만큼으로 줄인다. */
 const SECOND_MS = 40;
-/** 테스트에서 쓰는 주기(10초). 기본값(30초)은 기다리기에 길다. */
+/** 테스트에서 쓰는 주기(10초). 기본값(자동)은 글이 올라온 시각에 따라 달라진다. */
 const INTERVAL_MS = SECOND_MS * 10;
 /** 새로고침이 몇 번은 돌았을 시간 */
 const SOME_ROUNDS_MS = INTERVAL_MS * 4;
@@ -29,12 +29,20 @@ let page;
 /** @type {import('@playwright/test').Page} */
 let popup;
 
-/** 서버에 있는 글 번호(최신순)와 글마다의 댓글 수, 받은 요청 수, 요청을 받은 시각. fail이면 실패로, delay면 그만큼 늦게, garbage면 읽을 수 없는 형식으로 답한다. */
+/** 서버에 있는 글 번호(최신순)와 글마다의 댓글 수, 받은 요청 수, 요청을 받은 시각. fail이면 실패로, delay면 그만큼 늦게, garbage면 읽을 수 없는 형식으로 답한다.
+ * every는 글이 올라온 간격(초)이고, embed면 처음 연 화면의 응답을 코네처럼 HTML에 넣는다. */
 let server;
 
 const id = (n) => articleId(uuid(n));
 const authorOf = (n) => ({ id: `fake_${n}`, nick: `가짜${n}` });
 const rowsOf = (posts) => posts.map((n) => [id(n), `글 ${n}`, authorOf(n).nick, server.comments[n] ?? 0]);
+const encode = (posts) => Buffer.from(encodeList(posts.map((n, i) => ({
+  uuid: uuid(n),
+  author: n % 5 === 0 ? null : authorOf(n), // 작성자가 없는 글도 섞는다
+  posted: Date.now() - (i + 1) * server.every * 1000,
+}))));
+/** 코네가 HTML에 넣어 보내는 목록 응답. 페이지가 시작하면서 지운다. */
+const embedded = (posts) => `<script type="application/json" data-sveltekit-fetched data-url="${LIST_API}" data-b64>${JSON.stringify({ body: encode(posts).toString('base64') })}</script>`;
 const listOf = (p) => ({ 2: [2, 1], empty: [] })[p] ?? server.posts;
 
 async function reply(route) {
@@ -52,8 +60,7 @@ async function reply(route) {
       'access-control-expose-headers': 'x-rows',
       'x-rows': encodeURIComponent(JSON.stringify(rowsOf(posts))),
     },
-    // 작성자가 없는 글도 섞는다
-    body: server.garbage ? Buffer.from([1, 2, 3]) : Buffer.from(encodeList(posts.map((n) => ({ uuid: uuid(n), author: n % 5 === 0 ? null : authorOf(n) })))),
+    body: server.garbage ? Buffer.from([1, 2, 3]) : encode(posts),
   });
 }
 
@@ -76,7 +83,7 @@ test.beforeAll(async () => {
     if (url.href === LIST_API) return reply(route);
     if (url.origin === 'https://kone.gg' && url.pathname.startsWith('/s/')) {
       const rows = JSON.stringify(rowsOf(listOf(url.searchParams.get('p'))));
-      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fixture.replace('FIRST_ROWS', () => rows) });
+      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fixture.replace('FIRST_ROWS', () => rows).replace('</body>', () => `${server.embed ? embedded(listOf(url.searchParams.get('p'))) : ''}</body>`) });
     }
     return route.abort('blockedbyclient');
   });
@@ -90,7 +97,7 @@ test.afterAll(async () => {
 });
 
 test.beforeEach(async () => {
-  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], comments: {}, requests: 0, times: [], fail: null, delay: 0, garbage: false };
+  server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], comments: {}, requests: 0, times: [], fail: null, delay: 0, garbage: false, every: 60, embed: false };
   popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
   await set({ refreshSeconds: 10, refreshMaxSkip: 0 });
@@ -443,6 +450,52 @@ test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인�
   await interval('끔').click();
   // 꺼도 고른 주기는 남긴다
   await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get(['autoRefresh', 'refreshSeconds']))).toEqual({ autoRefresh: false, refreshSeconds: 5 });
+});
+
+test('자동 주기: 처음 연 화면부터 글이 드문 게시판은 뜸하게, 잦은 게시판은 자주 확인한다', async () => {
+  await set({ refreshSeconds: 'auto' });
+  server.embed = true;
+  server.every = 3600; // 3분마다
+  await open();
+  await page.waitForTimeout(SECOND_MS * 60);
+  expect(server.requests).toBe(0);
+
+  server.every = 5; // 10초마다
+  await open();
+  await expect.poll(() => server.requests, { timeout: SECOND_MS * 60 }).toBeGreaterThan(2);
+});
+
+test('자동 주기: 올린 시각을 모르면 30초마다 확인하고, 알게 되면 바로 맞춘다', async () => {
+  await set({ refreshSeconds: 'auto' });
+  server.every = 5;
+  await open();
+  const opened = Date.now();
+  await expect.poll(() => server.requests).toBeGreaterThan(4);
+  const [first, ...rest] = server.times;
+  expect(first - opened).toBeGreaterThan(SECOND_MS * 20);
+  // 첫 확인은 라우터에 맡기므로 응답이 목록을 그린 뒤부터 센다
+  const gaps = rest.map((t, i) => t - server.times[i]);
+  for (const gap of gaps) expect(gap).toBeLessThan(SECOND_MS * 25);
+
+  // 게시판이 조용해지면 간격이 늘어난다
+  server.every = 3600;
+  const before = server.requests;
+  await expect.poll(() => server.requests).toBeGreaterThan(before);
+  const quiet = server.requests;
+  await page.waitForTimeout(SECOND_MS * 60);
+  expect(server.requests).toBe(quiet);
+});
+
+test('자동 주기가 기본값이고, 이미 고른 주기는 그대로 둔다', async () => {
+  await popup.locator('#tab-general').click();
+  const picked = popup.locator('input[name="refresh"]:checked');
+  await expect(picked).toHaveValue('10');
+  await popup.evaluate(() => chrome.storage.sync.remove('refreshSeconds'));
+  await expect(picked).toHaveValue('auto');
+  await popup.locator('#refresh-seconds label', { hasText: '1분' }).click();
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 60 });
+  await popup.locator('#refresh-seconds label', { hasText: '자동' }).click();
+  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 'auto' });
 });
 
 test('자동 디코딩을 꺼도 새로고침은 동작한다', async () => {

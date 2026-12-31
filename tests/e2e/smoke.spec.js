@@ -129,7 +129,7 @@ test('확장이 로드되고 확장 ID로 팝업이 열린다', async () => {
   const linkRow = page.locator('label.row', { hasText: '링크 만료 표시' });
   await expect(linkRow.locator('.desc')).toHaveText('링크 사이트에 접속해 만료 여부를 확인합니다');
   await expect(linkRow.locator('input[data-key="linkStatus"]')).toBeChecked();
-  await expect(page.locator('input[name="refresh"][value="30"]')).toBeChecked();
+  await expect(page.locator('input[name="refresh"][value="auto"]')).toBeChecked();
   await expect(page.getByRole('tab')).toHaveText(['디코딩', '편의·화면', '메모·차단']);
   await expect(page.locator('.group-title')).toHaveText(['범위', '옵션', '강조 색상', '작품', '글 목록 자동 새로고침', '화면', '사용자 메모', '사용자 차단', '백업']);
   // 범위: 게시물 제목 → 게시물 본문 → 게시물 댓글 → 글 목록 순서이고, 댓글은 기본으로 켜져 있다
