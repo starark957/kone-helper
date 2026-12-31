@@ -165,6 +165,52 @@ test.describe('바꿔야 하는 문자열', () => {
     assert.deepEqual(findMatches(untagged).map((m) => m.text), [url, korean]);
   });
 
+  test('세 글자 태그 하나만 붙어 통째로 풀려도 주소 앞에서 뗀다', () => {
+    const url = 'https://files.example/c/abcdef';
+    for (const tags of ['eng/', 'R18/', 'dlc/', 'eng/dlc/']) {
+      const m = only(`${tags}${enc(url)}`);
+      assert.equal(m.text, url, tags);
+      assert.equal(m.start, tags.length);
+    }
+    // 원래 물음표가 든 글은 그대로 둔다
+    for (const text of ['OK?받으세요', 'OK? https://files.example/a', 'ab?cd?ef']) assert.equal(only(enc(text)).text, text);
+  });
+
+  test('`/` 뒤의 Base64가 `+`·`-`·`_`로 끝나도 마지막 글자를 잃지 않는다', () => {
+    for (const text of ['https://example.com/path/to/file~', '감사합니다~~~']) {
+      assert.match(enc(text), /\+$/);
+      assert.equal(only(`링크/${enc(text)}`).text, text);
+      assert.equal(only(`링크/${encUrl(text)}`).text, text);
+      assert.equal(only(`링크/${enc(text)}--`).text, text);
+    }
+    assert.match(encUrl('링크입니다굿'), /_$/);
+    assert.equal(only(`링크/${encUrl('링크입니다굿')}`).text, '링크입니다굿');
+    // 구분자로 붙은 것은 계속 뗀다
+    const token = enc('https://files.example/abc').replace(/=+$/, '');
+    for (const end of ['-', '_', '--']) assert.equal(only(`후타/${token}${end}`).original, token, end);
+  });
+
+  test('`링크:`나 `1.` 바로 뒤에서도 `/`로 붙은 비밀번호를 나눈다', () => {
+    const token = enc('https://files.example/c/abc');
+    assert.doesNotMatch(token, /=/);
+    for (const lead of ['링크:', '1.', '글\n12.']) {
+      assert.equal(only(`${lead}${token}/비번`).text, 'https://files.example/c/abc', lead);
+      assert.deepEqual(findMatches(`${lead}${token}/${enc('1234')}`).map((m) => m.text), ['https://files.example/c/abc', '1234'], lead);
+    }
+    for (const text of [`example.com/${token}/x`, `192.168.0.1/${token}/x`, `v1.2/${token}/x`, `10.com/${token}`, `글 1.kr/${token}`, `file:abc/${token}/x`]) {
+      assert.deepEqual(findMatches(text), [], text);
+    }
+  });
+
+  test('번호나 이름표가 아주 많은 글도 느려지지 않는다', () => {
+    for (const part of ['1.a/b ', '가:a/b ', '가a/b,']) {
+      const text = part.repeat(20000);
+      const started = performance.now();
+      findMatches(text);
+      assert.ok(performance.now() - started < 3000, part); // 길이의 제곱에 비례하던 때는 10초쯤 걸렸다
+    }
+  });
+
   test('태그가 우연히 Base64로 풀려도(eng/ → zx?) 뒤의 Base64에 붙이지 않는다', () => {
     for (const original of ['https://example.com', '안녕하세요 여러분', 'https://gofile.io/d/Yh0H7sbH1?k=uxRa6']) {
       for (const tags of ['후타/eng/', 'foo/dlc/', '후타/eng/dlc/']) {
@@ -718,6 +764,51 @@ test.describe('줄바꿈된 Base64의 마지막 줄 판정과 긴 주소', () =>
         assert.deepEqual(texts(`${enc(url)}\n${enc(next)}`), [url, next], next);
       }
     }
+  });
+
+  test('글에 섞인 주소가 줄 경계에 걸치면 이어서 푼다', () => {
+    const drive = 'https://drive.example/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/view?usp=sharing\n비번: 1234';
+    const mega = 'https://mega.example/file/abcdefgh#1234567890abcdefghijklmnopq 비번은 국룰입니다';
+    const intro = `Download here: ${LONG_URL} and the archive password is 1234`;
+    for (const [text, width] of [[drive, 76], [mega, 76], [intro, 76], [intro, 64]]) {
+      const token = wrap(enc(text), width);
+      assert.ok(token.split('\n').every((l) => decodeDeep(l)), text); // 줄마다 따로도 풀리는 글이어야 시험이 된다
+      const m = only(token);
+      assert.equal(m.text, text);
+      assert.equal(m.original, token);
+    }
+  });
+
+  test('여러 주소를 적은 글에서 둘째 줄이 우연히 새 주소로 시작해도 이어서 푼다', () => {
+    const lead = `1편 ${'가'.repeat(9)} https://a.example/01xxx\n`; // 57바이트라 다음 주소가 둘째 줄의 맨 앞에 온다
+    assert.equal(Buffer.byteLength(lead), 57);
+    const text = `${lead}${URL60}Yz0123456789abc\n${URL60} 비번 1234`;
+    for (const t of [text, text.replace('xxx', 'xxxx')]) { // 뒤의 것은 줄바꿈까지 둘째 줄에 온다
+      const token = wrap(enc(t), 76);
+      assert.ok(token.split('\n').every((l) => decodeDeep(l)));
+      assert.equal(only(token).text, t);
+    }
+    // 줄마다 따로 쓴 주소는 끝에 줄바꿈이 들어 있어도 나눈다
+    const lines = [`${URL57.slice(0, 56)}\n`, `${URL57.slice(0, 55)}x\n`, `${URL57.slice(0, 55)}y\n`];
+    assert.deepEqual(texts(lines.map(enc).join('\n')), lines.map((l) => l.trim()));
+  });
+
+  test('딱 한 줄 길이로 끝난 주소 다음 줄에 따로 쓴 글은 붙이지 않는다', () => {
+    const slash = (url) => `${url.slice(0, -1)}/`;
+    const long = `${URL57}${'a'.repeat(57)}`; // 두 줄로 나뉜다
+    for (const url of [URL48, URL57, slash(URL48), slash(URL57), long, slash(long)]) {
+      const token = url.length === 48 ? enc(url) : wrap(enc(url), 76);
+      for (const next of ['password: 123456', '비밀번호: 1234', '비밀번호는 abcdefgh12345678', '두 번째 https://mirror.example/f/1']) {
+        assert.deepEqual(texts(`${token}\n${enc(next)}`), [url, next], `${url} ${next}`);
+      }
+    }
+  });
+
+  test('주소가 줄 경계에 걸친 글은 마지막 줄이 짧아도 끝까지 푼다', () => {
+    const text = `Download here: ${LONG_URL} pass 1234`;
+    const token = wrap(enc(text), 76);
+    assert.equal(token.split('\n').at(-1), 'MzQ=');
+    assert.equal(only(token).text, text);
   });
 
   test('줄바꿈된 Base64 바로 앞줄에 너비가 다른 Base64가 있으면 따로 푼다', () => {

@@ -330,17 +330,38 @@
   const ASCII = /^[\u0000-\u007F]+$/;
   const HTTP_SCHEME = /^https?:\/\//i;
 
+  /** `ID: abc`, `password 1234`처럼 주소의 나머지가 아니라 따로 쓴 글로 보이는 줄 */
+  const LABEL_LINE = /^(?:[A-Za-z]+[ \t]*[:=][ \t]|(?:pass(?:word)?|pw)[ \t])/i;
+
   /**
-   * 모든 줄이 각자 풀려도 표준 너비(64·76)로 줄바꿈된 긴 ASCII 주소인지 본다.
-   * 둘째 줄부터 새 주소가 시작하거나 마지막 줄이 짧으면(주소 다음 줄에 비밀번호를 따로 인코딩해 쓴 글과
-   * 구별하기 위함) 잇지 않는다.
+   * 모든 줄이 각자 풀려도 표준 너비(64·76)로 줄바꿈된 긴 주소인지 본다. 주소만 있거나, 글에 섞인 주소가 줄 경계에 걸친 것이다.
+   * 주소 다음 줄에 따로 인코딩해 쓴 다른 주소나 비밀번호와 구별하기 위해, 다음 중 하나라도 있으면 잇지 않는다.
+   * - 앞줄과 떨어지지 않은 새 주소로 시작하는 줄(앞줄이 공백·줄바꿈으로 끝났으면 여러 주소를 적은 글이 우연히 거기서 나뉜 것일 수 있다)
+   * - 주소에 바로 이어지는데 주소의 나머지로 보이지 않는 줄(한글, 이름표)
+   * - 주소에 바로 이어지는 짧은 마지막 줄
    */
-  function isWrappedAsciiUrl(lines, decoded, each) {
+  function isWrappedUrl(lines, decoded, each) {
     const width = lines[0].length;
     if (width !== 64 && width !== 76) return false;
-    if (!ASCII.test(decoded.text) || !isHttpUrl(decoded.text)) return false;
-    if (each.slice(1).some((d) => HTTP_SCHEME.test(d.text.trimStart()))) return false;
-    return !isShort(lines[lines.length - 1]);
+    if (each.slice(1).some((d, i) => HTTP_SCHEME.test(d.text) && !/\s$/.test(each[i].text))) return false;
+    const shortTail = isShort(lines[lines.length - 1]);
+    if (ASCII.test(decoded.text) && isHttpUrl(decoded.text)) return !shortTail;
+    if (each.map((d) => d.text).join('') !== decoded.text) return false; // 중첩 인코딩은 줄의 위치를 알 수 없다
+
+    const links = linkRanges(decoded.text);
+    let link = 0;
+    let at = 0;
+    let crossed = false;
+    for (let i = 1; i < each.length; i++) {
+      at += each[i - 1].text.length;
+      while (link < links.length && links[link][1] < at) link++;
+      if (link === links.length || links[link][0] >= at) continue; // 주소가 아닌 글에서 나뉘었다
+      const next = each[i].text;
+      if (/^\s/.test(next)) continue;
+      if (!/^[!-~]/.test(next) || LABEL_LINE.test(next) || (shortTail && i === each.length - 1)) return false;
+      if (at < links[link][1]) crossed = true;
+    }
+    return crossed;
   }
 
   /**
@@ -374,7 +395,7 @@
    *   (isPlainTail) 마지막 줄을 본문의 글로 보고 뗀다.
    *   뗀 뒤 한 줄만 남으면 단일 토큰 처리(CANDIDATE)에 넘기고 여기서는 돌려주지 않는다.
    * - 줄마다 각자 풀리면(allowShort 설정과 무관하게 판정) 따로 쓴 문장으로 보고 잇지 않는다.
-   *   다만 이어 붙여야 더 깊이 풀리거나(중첩 인코딩), 표준 너비로 줄바꿈된 긴 ASCII 주소는 잇는다.
+   *   다만 이어 붙여야 더 깊이 풀리거나(중첩 인코딩), 표준 너비로 줄바꿈된 긴 주소는 잇는다(isWrappedUrl).
    *   마지막 줄만 따로 쓴 것(주소 다음 줄의 비밀번호)이면 떼고 앞줄만 같은 규칙으로 다시 본다.
    * @returns {{ original: string, decoded: { text: string, depth: number } } | null}
    */
@@ -403,7 +424,7 @@
 
     const lineOpts = { ...opts, allowShort: true };
     let each = lines.map((l) => decodeDeep(l, lineOpts));
-    const areSeparate = () => each.every((d) => d && d.depth >= decoded.depth) && !isWrappedAsciiUrl(lines, decoded, each);
+    const areSeparate = () => each.every((d) => d && d.depth >= decoded.depth) && !isWrappedUrl(lines, decoded, each);
     if (areSeparate()) {
       if (lines.length <= 2) return null;
       lines = lines.slice(0, -1);
@@ -483,23 +504,39 @@
       if (!decoded) {
         // `-`, `_`, `+`도 Base64 글자라 구분자로 붙으면(`링크-UmFk...`) 한 덩어리로 잡힌다. 통째로 풀리지 않을 때만 뗀다.
         const lead = original.match(/^[+_-]*/)[0].length;
-        const trimmed = trimSeparators(original.slice(lead), opts);
         start += lead;
-        original = trimmed.original;
-        decoded = trimmed.decoded;
+        original = original.slice(lead);
+        const trimmed = trimSeparators(original, opts);
+        if (trimmed.decoded) ({ original, decoded } = trimmed);
       }
       if (decoded) {
-        push(start, original, decoded);
+        const tag = linkTagLength(original, decoded, opts);
+        if (tag > 0) push(start + tag, original.slice(tag), decodeDeep(original.slice(tag), opts));
+        else push(start, original, decoded);
         continue;
       }
       // `/`는 Base64 글자이기도 해서 `후타/UmFk...==`처럼 구분자로 붙으면 한 덩어리로 잡힌다.
       // 통째로 풀리지 않을 때만 `/`로 나눠 다시 본다(findInParts). 주소의 경로는 나누지 않는다.
       if (original.includes('/') && !inUrl(text, start)) {
-        for (const p of findInParts(original.split('/'), opts)) push(start + p.offset, p.original, p.decoded);
+        for (const p of findInTrimmedParts(original, opts)) push(start + p.offset, p.original, p.decoded);
       }
     }
     if (wrapped.length > 0) out.sort((a, b) => a.start - b.start);
     return out;
+  }
+
+  /**
+   * 통째로 풀린 덩어리의 앞에서 태그로 보고 뗄 글자 수. 세 글자 태그는 `/`까지 우연히 풀려 주소 앞에 붙는다
+   * (`eng/aHR0…` → `zx?https://…`). 원래 물음표가 든 글일 수도 있으므로, 떼면 주소로 시작할 때만 뗀다.
+   */
+  function linkTagLength(original, decoded, opts) {
+    const garbage = decoded.text.match(/^(?:[ -~]{2}\?)+/);
+    if (!garbage || original[3] !== '/') return 0;
+    for (let n = 4; n <= Math.min((garbage[0].length / 3) * 4, MAX_TAG_PARTS * 4) && original[n - 1] === '/'; n += 4) {
+      const rest = decodeDeep(original.slice(n), opts);
+      if (rest && HTTP_SCHEME.test(rest.text)) return n;
+    }
+    return 0;
   }
 
   /** 마지막 글자의 쓰지 않는 비트가 모두 0인지. 실제 인코더가 만든 것은 항상 그렇다. */
@@ -524,6 +561,21 @@
       if (decoded && (n === 0 || isCanonicalEnd(original))) return { original, decoded };
     }
     return { original: cut(trail), decoded: decodeDeep(cut(trail), opts) };
+  }
+
+  /**
+   * 뒤에 `-`, `_`, `+`가 붙었을 수 있는 덩어리를 `/`로 나눠 찾는다(findInParts).
+   * trimSeparators처럼 많이 뗀 것부터 보고, 끝까지 풀렸을 때만 그 글자들이 구분자였는지 끝의 비트로 가려낸다.
+   */
+  function findInTrimmedParts(token, opts) {
+    const trail = token.match(/[+_-]*$/)[0].length;
+    const find = (n) => findInParts(token.slice(0, token.length - n).split('/'), opts);
+    for (const n of new Set([trail, trail - 1, trail - 2, 0].filter((k) => k >= 0))) {
+      const found = find(n);
+      const last = found[found.length - 1];
+      if (last && last.offset + last.original.length === token.length - n && (n === 0 || isCanonicalEnd(last.original))) return found;
+    }
+    return find(trail);
   }
 
   /** `/`로 나눈 조각 중 패딩 없는 것은 이 길이부터 본다(findInParts). */
@@ -582,14 +634,24 @@
     });
   }
 
+  /** 주소의 시작을 찾아 거슬러 올라가는 글자 수. 띄어쓰기 없는 긴 글에서 느려지지 않게 묶어 둔다. */
+  const MAX_URL_LOOKBACK = 2000;
+
   /**
    * text의 index 위치에서 시작하는 덩어리가 주소의 일부인지:
    * 바로 앞이 `.`·`:`이거나(`example.com/...`, `https://...`), 같은 낱말 안에 `://`·`www.`가 있을 때.
+   * 한글 뒤의 `:`(`링크:UmFk.../비번`)와 줄 앞이나 공백 뒤 번호의 `.`(`1.UmFk.../비번`)은 주소가 아니다.
    */
   function inUrl(text, index) {
-    const before = text.slice(0, index);
-    if (/[.:]$/.test(before)) return true;
-    const word = before.slice(before.search(/\S*$/));
+    const near = text.slice(Math.max(0, index - 4), index);
+    if (/[.:]$/.test(near)) {
+      if (/[가-힣]:$/.test(near)) return false;
+      // `10.com/...`처럼 숫자로 된 도메인은 번호가 아니다
+      return !/(?:^|\s)\d{1,2}\.$/.test(near) || /^[A-Za-z]{2,6}\//.test(text.slice(index, index + 7));
+    }
+    let start = index;
+    while (start > 0 && index - start < MAX_URL_LOOKBACK && !/\s/.test(text[start - 1])) start--;
+    const word = text.slice(start, index);
     return /:\/\/|(?:^|[^A-Za-z0-9])www\./i.test(word);
   }
 
