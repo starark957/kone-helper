@@ -518,6 +518,26 @@ span[data-b64d-memo]::after {
   content: '만료됨';
 }
 
+/* 품번 링크(replacer.js). 코네 본문 링크 스타일에 덮이지 않도록 클래스를 두 번 써서 우선순위를 높인다. */
+a.b64d-product.b64d-product {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a.b64d-product.b64d-product:hover {
+  text-decoration-thickness: 2px;
+}
+
+a.b64d-product.b64d-product:focus-visible {
+  outline: 2px solid var(--b64d-hl, currentColor);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 /* ── 주소로 풀린 결과(본문): 한 줄을 따로 차지하는 카드 ── */
 .b64d.b64d-card {
   display: flex;
