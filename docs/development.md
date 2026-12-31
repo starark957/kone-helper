@@ -62,7 +62,12 @@
 - **아이콘:** `scripts/icons.html`을 브라우저로 열어 다시 그릴 수 있습니다(결과는 `icons/`).
 - **백업 파일:** 만들고 읽는 규칙은 `src/lib/backup.js`에 있습니다. 예전 버전이 읽을 수 없게 형식을 바꿀 때만 `FORMAT`을 올립니다.
   - 파일을 고르는 창이 뜨면 팝업이 닫히는 브라우저가 있어서, 가져오기는 팝업과 같은 화면을 탭(`popup.html?page#users`)으로 열어 거기서 합니다. `window.open`으로 연 탭에서는 `chrome.storage`를 쓸 수 없어서(2026-12-28, Playwright Chromium에서 확인) `chrome.tabs.create`로 엽니다.
-- **팝업 폰트:** Pretendard JP에서 팝업에 쓰는 글자만 남긴 가변 폰트 `src/popup/fonts/popup-sans.woff2`(약 80KB)입니다.
+- **팝업:** 기능이 늘어도 한눈에 보이도록 다음 규칙으로 설정을 더합니다.
+  - 기능 하나는 한 줄이고, 딸린 설정은 그 기능 아래에 들여 씁니다. 기능을 끄면 딸린 설정은 숨기지 않고 흐리게 막습니다.
+  - 켜고 끄는 것은 체크박스, 여럿 중 하나를 고르는 것은 드롭다운(`<select>`)으로 만듭니다.
+  - 설명은 외부 사이트에 접속하거나 이름만으로 알 수 없는 동작에만 붙입니다. 외부 접속 안내는 기능이 꺼져 있어도 흐리게 하지 않습니다.
+  - 마지막으로 연 탭은 팝업의 `localStorage`에 둡니다. 주소에 `#users`가 있으면 그 탭이 먼저입니다.
+- **팝업 폰트:** Pretendard JP에서 팝업에 쓰는 글자만 남긴 가변 폰트 `src/popup/fonts/popup-sans.woff2`(약 90KB)입니다.
   - 사용자가 적은 글(닉네임, 메모, 검색어)은 이 폰트에 없는 글자가 섞일 수 있어 시스템 글꼴로 보입니다.
   - OFL에 따라 수정본 이름은 "Popup Sans"입니다.
   - 팝업 문구를 바꾸면 `python scripts/subset-font.py <PretendardJPVariable.woff2>`로 다시 만듭니다(fonttools, brotli 필요).

@@ -84,22 +84,30 @@ test('색상은 정해진 이름만', () => {
   assert.equal(settings.normalize({ color: '#ff0000' }).color, 'blue');
 });
 
+/** 팝업(popup.html)의 드롭다운에 있는 [값, 글자] */
+function popupOptions(id) {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
+  const [, body] = html.match(new RegExp(`<select [^>]*id="${id}"[^>]*>(.*?)</select>`, 's'));
+  return [...body.matchAll(/<option value="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]);
+}
+/** '30초', '5분', '끔'이 뜻하는 초 */
+const secondsOf = (label) => (label === '끔' ? 0 : parseInt(label, 10) * (label.endsWith('분') ? 60 : 1));
+
 test('새로고침 주기는 정해진 값만, 팝업의 목록과 같다', () => {
   for (const n of ['auto', ...settings.REFRESH_SECONDS]) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, n);
   for (const n of [0, 1, -5, 7, '30', 'fast', null, Infinity]) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, 'auto');
-  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
-  const options = [...html.matchAll(/name="refresh" value="(\d+)">(\d+)(초|분)</g)];
-  assert.deepEqual(options.map((m) => Number(m[1])), settings.REFRESH_SECONDS);
-  for (const [, value, n, unit] of options) assert.equal(Number(value), n * (unit === '분' ? 60 : 1));
+  const [off, auto, ...options] = popupOptions('refresh-seconds');
+  assert.deepEqual([off, auto], [['0', '끔'], [settings.REFRESH_AUTO, '자동']]);
+  assert.deepEqual(options.map(([value]) => Number(value)), settings.REFRESH_SECONDS);
+  for (const [value, label] of options) assert.equal(Number(value), secondsOf(label));
 });
 
 test('새 글이 없어도 갱신하는 시간은 정해진 값만, 팝업의 목록과 같다', () => {
   for (const n of settings.REFRESH_MAX_SKIPS) assert.equal(settings.normalize({ refreshMaxSkip: n }).refreshMaxSkip, n);
   for (const n of [1, -60, 90, '60', null, false, Infinity]) assert.equal(settings.normalize({ refreshMaxSkip: n }).refreshMaxSkip, 60);
-  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
-  const options = [...html.matchAll(/name="max-skip" value="(\d+)">(끔|(\d+)분)</g)];
-  assert.deepEqual(options.map((m) => Number(m[1])), settings.REFRESH_MAX_SKIPS);
-  for (const [, value, label, minutes] of options) assert.equal(Number(value), label === '끔' ? 0 : minutes * 60);
+  const options = popupOptions('refresh-max-skip');
+  assert.deepEqual(options.map(([value]) => Number(value)), settings.REFRESH_MAX_SKIPS);
+  for (const [value, label] of options) assert.equal(Number(value), secondsOf(label));
 });
 
 test('흐림 정도는 정해진 범위의 정수만, 팝업의 막대와 같다', () => {

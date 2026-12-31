@@ -13,11 +13,11 @@
   /** 켜기·끄기 옵션: data-key가 설정 이름 */
   const switches = [...document.querySelectorAll('input[data-key]')];
   /** 하나만 고르는 옵션 */
-  const radios = (name) => [...document.querySelectorAll(`input[name="${name}"]`)];
-  const colors = radios('color');
-  const previews = radios('preview');
-  const refreshes = radios('refresh');
-  const maxSkips = radios('max-skip');
+  const colors = [...document.querySelectorAll('input[name="color"]')];
+  const preview = document.getElementById('preview');
+  const refreshSeconds = document.getElementById('refresh-seconds');
+  const refreshDesc = document.getElementById('refresh-desc');
+  const maxSkip = document.getElementById('refresh-max-skip');
 
   const tabs = [...document.querySelectorAll('[role="tab"]')];
 
@@ -30,24 +30,41 @@
     }
   }
 
-  /** 탭은 누르거나 좌우 화살표로 바꾼다. 주소에 #users를 붙이면 메모·차단 탭부터 연다. */
+  /** 마지막으로 연 탭. 이 브라우저에만 남긴다(동기화하지 않는다). 저장소가 막혀 있으면 기억하지 않는다. */
+  const LAST_TAB = 'tab';
+
+  function lastTab() {
+    try {
+      return root.localStorage.getItem(LAST_TAB);
+    } catch {
+      return null;
+    }
+  }
+
+  function pickTab(tab) {
+    showTab(tab);
+    try {
+      root.localStorage.setItem(LAST_TAB, tab.getAttribute('aria-controls'));
+    } catch {
+      // 기억하지 못해도 탭은 바뀐다
+    }
+  }
+
+  /** 탭은 누르거나 좌우 화살표로 바꾼다. 주소에 #users를 붙이면 메모·차단 탭부터, 아니면 마지막으로 연 탭부터 연다. */
   function installTabs() {
     for (const [i, tab] of tabs.entries()) {
-      tab.addEventListener('click', () => showTab(tab));
+      tab.addEventListener('click', () => pickTab(tab));
       tab.addEventListener('keydown', (e) => {
         const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
         if (!step || e.altKey || e.ctrlKey || e.metaKey) return; // Alt+화살표는 브라우저의 뒤로·앞으로 가기다
         e.preventDefault();
         const next = tabs[(i + step + tabs.length) % tabs.length];
-        showTab(next);
+        pickTab(next);
         next.focus();
       });
     }
-    showTab(tabs.find((t) => `#${t.getAttribute('aria-controls')}` === root.location.hash) ?? tabs[0]);
-  }
-
-  function check(inputs, value) {
-    for (const input of inputs) input.checked = input.value === value;
+    const find = (name) => tabs.find((t) => t.getAttribute('aria-controls') === name);
+    showTab(find(root.location.hash.slice(1)) ?? find(lastTab()) ?? tabs[0]);
   }
 
   /** 흐림 막대의 맨 왼쪽(0)은 끔이다. 화면 낭독기도 숫자 대신 그렇게 읽게 한다. */
@@ -67,10 +84,13 @@
     renderBlurLevel();
     refreshOptions.disabled = !s.autoRefresh;
     for (const input of switches) input.checked = s[input.dataset.key];
-    check(colors, s.color);
-    check(previews, !s.productPreview ? 'off' : s.productFullSize ? 'full' : 'small');
-    check(refreshes, String(s.autoRefresh ? s.refreshSeconds : 0));
-    check(maxSkips, String(s.refreshMaxSkip));
+    for (const input of colors) input.checked = input.value === s.color;
+    preview.value = !s.productPreview ? 'off' : s.productFullSize ? 'full' : 'small';
+    refreshSeconds.value = String(s.autoRefresh ? s.refreshSeconds : 0);
+    refreshDesc.hidden = refreshSeconds.value !== 'auto';
+    if (refreshDesc.hidden) refreshSeconds.removeAttribute('aria-describedby'); // 숨긴 설명도 화면 낭독기는 읽는다
+    else refreshSeconds.setAttribute('aria-describedby', refreshDesc.id);
+    maxSkip.value = String(s.refreshMaxSkip);
   }
 
   /** 저장된 목록. 검색어가 바뀌면 다시 읽지 않고 이것으로 그린다. */
@@ -99,6 +119,7 @@
     empty.hidden = list.length > 0;
     empty.textContent = all.length > 0 ? '검색 결과가 없습니다' : EMPTY_TEXT[name];
     ul.hidden = list.length === 0;
+    document.getElementById(`${name}-count`).textContent = list.length;
     const focused = [...ul.querySelectorAll('button')].indexOf(document.activeElement);
     const focusedKey = document.activeElement?.dataset.user;
     ul.classList.toggle('is-short', list.length <= 3);
@@ -140,7 +161,9 @@
     renderUsers('blocked', users.blocked, { describe: (u) => u.id ?? '닉네임으로 차단', action: '해제', remove: blocklist.remove });
     const none = users.memos.length + users.blocked.length === 0;
     document.getElementById('export').disabled = none;
-    search.hidden = none && !search.value; // 마지막 항목을 지워도 적던 검색어는 지울 수 있게 남긴다
+    // 마지막 항목을 지워도 적던 검색어는 지울 수 있게 남긴다. 지우고 나서도 쓰고 있는 칸은 없애지 않는다(초점이 사라진다).
+    search.hidden = none && !search.value && document.activeElement !== search;
+    document.getElementById('users').classList.toggle('is-empty', none);
   }
 
   const setList = (name) => (list) => {
@@ -247,17 +270,11 @@
       saveSettings(level === 0 ? { productBlur: false } : { productBlur: true, productBlurLevel: level });
     });
     /** 고른 값을 설정으로 바꿔 저장한다. */
-    const onPick = (inputs, toPatch) => {
-      for (const input of inputs) {
-        input.addEventListener('change', () => {
-          if (input.checked) saveSettings(toPatch(input.value));
-        });
-      }
-    };
-    onPick(colors, (color) => ({ color }));
-    onPick(previews, (size) => (size === 'off' ? { productPreview: false } : { productPreview: true, productFullSize: size === 'full' }));
-    onPick(refreshes, (value) => (value === '0' ? { autoRefresh: false } : { autoRefresh: true, refreshSeconds: value === 'auto' ? value : Number(value) }));
-    onPick(maxSkips, (seconds) => ({ refreshMaxSkip: Number(seconds) }));
+    const onPick = (control, toPatch) => control.addEventListener('change', () => saveSettings(toPatch(control.value)));
+    for (const input of colors) onPick(input, (color) => ({ color })); // 라디오의 change는 고른 것에만 온다
+    onPick(preview, (size) => (size === 'off' ? { productPreview: false } : { productPreview: true, productFullSize: size === 'full' }));
+    onPick(refreshSeconds, (value) => (value === '0' ? { autoRefresh: false } : { autoRefresh: true, refreshSeconds: value === 'auto' ? value : Number(value) }));
+    onPick(maxSkip, (seconds) => ({ refreshMaxSkip: Number(seconds) }));
     settings.onChange(renderSaved); // 다른 창이나 다른 기기에서 바꿨을 때
   }
 

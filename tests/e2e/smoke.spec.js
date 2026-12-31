@@ -129,9 +129,9 @@ test('확장이 로드되고 확장 ID로 팝업이 열린다', async () => {
   const linkRow = page.locator('label.row', { hasText: '링크 만료 표시' });
   await expect(linkRow.locator('.desc')).toHaveText('링크 사이트에 접속해 만료 여부를 확인합니다');
   await expect(linkRow.locator('input[data-key="linkStatus"]')).toBeChecked();
-  await expect(page.locator('input[name="refresh"][value="auto"]')).toBeChecked();
-  await expect(page.getByRole('tab')).toHaveText(['디코딩', '편의·화면', '메모·차단']);
-  await expect(page.locator('.group-title')).toHaveText(['범위', '옵션', '강조 색상', '작품', '글 목록 자동 새로고침', '화면', '사용자 메모', '사용자 차단', '백업']);
+  await expect(page.locator('#refresh-seconds')).toHaveValue('auto');
+  await expect(page.getByRole('tab')).toHaveText(['디코딩·작품', '목록·화면', '메모·차단']);
+  await expect(page.locator('#decode')).toBeVisible();
   // 범위: 게시물 제목 → 게시물 본문 → 게시물 댓글 → 글 목록 순서이고, 댓글은 기본으로 켜져 있다
   await expect(page.locator('#areas label')).toHaveText(['제목', '본문', '댓글', '글 목록']);
   const keys = await page.locator('#areas input[data-key]').evaluateAll((els) => els.map((e) => e.dataset.key));
@@ -751,7 +751,7 @@ test.describe('사용자 차단·메모', () => {
     await expectOpen(page.locator('#row-text'));
     await expect(page.locator('#row-text')).toHaveAttribute('data-row-clicks', '0');
     await expect(popup.locator('#blocked li')).toHaveCount(0);
-    await expect(popup.locator('#blocked-empty')).toBeVisible();
+    await expect(popup.locator('#users-hint')).toBeVisible();
 
     // 답글의 닉네임은 답글 쓴 사람으로 나온다
     await nickname('comment-90006').click({ button: 'right' });
@@ -1186,7 +1186,11 @@ test.describe('사용자 차단·메모', () => {
     const lists = popup.locator('.users');
     await expect(popup.locator('#users')).toBeVisible(); // 주소의 #users로 열었다
     await expect(popup.locator('#decode')).toBeHidden();
-    await expect(lists.first()).toBeHidden(); // 비어 있으면 안내 한 줄만
+    // 둘 다 비어 있으면 안내는 한 번만 나오고, 미리 고를 수 있는 설정은 남는다
+    await expect(lists.first()).toBeHidden();
+    await expect(popup.locator('#users .desc:visible')).toHaveText(['코네에서 닉네임을 우클릭해 메모하거나 차단하세요']);
+    await expect(popup.locator('#users .group-title:visible')).toHaveText(['백업']);
+    await expect(popup.locator('label.row', { hasText: '차단 표시도 숨기기' })).toBeVisible();
     await popup.evaluate(() => {
       const items = {};
       for (let i = 0; i < 40; i++) {
@@ -1196,23 +1200,26 @@ test.describe('사용자 차단·메모', () => {
       return chrome.storage.sync.set(items);
     });
     await expect(popup.locator('#blocked li')).toHaveCount(40);
+    await expect(popup.locator('#users .group-title:visible')).toHaveText(['메모 40', '차단 40', '백업']);
+    await expect(popup.locator('#users-hint')).toBeHidden();
     expect(await size()).toEqual([360, 600]);
     for (const list of await lists.all()) {
       const [visible, all] = await list.evaluate((el) => [el.clientHeight, el.scrollHeight]);
       expect(visible).toBeGreaterThan(80); // 두 줄은 보인다
       expect(all).toBeGreaterThan(visible); // 목록 안에서 스크롤한다
     }
-    const noTrace = await popup.locator('label.row', { hasText: '흔적 없이 숨기기' }).boundingBox();
+    const noTrace = await popup.locator('label.row', { hasText: '차단 표시도 숨기기' }).boundingBox();
     expect(noTrace.y + noTrace.height).toBeLessThanOrEqual(600);
 
     // 한쪽만 길면 짧거나 빈 쪽은 줄어들지 않는다
-    const heights = () => popup.locator('#users .group').evaluateAll((els) => els.slice(0, 2).map((el) => [el.clientHeight, el.scrollHeight]));
+    const heights = () => popup.locator('#memos-group, #blocked-group').evaluateAll((els) => els.map((el) => [el.clientHeight, el.scrollHeight]));
     await popup.evaluate(() => chrome.storage.sync.remove(Array.from({ length: 38 }, (_, i) => `block:fake_${i}`)));
     await expect(popup.locator('#blocked li')).toHaveCount(2);
     await expect(popup.locator('#blocked li').nth(1)).toBeInViewport({ ratio: 1 });
     for (const [visible, all] of await heights()) expect(visible).toBe(all);
     await popup.evaluate(() => chrome.storage.sync.remove(['block:fake_38', 'block:fake_39']));
     await expect(popup.locator('#blocked-empty')).toBeInViewport({ ratio: 1 });
+    await expect(popup.locator('#blocked-empty')).toHaveText('차단한 사용자가 없습니다');
     for (const [visible, all] of await heights()) expect(visible).toBe(all);
     expect(await size()).toEqual([360, 600]);
 
@@ -1254,10 +1261,47 @@ test.describe('사용자 차단·메모', () => {
       await chrome.storage.sync.set({ 'memo:fake_1': { at: 1, nick: '가짜1', text: '메모' } });
     });
     await expect(popup.locator('#memos li')).toHaveCount(1);
-    expect((await popup.locator('#users .group').first().boundingBox()).height).toBeLessThan(100);
+    expect((await popup.locator('#memos-group').boundingBox()).height).toBeLessThan(100);
     const level = popup.locator('#blur-level');
-    await openTab('general');
+    await openTab('decode');
     await expect(level).toHaveAccessibleName('흐림'); // 값(끔)이 이름에 섞이지 않는다
+  });
+
+  test('팝업은 마지막으로 연 탭을 다시 열고, 메모·차단 주소로 열면 그 탭을 연다', async () => {
+    const base = popup.url().split('#')[0];
+    const reopen = async (url) => { // 주소의 #만 바뀌면 다시 읽지 않는다
+      await popup.goto('about:blank');
+      await popup.goto(url);
+    };
+    await openTab('general');
+    await reopen(base);
+    await expect(popup.locator('#general')).toBeVisible();
+    await popup.locator('#tab-general').press('ArrowLeft');
+    await reopen(base);
+    await expect(popup.locator('#decode')).toBeVisible();
+    await reopen(`${base}#users`);
+    await expect(popup.locator('#users')).toBeVisible();
+    await reopen(base); // 주소로 연 탭은 기억하지 않는다
+    await expect(popup.locator('#decode')).toBeVisible();
+    await popup.evaluate(() => localStorage.setItem('tab', 'gone'));
+    await reopen(base);
+    await expect(popup.locator('#decode')).toBeVisible();
+  });
+
+  test('팝업: 기능을 끄면 딸린 설정은 흐려지지만, 외부에 접속한다는 안내는 흐려지지 않는다', async () => {
+    await openTab('decode');
+    const opacity = (selector) => popup.locator(selector).evaluate((el) => {
+      let value = 1;
+      for (let node = el; node; node = node.parentElement) value *= Number(getComputedStyle(node).opacity);
+      return value;
+    });
+    const notices = ['#options .desc', '#preview-desc'];
+    await popup.evaluate(() => chrome.storage.sync.set({ enabled: false, productLinks: false }));
+    await expect(popup.locator('#preview')).toBeDisabled();
+    for (const notice of notices) await expect.poll(() => opacity(notice)).toBe(1);
+    for (const dimmed of ['[data-key="linkStatus"]', '#preview', '#blur-level', '#blur-level-value']) await expect.poll(() => opacity(dimmed)).toBe(0.5);
+    await popup.evaluate(() => chrome.storage.sync.clear());
+    await expect.poll(() => opacity('#preview')).toBe(1);
   });
 
   test('검색: 닉네임, 사용자 ID, 메모로 찾고, 찾은 줄에서 바로 지울 수 있다', async () => {
@@ -1286,6 +1330,13 @@ test.describe('사용자 차단·메모', () => {
     await search.fill('');
     await expect(titles('memos')).toHaveText(['가짜하나']);
     await expect(titles('blocked')).toHaveText(['가짜하나', '가짜셋']);
+
+    // 찾던 중에 목록이 다 비면 안내를 보이고, 검색어를 지우는 동안 칸과 초점은 남긴다
+    await search.fill('가짜');
+    await popup.evaluate(() => chrome.storage.sync.clear());
+    await expect(popup.locator('#users-hint')).toBeVisible();
+    await search.fill('');
+    await expect(search).toBeFocused();
   });
 
   test('키보드로 지우면 초점이 다음 줄로 가고, 다 지우면 탭으로 간다', async () => {
@@ -1458,7 +1509,7 @@ test.describe('사용자 차단·메모', () => {
     await expect(area).toBeChecked();
     await popup.evaluate(() => chrome.storage.sync.set({ areaTitle: false, autoRefresh: false }));
     await expect(area).not.toBeChecked();
-    await expect(popup.locator('input[name="refresh"][value="0"]')).toBeChecked();
+    await expect(popup.locator('#refresh-seconds')).toHaveValue('0');
     await expect(popup.locator('[data-key="refreshIndicator"]')).toBeDisabled();
 
     // 설정은 바로, 그다음에 읽는 차단 목록과 메모는 늦게 오게 한다
