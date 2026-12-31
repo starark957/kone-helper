@@ -176,7 +176,7 @@ test('팝업에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼
   try {
     const toggle = popup.locator('input[data-key="productLinks"]');
     const row = popup.locator('#products label.row', { has: toggle });
-    await expect(row.locator('.title')).toHaveText('DLsite 품번 링크 (RJ·VJ·BJ)');
+    await expect(row.locator('.title')).toHaveText('DLsite 작품 링크 (RJ·VJ·BJ)');
     await expect(toggle).toBeChecked();
 
     await row.click();

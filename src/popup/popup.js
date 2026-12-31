@@ -77,7 +77,7 @@
   function render(s) {
     enabled.checked = s.enabled;
     options.disabled = !s.enabled; // 꺼져 있으면 나머지 옵션은 흐리게 막는다
-    colorOptions.disabled = !s.enabled && !s.productLinks; // 품번 링크도 이 색을 쓴다
+    colorOptions.disabled = !s.enabled && !s.productLinks; // 작품 링크도 이 색을 쓴다
     productOptions.disabled = !s.productLinks;
     previewOptions.disabled = !s.productPreview;
     blurLevel.value = String(s.productBlur ? s.productBlurLevel : 0);
