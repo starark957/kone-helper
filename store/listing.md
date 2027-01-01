@@ -1,4 +1,4 @@
-# Chrome 웹 스토어 등록 자료 (1.6.0)
+# Chrome 웹 스토어 등록 자료 (1.6.1)
 
 개발자 대시보드(https://chrome.google.com/webstore/devconsole)의 각 칸에 그대로 붙여 넣을 내용입니다.
 이미지는 `node scripts/store-shots.js`로 다시 만들 수 있습니다(`store/images/`).
@@ -6,7 +6,7 @@
 ## 1. 패키지
 
 - 스토어 업로드와 심사 제출은 Release를 게시하면 Actions(`.github/workflows/store.yml`)가 자동으로 합니다.
-- 직접 올릴 때의 파일: `dist/kone-base64-decoder-1.6.0.zip` (`npm run pack`으로 생성)
+- 직접 올릴 때의 파일: `dist/kone-base64-decoder-1.6.1.zip` (`npm run pack`으로 생성)
 
 ## 2. 스토어 등록정보 (Store listing)
 
