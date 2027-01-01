@@ -90,6 +90,12 @@
 
 **지원 URL**: https://github.com/starark957/kone-helper/issues
 
+**성인용 콘텐츠**(추가 입력란): 켭니다.
+
+- 작품 링크가 성인 작품도 파는 DLsite로 이어지기 때문입니다. [스토어 기준](https://developer.chrome.com/docs/webstore/troubleshooting/#pornography)은 성인 사이트와 연동하면 이 표시를 켜게 합니다.
+- 1.6.0과 1.6.1은 이 표시를 끄고 제출했다가 거부되었습니다. 작품 링크가 있는 동안에는 끄지 않습니다.
+- 켜면 로그인한 성인 계정에만 스토어 페이지가 보입니다.
+
 ## 3. 개인정보 보호 관행 (Privacy practices)
 
 **단일 목적 설명**:
@@ -137,13 +143,14 @@ kone.gg의 게시물·댓글·글 목록을 읽기 편하게 만듭니다. Base6
 
 ## 5. 심사 참고 사항 (Test instructions, 선택)
 
-이 칸은 500자까지만 들어갑니다.
+이 칸은 500자까지만 들어갑니다. 성인 경고 없이 글이 열리는 게시판으로 안내합니다.
 
 ```
-No login needed. Open a post with Base64 text on https://kone.gg/s/somisoft: it is decoded in place, and file links show if the file still exists (kio.ac, mypikpak.com, terabox.com access is only for this).
-Keep https://kone.gg/s/all open: new posts appear above a red line (checked every 10 s to 3 min, not while the mouse moves on the list).
+No login needed. Open https://kone.gg/s/test-lab and a post in it: Base64 text is decoded in place, and file links show if the file still exists (kio.ac, mypikpak.com, terabox.com access is only for this).
+Keep https://kone.gg/s/all open: new posts appear above a red line.
 Right-click a nickname: block or add a note.
-Toolbar icon: settings, wide layout, image preview (off by default; hover RJ01234567, loads img.dlsite.jp).
+Toolbar icon: settings, wide layout, image preview (off by default).
+Marked Mature: codes like RJ01234567 link to dlsite.com, which also sells adult works.
 ```
 
 ## 6. 제출 전 확인
@@ -151,6 +158,7 @@ Toolbar icon: settings, wide layout, image preview (off by default; hover RJ0123
 Release를 게시하면 업로드와 심사 제출은 자동으로 됩니다. 이 문서의 내용이 바뀐 버전은 게시 전에 대시보드를 먼저 고칩니다.
 
 - [ ] 이 문서에서 바뀐 칸(등록정보, 그래픽 자료, 개인정보 보호 관행)을 대시보드에도 고치고 임시 저장
+- [ ] 성인용 콘텐츠 표시가 켜져 있는지(저장하고 새로고침한 뒤에 확인)
 - [ ] 새 권한이 생겼으면 권한 사용 이유와 데이터 사용 항목을 다시 확인
 - [ ] 게시 뒤 Actions의 `store` 실행이 성공했고, 대시보드에 올라간 버전이 맞는지
 - [ ] 심사 결과 메일(보통 며칠 안)
