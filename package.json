@@ -1,6 +1,6 @@
 {
   "name": "kone-helper",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "코네(kone.gg)를 더 편하게 쓰도록 여러 기능을 더하는 브라우저 확장 프로그램",
   "license": "MIT",
