@@ -76,6 +76,7 @@
           isolateClicks: !!a.isolateClicks,
           join: a.join || null,
           products,
+          previews: products && s.productPreview,
         },
       });
     }

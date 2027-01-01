@@ -176,6 +176,21 @@ test.describe('바꿔야 하는 문자열', () => {
     for (const text of ['OK?받으세요', 'OK? https://files.example/a', 'ab?cd?ef']) assert.equal(only(enc(text)).text, text);
   });
 
+  test('흔한 세 글자 태그는 뒤가 주소가 아닌 글이어도 뗀다', () => {
+    for (const text of ['안녕하세요 여러분', '비밀번호는 코네입니다', 'password is here']) {
+      for (const tags of ['eng/', 'dlc/', 'R18/', 'Img/', 'eng/dlc/', 'R18/eng/dlc/']) {
+        const m = only(`${tags}${enc(text)}`);
+        assert.equal(m.text, text, tags);
+        assert.equal(m.start, tags.length);
+        assert.equal(m.original, enc(text));
+      }
+    }
+    // 우연히 풀리는 다른 태그(Png/ → >x?)가 이어져도 주소 앞까지 뗀다
+    assert.equal(only(`eng/Png/${enc('https://files.example/c/abcdef')}`).text, 'https://files.example/c/abcdef');
+    // 떼고 나면 공백으로 시작하는 것과 태그가 아닌 것은 그대로 둔다
+    for (const text of ['zx? 안녕하세요 여러분', 'OK?안녕하세요 여러분', 'PC?안녕하세요 여러분']) assert.equal(only(enc(text)).text, text);
+  });
+
   test('`/` 뒤의 Base64가 `+`·`-`·`_`로 끝나도 마지막 글자를 잃지 않는다', () => {
     for (const text of ['https://example.com/path/to/file~', '감사합니다~~~']) {
       assert.match(enc(text), /\+$/);
@@ -763,6 +778,23 @@ test.describe('줄바꿈된 Base64의 마지막 줄 판정과 긴 주소', () =>
       for (const next of [other, '비밀번호는 코네입니다', '1234', 'password1', 'pass word is here ok']) {
         assert.deepEqual(texts(`${enc(url)}\n${enc(next)}`), [url, next], next);
       }
+    }
+  });
+
+  test('줄바꿈된 주소의 짧은 마지막 줄이 주소의 나머지로 보이면 잇는다', () => {
+    for (const [url, width] of [[URL57, 76], [`${URL57}${'a'.repeat(57)}`, 76], [URL48, 64]]) {
+      for (const tail of ['/file', '?dl=1', '#abCD12', '&b=2', 'F', 'u', 'xy', '/abc\n']) {
+        const token = wrap(enc(`${url}${tail}`), width);
+        assert.ok(token.split('\n').at(-1).length < 16);
+        const m = only(token);
+        assert.equal(m.text, `${url}${tail.trim()}`, tail);
+        assert.equal(m.original, token);
+      }
+      // 비밀번호와 구별할 수 없는 것은 따로 푼다
+      for (const next of ['abcd', 'file', 'eAqAy1', '국룰', 'pw=ab']) {
+        assert.deepEqual(texts(`${wrap(enc(url), width)}\n${enc(next)}`), [url, next], next);
+      }
+      assert.deepEqual(texts(`${wrap(enc(url), width)}\n${enc(enc('OK'))}`), [url, 'OK']); // 두 번 인코딩한 것
     }
   });
 

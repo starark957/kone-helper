@@ -168,6 +168,17 @@
     return a;
   }
 
+  /** 풀린 주소의 링크. 미리보기를 쓰고 작품 페이지로 가면 품번을 적어 이미지가 뜨게 한다. */
+  function makeUrlLink(className, url, { koneSameTab, previews }) {
+    const a = makeAnchor(className, url, koneSameTab);
+    const code = previews ? productCode.fromUrl(a.href) : '';
+    if (code) {
+      a.title = ''; // 브라우저의 설명 글이 이미지와 겹치지 않게
+      a.dataset.b64dProduct = code;
+    }
+    return a;
+  }
+
   function setAttr(node, name, value) {
     if (value) {
       if (node.getAttribute(name) !== value) node.setAttribute(name, value);
@@ -175,7 +186,8 @@
   }
 
   /**
-   * 작성자가 이미 링크를 건 품번. 주소와 글자는 그대로 두고 속성만 단다.
+   * 작성자가 이미 링크를 건 품번과 작품 페이지로 가는 링크. 주소와 글자는 그대로 두고 속성만 단다.
+   * 글자에 품번이 없으면 주소에서 찾는다.
    * 글자가 품번뿐이고 DLsite로 가는 링크에만 이름표를 붙인다(다른 곳으로 가는데 DLsite라고 보이지 않게).
    */
   function markLinks(scope, skipSelector) {
@@ -183,7 +195,9 @@
       if (a.closest(SKIP_INSIDE) || a.closest(skipSelector)) continue;
       const text = a.hasAttribute('href') ? a.textContent.trim() : '';
       const codes = new Set(productCode.find(text).map((p) => p.code));
-      const code = codes.size === 1 ? [...codes][0] : '';
+      let code = '';
+      if (codes.size === 1) [code] = codes;
+      else if (codes.size === 0) code = productCode.fromUrl(a.href);
       setAttr(a, PRODUCT_ATTR, code);
       setAttr(a, SITE_ATTR, code && text.toUpperCase() === code && productCode.isSiteHost(a.hostname) ? SITE : '');
     }
@@ -209,7 +223,7 @@
    * 주소로 풀린 결과: 한 줄을 따로 차지하는 카드.
    * [링크 표시] 주소·도메인 [복사][원문/결과 전환]
    */
-  function makeLinkCard(span, m, { koneSameTab = false } = {}) {
+  function makeLinkCard(span, m, { koneSameTab, previews }) {
     const url = m.text.trim();
     span.classList.add(`${CLS}-card`);
     span.dataset.b64dHost = hostOf(url);
@@ -218,7 +232,7 @@
     badge.append(icon('link'));
 
     const body = el('span', `${CLS}-body`);
-    const a = makeAnchor(`${CLS}-url`, url, koneSameTab);
+    const a = makeUrlLink(`${CLS}-url`, url, { koneSameTab, previews });
     const raw = el('span', `${CLS}-raw`, m.original);
     raw.hidden = true;
     raw.title = m.original;
@@ -295,7 +309,7 @@
    * - 텍스트 결과: 클릭하면 원문 말풍선. 링크 안에 있으면 클릭 없이 툴팁만.
    *   글 속의 주소는 링크로 만든다(본문·댓글, linkify). 주소마다 카드로 나누지 않아 글의 줄과 순서가 그대로 남는다.
    */
-  function makeDecoded(m, { linkify, inLink, koneSameTab, products }) {
+  function makeDecoded(m, { linkify, inLink, koneSameTab, products, previews }) {
     const span = document.createElement('span');
     span.className = CLS;
     span.dataset.b64dOriginal = m.original;
@@ -303,7 +317,7 @@
     span.dataset.b64dDepth = String(m.depth);
     span.dataset.b64dShowing = 'decoded';
 
-    if (linkify && !inLink && base64.isOneLink(m.text)) return makeLinkCard(span, m, { koneSameTab });
+    if (linkify && !inLink && base64.isOneLink(m.text)) return makeLinkCard(span, m, { koneSameTab, previews });
 
     span.classList.add(`${CLS}-text`);
     if (/[\r\n]/.test(m.text)) span.classList.add(`${CLS}-multiline`);
@@ -318,7 +332,7 @@
     const linkProducts = Boolean(products && !inLink);
     if (linkify && !inLink) {
       for (const part of base64.splitLinks(m.text)) {
-        if (part.link) span.append(makeAnchor(`${CLS}-link`, part.text, koneSameTab));
+        if (part.link) span.append(makeUrlLink(`${CLS}-link`, part.text, { koneSameTab, previews }));
         else appendText(span, part.text, linkProducts);
       }
     } else if (linkProducts) {
@@ -365,6 +379,7 @@
               koneSameTab: display.koneSameTab,
               inLink,
               products: display.products,
+              previews: display.previews,
             })
           : makeProductLink(item.match);
       if (display.isolateClicks) decorated.addEventListener('click', onIsolatedClick);
@@ -469,7 +484,7 @@
       return { node: pc.node, before, after };
     });
     const inLink = !!first.node.parentElement.closest('a');
-    const result = makeDecoded(m, { linkify: display.linkify, koneSameTab: display.koneSameTab, inLink, products: display.products });
+    const result = makeDecoded(m, { linkify: display.linkify, koneSameTab: display.koneSameTab, inLink, products: display.products, previews: display.previews });
     if (display.isolateClicks) result.addEventListener('click', onIsolatedClick);
 
     for (const e of entries) {

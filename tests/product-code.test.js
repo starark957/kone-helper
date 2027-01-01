@@ -60,3 +60,27 @@ test('DLsite의 호스트만 알아본다', () => {
   for (const host of ['dlsite.com', 'www.dlsite.com']) assert.equal(productCode.isSiteHost(host), true, host);
   for (const host of ['', 'notdlsite.com', 'dlsite.com.example.com', 'img.dlsite.jp']) assert.equal(productCode.isSiteHost(host), false, host);
 });
+
+test('작품 페이지 주소에서 품번을 알아낸다', () => {
+  for (const url of [
+    'https://www.dlsite.com/maniax/work/=/product_id/RJ01232290.html',
+    'http://dlsite.com/home/work/=/product_id/rj01232290.html',
+    'https://www.dlsite.com/maniax/work/=/product_id/RJ01232290.html/?locale=ko_KR',
+    'https://www.dlsite.com/maniax-touch/announce/=/product_id/RJ01232290.html#top',
+    'https://www.dlsite.com/home/work/%3D/product_id/RJ01232290',
+  ]) assert.equal(productCode.fromUrl(url), 'RJ01232290', url);
+  for (const url of [
+    '',
+    'RJ01232290',
+    '/maniax/work/=/product_id/RJ01232290.html',
+    'https://www.dlsite.com/maniax/',
+    'https://www.dlsite.com/maniax/circle/profile/=/maker_id/RG01232290.html',
+    'https://www.dlsite.com/maniax/work/=/product_id/RJ0123229.html',
+    'https://www.dlsite.com/maniax/work/=/product_id/RJ012322901.html',
+    'https://www.dlsite.com/maniax/?next=/work/=/product_id/RJ01232290.html',
+    'https://www.dlsite.com/maniax/pay/member/=/relayout/cart/buynow/1/product_id/RJ01232290.html',
+    'https://notdlsite.com/maniax/work/=/product_id/RJ01232290.html',
+    'https://example.com/www.dlsite.com/work/=/product_id/RJ01232290.html',
+    'ftp://www.dlsite.com/maniax/work/=/product_id/RJ01232290.html',
+  ]) assert.equal(productCode.fromUrl(url), '', url);
+});

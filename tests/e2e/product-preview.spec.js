@@ -9,6 +9,7 @@ const { test, expect, chromium } = require('@playwright/test');
 const ROOT = path.resolve(__dirname, '..', '..');
 const POST_URL = 'https://kone.gg/s/e2e/preview-post';
 const IMAGE = 'https://img.dlsite.jp/modpub/images2/work/doujin/RJ072000/RJ071591_img_main.jpg';
+const WORK_URL = 'https://www.dlsite.com/maniax/work/=/product_id/RJ071591.html';
 const PNG = fs.readFileSync(path.join(ROOT, 'icons', 'icon-128.png'));
 
 const POST_HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>
@@ -25,7 +26,13 @@ const POST_HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><s
   <p id="v-chip">${Buffer.from('작품 번호는 RJ071591 입니다').toString('base64')}</p>
   <p id="v-right" style="text-align: right">RJ071591</p>
   <p id="v-plain">다른 글</p>
-  <p id="v-low" style="position: fixed; bottom: 4px; left: 16px; margin: 0">RJ071591</p>
+  <p id="v-low" style="position: fixed; bottom: 4px; left: 16px; margin: 0; z-index: 1">RJ071591</p>
+  <p id="v-url"><a href="${WORK_URL}">${WORK_URL}</a></p>
+  <p id="v-card">${Buffer.from(WORK_URL).toString('base64')}</p>
+  <p id="v-label"><a href="${WORK_URL}" title="원래 설명">작품 보러 가기</a></p>
+  <p id="v-sentence">${Buffer.from(`판매처: ${WORK_URL} 참고`).toString('base64')}</p>
+  <p id="v-top"><a href="https://www.dlsite.com/maniax/">DLsite</a></p>
+  <p id="v-topcard">${Buffer.from('https://www.dlsite.com/maniax/').toString('base64')}</p>
   <div id="v-scroller" style="height: 40px; overflow: auto"><div style="height: 400px"></div></div>
   <div style="height: 3000px"></div>
 </div></div>
@@ -59,6 +66,7 @@ const link = (id) => page.locator(`#${id} a.b64d-product`);
 const box = () => page.locator('.b64d-preview');
 const image = () => page.locator('.b64d-preview img');
 const away = () => page.locator('#v-plain').hover();
+const clear = () => ctx.serviceWorkers()[0].evaluate(() => chrome.storage.sync.clear());
 const set = (values) => ctx.serviceWorkers()[0].evaluate((v) => chrome.storage.sync.set(v), values);
 
 test.beforeAll(async () => {
@@ -90,6 +98,8 @@ test.afterAll(async () => {
 test.beforeEach(async () => {
   requests = [];
   picture = PNG;
+  await clear();
+  await set({ productPreview: true }); // 기본은 꺼짐
   page = await ctx.newPage();
   await page.goto(POST_URL);
   await expect(link('v-one')).toHaveCount(1);
@@ -130,6 +140,62 @@ test('작성자가 링크를 건 품번에서도 뜬다', async () => {
     await expect(image()).toHaveAttribute('src', IMAGE);
     await away();
     await expect(box()).toHaveCount(0);
+  }
+});
+
+test('작품 페이지로 가는 링크면 글자가 주소나 다른 글이어도 뜨고, 풀린 주소에서도 뜬다', async () => {
+  for (const id of ['v-url', 'v-label', 'v-card', 'v-sentence']) {
+    const a = page.locator(`#${id} a`);
+    await a.hover();
+    await expect(box(), id).toBeVisible();
+    await expect(image(), id).toHaveAttribute('src', IMAGE);
+    await expect(a, id).toHaveAttribute('href', WORK_URL);
+    await expect(a, id).not.toHaveAttribute('data-b64d-site'); // 이름표는 품번만 적힌 링크에 붙인다
+    await away();
+    await expect(box()).toHaveCount(0);
+  }
+  // 확장이 만든 링크는 브라우저의 설명 글이 이미지와 겹치지 않게 비우고, 작성자가 단 설명은 그대로 둔다
+  for (const id of ['v-card', 'v-sentence']) await expect(page.locator(`#${id} a`)).toHaveAttribute('title', '');
+  await expect(page.locator('#v-label a')).toHaveAttribute('title', '원래 설명');
+
+  // 작품 페이지가 아닌 DLsite 링크에는 뜨지 않는다
+  requests = [];
+  for (const id of ['v-top', 'v-topcard']) {
+    await page.locator(`#${id} a`).hover();
+    await page.waitForTimeout(400);
+    await expect(box(), id).toHaveCount(0);
+  }
+  expect(requests).toEqual([]);
+
+  // 페이지가 주소를 다른 곳으로 바꾸면 따라간다
+  const label = page.locator('#v-label a');
+  await label.evaluate((a) => { a.href = 'https://example.com/moved'; });
+  await expect(label).not.toHaveAttribute('data-b64d-product');
+  await label.evaluate((a) => { a.href = 'https://www.dlsite.com/pro/work/=/product_id/VJ015443.html'; });
+  await expect(label).toHaveAttribute('data-b64d-product', 'VJ015443');
+});
+
+test('작품 링크를 끄면 작품 페이지로 가는 링크에서도 뜨지 않고, 풀린 주소는 그대로 링크다', async () => {
+  const ids = ['v-url', 'v-card', 'v-sentence'];
+  for (const id of ids) await expect(page.locator(`#${id} a`), id).toHaveAttribute('data-b64d-product', 'RJ071591');
+  try {
+    // 미리보기만 꺼도 풀린 주소의 설명 글(잘린 주소를 볼 수 있다)이 돌아온다
+    await set({ productPreview: false });
+    for (const id of ['v-card', 'v-sentence']) await expect(page.locator(`#${id} a`), id).toHaveAttribute('title', WORK_URL);
+
+    await set({ productLinks: false, productPreview: true });
+    for (const id of ids) {
+      await expect(page.locator(`#${id} a`), id).not.toHaveAttribute('data-b64d-product');
+      await expect(page.locator(`#${id} a`), id).toHaveAttribute('href', WORK_URL);
+    }
+    for (const id of ids) {
+      await page.locator(`#${id} a`).hover();
+      await page.waitForTimeout(400);
+      await expect(box(), id).toHaveCount(0);
+    }
+    expect(requests).toEqual([]);
+  } finally {
+    await ctx.serviceWorkers()[0].evaluate(() => chrome.storage.sync.clear());
   }
 });
 
@@ -235,10 +301,11 @@ test('키보드로 옮겨 와도 뜨고, Esc, 스크롤, 누르기, 링크가 �
   await expect(box()).toHaveCount(0);
 });
 
-test('팝업: 미리보기의 크기와 흐림을 고르고, 끄면 이미지를 받지 않으며, 꺼진 설정에 딸린 것은 막힌다', async () => {
+test('팝업: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐림을 고르며, 끄면 이미지를 받지 않으며, 꺼진 설정에 딸린 것은 막힌다', async () => {
   const popup = await ctx.newPage();
   const stored = () => popup.evaluate(() => chrome.storage.sync.get(null));
   try {
+    await clear();
     await popup.goto(popupUrl);
     await expect(popup.locator('#products .title')).toHaveText(['작품 링크 (RJ·VJ·BJ)', '미리보기', '흐림']);
     const preview = popup.getByRole('combobox', { name: '미리보기' });
@@ -246,7 +313,24 @@ test('팝업: 미리보기의 크기와 흐림을 고르고, 끄면 이미지를
     await expect(preview).toHaveAccessibleDescription('커서를 올리면 DLsite에서 이미지를 받습니다');
     const level = popup.locator('#blur-level');
     const shown = popup.locator('#blur-level-value');
-    await expect(preview).toHaveValue('small');
+    // 켜기 전에는 커서를 올려도 이미지를 받지 않는다. 품번은 그대로 링크다
+    await expect(preview).toHaveValue('off');
+    await expect(level).toBeDisabled();
+    await page.bringToFront();
+    await page.reload(); // 저장된 설정 없이 페이지를 처음 열 때를 본다
+    await expect(link('v-one')).toHaveCount(1);
+    for (const a of [link('v-one'), page.locator('#v-url a'), page.locator('#v-card a')]) {
+      await a.hover();
+      await page.waitForTimeout(400);
+      await expect(box()).toHaveCount(0);
+    }
+    expect(requests).toEqual([]);
+    await away();
+
+    await popup.bringToFront();
+    await preview.selectOption('작게');
+    await expect.poll(stored).toEqual({ productPreview: true, productFullSize: false });
+    await expect(level).toBeEnabled();
     await expect(level).toHaveValue('0');
     await expect(level).toHaveAttribute('aria-valuetext', '끔');
     await expect(shown).toHaveText('끔');
@@ -273,12 +357,12 @@ test('팝업: 미리보기의 크기와 흐림을 고르고, 끄면 이미지를
     await expect(level).toHaveAttribute('aria-valuetext', await shown.textContent());
     const last = Number(await level.inputValue());
     expect(last).toBeGreaterThan(0);
-    await expect.poll(stored).toEqual({ productBlur: true, productBlurLevel: last });
+    await expect.poll(stored).toEqual({ productPreview: true, productFullSize: false, productBlur: true, productBlurLevel: last });
     await popup.screenshot({ path: test.info().outputPath('popup.png') });
     // 맨 왼쪽은 끔이고, 고른 정도는 남긴다
     await popup.keyboard.press('Home');
     await expect(shown).toHaveText('끔');
-    await expect.poll(stored).toEqual({ productBlur: false, productBlurLevel: last });
+    await expect.poll(stored).toEqual({ productPreview: true, productFullSize: false, productBlur: false, productBlurLevel: last });
     await expect.poll(blur).toBe(0);
 
     await preview.selectOption('원본 크기');
