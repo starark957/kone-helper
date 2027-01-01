@@ -4,6 +4,8 @@
 
   /** 영문·숫자와 이어지지 않은 RJ·VJ·BJ + 8자리 또는 6자리 숫자 */
   const CODE = /(?<![A-Za-z0-9])(?:RJ|VJ|BJ)(?:[0-9]{8}|[0-9]{6})(?![A-Za-z0-9])/gi;
+  /** 작품 페이지(발매 예정은 announce) 주소의 경로. 결제 주소에도 product_id가 들어가므로 앞부분까지 본다. */
+  const PAGE_PATH = /\/(?:work|announce)\/(?:=|%3D)\/product_id\/((?:RJ|VJ|BJ)(?:[0-9]{8}|[0-9]{6}))(?:\.html)?(?:\/|$)/i;
   const WS = /\s/;
   const PAGE_BASE = 'https://www.dlsite.com/home/work/=/product_id/';
   const IMAGE_BASE = 'https://img.dlsite.jp/modpub/images2/work/';
@@ -52,6 +54,19 @@
     return host === 'dlsite.com' || host.endsWith('.dlsite.com');
   }
 
+  /** 작품 페이지로 가는 주소면 그 품번(대문자), 아니면 '' */
+  function fromUrl(url) {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return '';
+    }
+    if (!/^https?:$/.test(parsed.protocol) || !isSiteHost(parsed.hostname)) return '';
+    const m = PAGE_PATH.exec(parsed.pathname);
+    return m ? m[1].toUpperCase() : '';
+  }
+
   /** 대표 이미지 주소. 매장별 폴더 아래에 1000 단위로 올린 번호의 폴더가 온다. */
   function imageUrl(code) {
     const upper = code.toUpperCase();
@@ -63,7 +78,7 @@
     return `${IMAGE_BASE}${folder}/${group}/${upper}_img_main.jpg`;
   }
 
-  const productCode = { find, pageUrl, imageUrl, isSiteHost };
+  const productCode = { find, fromUrl, pageUrl, imageUrl, isSiteHost };
 
   if (typeof module === 'object' && module.exports) module.exports = productCode;
   else root.B64D = Object.assign(root.B64D || {}, { productCode });
