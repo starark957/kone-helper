@@ -863,13 +863,14 @@ a[data-b64d-site][data-b64d-site]:focus-visible {
 /*
  * ── 화면 너비 (layout.js) ──
  * 코네는 위쪽 막대, 본문, 글 화면 아래의 이동 버튼을 저마다 max-w-7xl로 묶는다(2026-12-31 확인).
- * 우측 칸은 글 목록·글과 나란히 놓인 칸이다. 왼쪽 메뉴(aside)와 다른 너비 제한은 그대로 둔다.
+ * 우측 칸은 서브의 모든 화면(글 목록, 글, 글 작성, 관리 로그)에서 본문 바로 뒤에 놓인다(2027-01-01 확인).
+ * 왼쪽 메뉴(aside)와 다른 너비 제한은 그대로 둔다.
  */
 :root[data-b64d-wide] :is(header, #main) .max-w-7xl {
   max-width: none !important;
 }
 
-:root[data-b64d-no-side] #main .flex.gap-4 > :has(#post-list, #post-article) ~ .hidden.w-64.shrink-0 {
+:root[data-b64d-no-side] #main .flex.gap-4 > .min-w-0.grow + .hidden.w-64.shrink-0 {
   display: none !important;
 }
 
