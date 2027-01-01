@@ -317,6 +317,8 @@ test('팝업: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐�
     await expect(preview).toHaveValue('off');
     await expect(level).toBeDisabled();
     await page.bringToFront();
+    await page.reload(); // 저장된 설정 없이 페이지를 처음 열 때를 본다
+    await expect(link('v-one')).toHaveCount(1);
     for (const a of [link('v-one'), page.locator('#v-url a'), page.locator('#v-card a')]) {
       await a.hover();
       await page.waitForTimeout(400);
