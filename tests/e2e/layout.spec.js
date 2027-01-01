@@ -7,6 +7,8 @@ const { test, expect, chromium } = require('@playwright/test');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const LIST_URL = 'https://kone.gg/s/e2e';
+/** 글 작성 화면. 서브의 모든 화면이 같은 틀을 쓰고, 글 목록 자리에 편집기가 들어간다(2027-01-01 확인). */
+const WRITE_URL = `${LIST_URL}/write/1`;
 
 /** hydrated: 하이드레이션 신호를 넣을지. 넣지 않으면 content.js가 시작하기 전의 화면이다. */
 const html = (hydrated) => `<!doctype html><html lang="ko" class="dark"><head><meta charset="utf-8"><style>
@@ -45,11 +47,12 @@ test.beforeAll(async () => {
     viewport: { width: 1900, height: 700 },
     args: [`--disable-extensions-except=${ROOT}`, `--load-extension=${ROOT}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
   });
-  await ctx.route((url) => /^(https?|wss?):$/.test(url.protocol), (route) =>
-    route.request().url() === LIST_URL
-      ? route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html(hydrated) })
-      : route.abort('blockedbyclient'),
-  );
+  await ctx.route((url) => /^(https?|wss?):$/.test(url.protocol), (route) => {
+    const url = route.request().url();
+    if (url !== LIST_URL && url !== WRITE_URL) return route.abort('blockedbyclient');
+    const body = url === WRITE_URL ? html(hydrated).replace('id="post-list"', 'id="editor"') : html(hydrated);
+    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
+  });
   const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
   popupUrl = `chrome-extension://${new URL(worker.url()).hostname}/src/popup/popup.html`;
 });
@@ -110,7 +113,19 @@ test('자동 디코딩을 꺼도 그대로다', async () => {
   await expect(page.locator('#side')).toBeHidden();
 });
 
-test('글 목록과 게시물 옆이 아닌 칸은 숨기지 않는다', async () => {
+test('글 작성 화면에서도 우측 칸을 없앤다', async () => {
+  await page.goto(WRITE_URL);
+  await store({ wideLayout: true });
+  await expect.poll(() => width('editor')).toBe(1900 - 256 - 256 - 16);
+  await expect(page.locator('#side')).toBeVisible();
+
+  await store({ hideSubInfo: true });
+  await expect(page.locator('#side')).toBeHidden();
+  await expect.poll(() => width('editor')).toBe(1900 - 256);
+  await expect(page.locator('#menu')).toBeVisible();
+});
+
+test('본문의 오른쪽이 아닌 칸은 숨기지 않는다', async () => {
   await page.locator('#feed').evaluate((el) => {
     el.innerHTML = '<div class="flex gap-4"><div id="other" class="hidden w-64 shrink-0 lg:block">설정 메뉴</div><div>설정</div></div>';
   });
