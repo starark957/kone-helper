@@ -333,20 +333,27 @@
   /** `ID:abc`, `password 1234`처럼 주소의 나머지가 아니라 따로 쓴 글로 보이는 줄. 나뉜 `https://`의 뒷부분(`ps://`)은 아니다. */
   const LABEL_LINE = /^(?:[A-Za-z]+[ \t]*(?::(?!\/\/)|=[ \t])|(?:pass(?:word)?|pwd?)[ \t=])/i;
 
+  /** 짧아도 주소의 나머지로 보는 마지막 줄: 주소의 기호로 시작하거나(`/file`) 비밀번호로는 너무 짧은 것(두 글자까지) */
+  const URL_TAIL = /^(?:[/?&#=%][!-~]*|[A-Za-z0-9_-]{1,2})$/;
+
   /**
    * 모든 줄이 각자 풀려도 표준 너비(64·76)로 줄바꿈된 긴 주소인지 본다. 주소만 있거나, 글에 섞인 주소가 줄 경계에 걸친 것이다.
    * 주소 다음 줄에 따로 인코딩해 쓴 다른 주소나 비밀번호와 구별하기 위해, 다음 중 하나라도 있으면 잇지 않는다.
    * - 앞줄과 떨어지지 않은 새 주소로 시작하는 줄(앞줄이 공백·줄바꿈으로 끝났으면 여러 주소를 적은 글이 우연히 거기서 나뉜 것일 수 있다)
    * - 주소에 바로 이어지는데 주소의 나머지로 보이지 않는 줄(한글, 이름표)
-   * - 주소에 바로 이어지는 짧은 마지막 줄
+   * - 주소에 바로 이어지는 짧은 마지막 줄. 전체가 주소 하나뿐이고 마지막 줄이 그 나머지로 보이면(URL_TAIL) 잇는다
    */
   function isWrappedUrl(lines, decoded, each) {
     const width = lines[0].length;
     if (width !== 64 && width !== 76) return false;
     if (each.slice(1).some((d, i) => HTTP_SCHEME.test(d.text) && !/\s$/.test(each[i].text))) return false;
     const shortTail = isShort(lines[lines.length - 1]);
-    if (ASCII.test(decoded.text) && isHttpUrl(decoded.text)) return !shortTail && !LABEL_LINE.test(each[each.length - 1].text);
-    if (each.map((d) => d.text).join('') !== decoded.text) return false; // 중첩 인코딩은 줄의 위치를 알 수 없다
+    const isJoined = each.map((d) => d.text).join('') === decoded.text;
+    if (ASCII.test(decoded.text) && isHttpUrl(decoded.text)) {
+      const last = each[each.length - 1].text;
+      return shortTail ? isJoined && URL_TAIL.test(last.trimEnd()) : !LABEL_LINE.test(last);
+    }
+    if (!isJoined) return false; // 중첩 인코딩은 줄의 위치를 알 수 없다
 
     const links = linkRanges(decoded.text);
     let link = 0;
@@ -510,7 +517,7 @@
         if (trimmed.decoded) ({ original, decoded } = trimmed);
       }
       if (decoded) {
-        const tag = linkTagLength(original, decoded, opts);
+        const tag = tagLength(original, decoded, opts);
         if (tag > 0) push(start + tag, original.slice(tag), decodeDeep(original.slice(tag), opts));
         else push(start, original, decoded);
         continue;
@@ -525,18 +532,24 @@
     return out;
   }
 
+  /** 흔한 태그 중 `/`까지 우연히 풀리는 것. 각각 `zx?`, `vW?`, `G_?`, `"h?`가 되는데, 이렇게 시작하는 글은 없다고 본다. */
+  const KNOWN_TAGS = /^(?:(?:eng|dlc|R18|Img)\/)+/;
+
   /**
-   * 통째로 풀린 덩어리의 앞에서 태그로 보고 뗄 글자 수. 세 글자 태그는 `/`까지 우연히 풀려 주소 앞에 붙는다
-   * (`eng/aHR0…` → `zx?https://…`). 원래 물음표가 든 글일 수도 있으므로, 떼면 주소로 시작할 때만 뗀다.
+   * 통째로 풀린 덩어리의 앞에서 태그로 보고 뗄 글자 수. 세 글자 태그는 `/`까지 우연히 풀려 뒤의 글 앞에 붙는다
+   * (`eng/aHR0…` → `zx?https://…`). 원래 물음표가 든 글일 수도 있으므로, 흔한 태그(KNOWN_TAGS)가 아니면
+   * 떼었을 때 주소로 시작할 때만 뗀다.
    */
-  function linkTagLength(original, decoded, opts) {
+  function tagLength(original, decoded, opts) {
     const garbage = decoded.text.match(/^(?:[ -~]{2}\?)+/);
     if (!garbage || original[3] !== '/') return 0;
     for (let n = 4; n <= Math.min((garbage[0].length / 3) * 4, MAX_TAG_PARTS * 4) && original[n - 1] === '/'; n += 4) {
       const rest = decodeDeep(original.slice(n), opts);
       if (rest && HTTP_SCHEME.test(rest.text)) return n;
     }
-    return 0;
+    const known = original.match(KNOWN_TAGS);
+    const rest = known && decodeDeep(original.slice(known[0].length), opts);
+    return rest && !/^\s/.test(rest.text) ? known[0].length : 0;
   }
 
   /** 마지막 글자의 쓰지 않는 비트가 모두 0인지. 실제 인코더가 만든 것은 항상 그렇다. */
