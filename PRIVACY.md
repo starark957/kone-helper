@@ -1,6 +1,6 @@
 # 개인정보처리방침 (Privacy Policy)
 
-시행일: 2026-12-31
+시행일: 2027-01-01
 
 ## 한국어
 
@@ -16,10 +16,10 @@
   - 코네 페이지가 목록을 받을 때 보낸 요청을 그대로 다시 보내거나, 페이지가 목록을 다시 받게 합니다. 그래서 페이지를 직접 새로고침할 때처럼 보고 있는 게시판이나 검색어, 코네의 쿠키(로그인 정보 포함), IP 주소와 브라우저 정보가 코네에 전달됩니다.
   - 코네가 아닌 곳에는 보내지 않습니다. 요청과 응답은 그 페이지가 열려 있는 동안만 메모리에 두고 저장하지 않습니다.
   - 다른 탭을 보는 동안에는 확인하지 않습니다. 팝업에서 글 목록 자동 새로고침을 끄면 확인하지 않습니다.
-- **작품 미리보기 이미지:** 켜져 있으면(기본값), 글에 적힌 DLsite 작품 번호에 커서를 올리거나 키보드로 옮겨 갔을 때 그 작품의 대표 이미지를 DLsite의 이미지 서버(img.dlsite.jp)에서 브라우저가 직접 받습니다.
+- **작품 미리보기 이미지:** 처음에는 꺼져 있습니다. 팝업에서 켜면, 글에 적힌 DLsite 작품 번호나 DLsite의 작품 페이지로 가는 링크에 커서를 올리거나 키보드로 옮겨 갔을 때 그 작품의 대표 이미지를 DLsite의 이미지 서버(img.dlsite.jp)에서 브라우저가 직접 받습니다.
   - 이때 작품 번호가 전달되고, 보통의 웹 접속처럼 IP 주소와 브라우저 정보도 그 서버에 보입니다. 코네(kone.gg)에서 보낸 요청이라는 것은 전달되지만, 쿠키와 보고 있던 글의 주소는 보내지 않습니다.
   - 개발자의 서버는 거치지 않으며, 확장 프로그램은 받은 이미지를 따로 저장하지 않습니다. 브라우저의 캐시에는 남을 수 있습니다.
-  - 팝업에서 미리보기 이미지나 작품 링크를 끄면 접속하지 않습니다. 작품 링크를 누르면 보통의 링크처럼 DLsite의 작품 페이지가 열립니다.
+  - 켜기 전이나, 팝업에서 미리보기 이미지나 작품 링크를 끈 뒤에는 접속하지 않습니다. 작품 링크를 누르면 보통의 링크처럼 DLsite의 작품 페이지가 열립니다.
 - **동작 범위:** kone.gg 페이지에서만 동작합니다. 다른 사이트의 내용은 링크 만료 표시를 위해 위 사이트들의 응답만 읽고, 작품 미리보기를 위해 DLsite의 이미지만 받습니다.
 - **저장하는 정보:** 팝업에서 고른 설정(자동 디코딩 켜기·끄기, 디코딩 범위, 짧은 Base64 풀기, 링크 여는 방식, 링크 만료 표시, 디코딩 강조 색상, 흔적 없이 숨기기, 작품 링크, 미리보기 이미지와 그 크기, 흐리게 보기와 흐림 정도, 글 목록 자동 새로고침, 확인 주기, 새 글이 없어도 갱신하는 시간, 새로고침 표시, 넓게 보기, 서브 정보 숨기기), 직접 차단한 코네 사용자의 ID·닉네임·차단한 시각, 직접 적은 메모와 메모 색, 그 대상의 ID·닉네임·적은 시각만 브라우저의 확장 저장소(`chrome.storage.sync`)에 저장합니다. 이 값은 브라우저 동기화 설정에 따라 사용자의 Google 계정에 동기화될 수 있으며, 개발자는 이 값에 접근할 수 없습니다. 차단을 해제하거나 메모를 지우면 그 항목은 저장소에서 지워집니다. 팝업에서 마지막으로 연 탭은 그 브라우저에만 저장하며 동기화하지 않습니다.
 - **백업 파일:** 팝업에서 "내보내기"를 누를 때만 위의 차단 목록과 메모를 JSON 파일로 만들어 사용자의 컴퓨터에 저장합니다. 파일은 암호화되지 않으며, 확장 프로그램은 이 파일을 어디에도 보내지 않습니다. "가져오기"로 고른 파일은 브라우저 안에서만 읽습니다. 저장한 파일은 메모를 지우거나 확장 프로그램을 삭제해도 남으므로, 필요 없으면 직접 지워야 합니다.
@@ -42,7 +42,7 @@
   - It repeats the request the Kone page sent to load the list, or has the page load the list again. As when you refresh the page yourself, Kone receives the board or search you are viewing, its own cookies (including your login), your IP address and browser information.
   - Nothing is sent anywhere other than Kone. The request and the response are kept only in memory while the page is open and are not stored.
   - No check is made while you are viewing another tab, or while post list auto refresh is turned off in the popup.
-- **Product preview image:** While it is on (the default), when you move the cursor or the keyboard focus to a DLsite product code in a post, your browser loads the main image of that product directly from DLsite's image server (img.dlsite.jp).
+- **Product preview image:** This is off by default. While it is turned on in the popup, when you move the cursor or the keyboard focus to a DLsite product code in a post or to a link to a DLsite product page, your browser loads the main image of that product directly from DLsite's image server (img.dlsite.jp).
   - The server receives the product code and, as with any web request, your IP address and browser information. It can tell that the request came from Kone (kone.gg), but cookies and the address of the post you are viewing are not sent.
   - Nothing passes through the developer's servers, and the extension does not store the image. It may remain in the browser's cache.
   - No connection is made while the preview image or product code links are turned off in the popup. Clicking a product code opens the DLsite product page like any ordinary link.
