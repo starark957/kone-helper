@@ -43,7 +43,7 @@ function postHtml() {
 let ctx;
 /** @type {import('@playwright/test').Page} */
 let page;
-let popupUrl;
+let optionsUrl;
 
 const link = (scope) => page.locator(`${scope} a.b64d-product`);
 
@@ -59,7 +59,7 @@ test.beforeAll(async () => {
     return body === null ? route.abort('blockedbyclient') : route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
   });
   const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
-  popupUrl = `chrome-extension://${new URL(worker.url()).hostname}/src/popup/popup.html`;
+  optionsUrl = `chrome-extension://${new URL(worker.url()).hostname}/src/options/options.html`;
 });
 
 test.afterAll(async () => {
@@ -170,12 +170,12 @@ test('작성자가 링크를 건 품번은 주소를 그대로 두고, DLsite로
   }
 });
 
-test('팝업에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼도 품번 링크는 그대로다', async () => {
-  const popup = await ctx.newPage();
-  await popup.goto(popupUrl);
+test('설정에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼도 품번 링크는 그대로다', async () => {
+  const options = await ctx.newPage();
+  await options.goto(optionsUrl);
   try {
-    const toggle = popup.locator('input[data-key="productLinks"]');
-    const row = popup.locator('#products label.row', { has: toggle });
+    const toggle = options.locator('input[data-key="productLinks"]');
+    const row = options.locator('#products label.row', { has: toggle });
     await expect(row.locator('.title')).toHaveText('작품 링크 (RJ·VJ·BJ)');
     await expect(toggle).toBeChecked();
 
@@ -187,40 +187,40 @@ test('팝업에서 끄면 원래 글자로 돌아가고, 자동 디코딩을 꺼
 
     await row.click();
     await expect(link('#r-several')).toHaveCount(3);
-    await popup.evaluate(() => chrome.storage.sync.set({ enabled: false }));
+    await options.evaluate(() => chrome.storage.sync.set({ enabled: false }));
     await expect(page.locator('.b64d')).toHaveCount(0);
     await expect(link('#r-several')).toHaveCount(3);
     await expect(link('#post-article header h1')).toHaveCount(1);
     await expect(link('#r-decoded')).toHaveCount(0);
 
     // 제목 디코딩만 꺼도 제목의 품번은 링크다
-    await popup.evaluate(() => chrome.storage.sync.set({ enabled: true, areaTitle: false }));
+    await options.evaluate(() => chrome.storage.sync.set({ enabled: true, areaTitle: false }));
     await expect(page.locator('#r-decoded .b64d')).toHaveCount(1);
     await expect(page.locator('#post-article header h1 .b64d')).toHaveCount(0);
     await expect(link('#post-article header h1')).toHaveCount(1);
   } finally {
-    await popup.evaluate(() => chrome.storage.sync.clear());
-    await popup.close();
+    await options.evaluate(() => chrome.storage.sync.clear());
+    await options.close();
   }
 });
 
-test('자동 디코딩을 꺼도 품번 링크를 쓰면 팝업에서 강조 색상을 바꿀 수 있다', async () => {
-  const popup = await ctx.newPage();
-  await popup.goto(popupUrl);
+test('자동 디코딩을 꺼도 품번 링크를 쓰면 설정에서 강조 색상을 바꿀 수 있다', async () => {
+  const options = await ctx.newPage();
+  await options.goto(optionsUrl);
   try {
-    const green = popup.locator('input[name="color"][value="green"]');
-    await popup.evaluate(() => chrome.storage.sync.set({ enabled: false }));
-    await expect(popup.locator('input[data-key="areaTitle"]')).toBeDisabled();
-    await popup.locator('.swatch', { has: green }).click();
+    const green = options.locator('input[name="color"][value="green"]');
+    await options.evaluate(() => chrome.storage.sync.set({ enabled: false }));
+    await expect(options.locator('input[data-key="areaTitle"]')).toBeDisabled();
+    await options.locator('.swatch', { has: green }).click();
     await expect(page.locator('html')).toHaveAttribute('data-b64d-color', 'green');
     // 색을 쓰는 것이 하나도 없으면 막는다
-    await popup.evaluate(() => chrome.storage.sync.set({ productLinks: false }));
+    await options.evaluate(() => chrome.storage.sync.set({ productLinks: false }));
     await expect(green).toBeDisabled();
-    await popup.evaluate(() => chrome.storage.sync.set({ enabled: true }));
+    await options.evaluate(() => chrome.storage.sync.set({ enabled: true }));
     await expect(green).toBeEnabled();
   } finally {
-    await popup.evaluate(() => chrome.storage.sync.clear());
-    await popup.close();
+    await options.evaluate(() => chrome.storage.sync.clear());
+    await options.close();
   }
 });
 

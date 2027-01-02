@@ -26,7 +26,10 @@
       const w = page.contentWindow;
       window.__popupChrome = {
         storage: w.chrome.storage,
-        runtime: { getManifest: () => ({ version: '0.0.0-fixture' }) },
+        runtime: {
+          getManifest: () => ({ version: '0.0.0-fixture' }),
+          openOptionsPage: () => alert('흉내 페이지에서는 설정 페이지를 열 수 없습니다'),
+        },
       };
       // 로컬 테스트 서버(python http.server)가 가끔 첫 요청을 끊어서 몇 번 다시 시도한다
       let html;

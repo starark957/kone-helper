@@ -42,7 +42,7 @@ const POST_HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><s
 let ctx;
 /** @type {import('@playwright/test').Page} */
 let page;
-let popupUrl;
+let optionsUrl;
 /** 이미지 서버가 받은 요청 */
 let requests = [];
 /** 느린 이미지를 내보내는 함수 */
@@ -88,7 +88,7 @@ test.beforeAll(async () => {
     return route.fulfill({ status: 200, headers, contentType: 'image/png', body: picture }).catch(() => {});
   });
   const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
-  popupUrl = `chrome-extension://${new URL(worker.url()).hostname}/src/popup/popup.html`;
+  optionsUrl = `chrome-extension://${new URL(worker.url()).hostname}/src/options/options.html`;
 });
 
 test.afterAll(async () => {
@@ -301,18 +301,18 @@ test('키보드로 옮겨 와도 뜨고, Esc, 스크롤, 누르기, 링크가 �
   await expect(box()).toHaveCount(0);
 });
 
-test('팝업: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐림을 고르며, 끄면 이미지를 받지 않으며, 꺼진 설정에 딸린 것은 막힌다', async () => {
-  const popup = await ctx.newPage();
-  const stored = () => popup.evaluate(() => chrome.storage.sync.get(null));
+test('설정: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐림을 고르며, 끄면 이미지를 받지 않으며, 꺼진 설정에 딸린 것은 막힌다', async () => {
+  const options = await ctx.newPage();
+  const stored = () => options.evaluate(() => chrome.storage.sync.get(null));
   try {
     await clear();
-    await popup.goto(popupUrl);
-    await expect(popup.locator('#products .title')).toHaveText(['작품 링크 (RJ·VJ·BJ)', '미리보기', '흐림']);
-    const preview = popup.getByRole('combobox', { name: '미리보기' });
+    await options.goto(optionsUrl);
+    await expect(options.locator('#products .title')).toHaveText(['작품 링크 (RJ·VJ·BJ)', '미리보기', '흐림']);
+    const preview = options.getByRole('combobox', { name: '미리보기' });
     await expect(preview.locator('option')).toHaveText(['끔', '작게', '원본 크기']);
     await expect(preview).toHaveAccessibleDescription('커서를 올리면 DLsite에서 이미지를 받습니다');
-    const level = popup.locator('#blur-level');
-    const shown = popup.locator('#blur-level-value');
+    const level = options.locator('#blur-level');
+    const shown = options.locator('#blur-level-value');
     // 켜기 전에는 커서를 올려도 이미지를 받지 않는다. 품번은 그대로 링크다
     await expect(preview).toHaveValue('off');
     await expect(level).toBeDisabled();
@@ -327,7 +327,7 @@ test('팝업: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐�
     expect(requests).toEqual([]);
     await away();
 
-    await popup.bringToFront();
+    await options.bringToFront();
     await preview.selectOption('작게');
     await expect.poll(stored).toEqual({ productPreview: true, productFullSize: false });
     await expect(level).toBeEnabled();
@@ -343,24 +343,24 @@ test('팝업: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐�
       await expect(box()).toHaveCSS('overflow', 'hidden');
       const filter = await image().evaluate((img) => getComputedStyle(img).filter);
       await away();
-      await popup.bringToFront();
+      await options.bringToFront();
       return Number(filter.match(/^blur\((\d+)px\)$/)?.[1] ?? 0);
     };
     expect(await blur()).toBe(0);
     await level.focus();
-    await popup.keyboard.press('End');
+    await options.keyboard.press('End');
     await expect(shown).toHaveText('10');
     await expect.poll(blur).toBe(4); // 128px 이미지의 3%
     await level.focus();
-    await popup.keyboard.press('PageDown');
-    await popup.keyboard.press('ArrowLeft');
+    await options.keyboard.press('PageDown');
+    await options.keyboard.press('ArrowLeft');
     await expect(level).toHaveAttribute('aria-valuetext', await shown.textContent());
     const last = Number(await level.inputValue());
     expect(last).toBeGreaterThan(0);
     await expect.poll(stored).toEqual({ productPreview: true, productFullSize: false, productBlur: true, productBlurLevel: last });
-    await popup.screenshot({ path: test.info().outputPath('popup.png') });
+    await options.screenshot({ path: test.info().outputPath('options.png') });
     // 맨 왼쪽은 끔이고, 고른 정도는 남긴다
-    await popup.keyboard.press('Home');
+    await options.keyboard.press('Home');
     await expect(shown).toHaveText('끔');
     await expect.poll(stored).toEqual({ productPreview: true, productFullSize: false, productBlur: false, productBlurLevel: last });
     await expect.poll(blur).toBe(0);
@@ -377,20 +377,20 @@ test('팝업: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐�
     expect(requests).toEqual([]);
 
     // 미리보기가 켜진 채로 품번 링크만 꺼도 딸린 것이 모두 막힌다
-    await popup.bringToFront();
+    await options.bringToFront();
     await preview.selectOption('작게');
     await expect(level).toBeEnabled();
     await expect.poll(async () => (await stored()).productFullSize).toBe(false);
-    const links = popup.locator('input[data-key="productLinks"]');
+    const links = options.locator('input[data-key="productLinks"]');
     await links.click();
     await expect(level).toBeDisabled();
     await expect(preview).toBeDisabled();
     await expect(preview).toHaveValue('small');
     await expect(links).toBeEnabled();
-    await popup.screenshot({ path: test.info().outputPath('popup-off.png') });
+    await options.screenshot({ path: test.info().outputPath('options-off.png') });
   } finally {
-    await popup.evaluate(() => chrome.storage.sync.clear());
-    await popup.close();
+    await options.evaluate(() => chrome.storage.sync.clear());
+    await options.close();
   }
 });
 

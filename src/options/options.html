@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Kone Helper 설정</title>
+  <link rel="icon" href="../../icons/icon-32.png">
+  <link rel="stylesheet" href="../ui/base.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <header class="side">
+    <div class="brand">
+      <img src="../../icons/icon-48.png" width="28" height="28" alt="">
+      <h1>Kone Helper</h1>
+    </div>
+    <!-- 주소의 #이름과 같은 id의 화면을 보인다(options.js) -->
+    <nav aria-label="메뉴">
+      <a href="#settings">설정</a>
+      <a href="#blocked">차단</a>
+      <a href="#memos">메모</a>
+      <a href="#backup">백업</a>
+      <a href="#info">정보</a>
+    </nav>
+  </header>
+
+  <main>
+    <!--
+      설정을 더할 때의 규칙은 docs/development.md의 "팝업과 설정 페이지"에 있다.
+      설정 하나는 .item이고, 검색은 그 안의 .title과 .desc에서 찾는다. 딸린 설정은 그 .item 바로 뒤의 <fieldset>에 넣는다.
+    -->
+    <section class="panel" id="settings" aria-labelledby="settings-title">
+      <div class="head">
+        <h2 id="settings-title">설정</h2>
+        <input type="search" class="search" id="settings-search" placeholder="설정 검색" aria-label="설정 검색" autocomplete="off" spellcheck="false">
+      </div>
+      <p class="empty" id="settings-empty" role="status"></p>
+
+      <section class="group" aria-labelledby="group-decode">
+        <h3 id="group-decode">디코딩</h3>
+        <label class="row item">
+          <input type="checkbox" id="enabled" data-key="enabled">
+          <span class="text"><span class="title strong">자동 디코딩</span></span>
+        </label>
+        <!-- 기능이 꺼져 있으면 딸린 설정은 흐리게 막아 둔다(settings-ui.js) -->
+        <fieldset class="options sub" id="options" data-needs="enabled">
+          <div class="field item">
+            <span class="title" id="areas-title">디코딩할 곳</span>
+            <div class="areas" id="areas" role="group" aria-labelledby="areas-title">
+              <label><input type="checkbox" data-key="areaTitle"><span class="title">제목</span></label>
+              <label><input type="checkbox" data-key="areaBody"><span class="title">본문</span></label>
+              <label><input type="checkbox" data-key="areaComment"><span class="title">댓글</span></label>
+              <label title="게시판, 검색, 홈 화면, 프로필의 글 제목"><input type="checkbox" data-key="areaList" aria-description="게시판, 검색, 홈 화면, 프로필의 글 제목"><span class="title">글 목록</span></label>
+            </div>
+          </div>
+          <label class="row item">
+            <input type="checkbox" data-key="shortTokens">
+            <span class="text"><span class="title">짧은 Base64도 풀기 (16자 미만)</span></span>
+          </label>
+          <label class="row item">
+            <input type="checkbox" data-key="koneSameTab">
+            <span class="text"><span class="title">코네 주소는 지금 탭에서 열기</span></span>
+          </label>
+          <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
+          <label class="row item">
+            <input type="checkbox" data-key="linkStatus">
+            <span class="text">
+              <span class="title">링크 만료 표시</span>
+              <span class="desc">링크 사이트에 접속해 만료 여부를 확인합니다</span>
+            </span>
+          </label>
+        </fieldset>
+      </section>
+
+      <section class="group" id="products" aria-labelledby="group-products">
+        <h3 id="group-products">작품</h3>
+        <label class="row item">
+          <input type="checkbox" data-key="productLinks">
+          <span class="text"><span class="title strong">작품 링크 (RJ·VJ·BJ)</span></span>
+        </label>
+        <fieldset class="options sub" id="product-options" data-needs="productLinks">
+          <div class="field item">
+            <div class="text">
+              <label class="title" for="preview">미리보기</label>
+              <!-- 외부 사이트에 접속한다는 것을 여기서 알린다 -->
+              <span class="desc" id="preview-desc">커서를 올리면 DLsite에서 이미지를 받습니다</span>
+            </div>
+            <select id="preview" aria-describedby="preview-desc">
+              <option value="off">끔</option>
+              <option value="small">작게</option>
+              <option value="full">원본 크기</option>
+            </select>
+          </div>
+          <fieldset class="options" id="preview-options" data-needs="productPreview">
+            <div class="field item">
+              <label class="title" for="blur-level">흐림</label>
+              <span class="level">
+                <input type="range" id="blur-level" min="0" max="10" step="1">
+                <output id="blur-level-value" for="blur-level"></output>
+              </span>
+            </div>
+          </fieldset>
+        </fieldset>
+      </section>
+
+      <section class="group" id="refresh" aria-labelledby="group-refresh">
+        <h3 id="group-refresh">글 목록</h3>
+        <div class="field item">
+          <div class="text">
+            <label class="title strong" for="refresh-seconds">글 목록 자동 새로고침</label>
+            <!-- 자동을 골랐을 때만 보인다(options.js) -->
+            <span class="desc" id="refresh-desc" hidden>글이 올라오는 속도에 맞춰 10초~3분마다 확인합니다</span>
+          </div>
+          <select id="refresh-seconds">
+            <option value="0">끔</option>
+            <option value="auto">자동</option>
+            <option value="5">5초</option>
+            <option value="10">10초</option>
+            <option value="30">30초</option>
+            <option value="60">1분</option>
+            <option value="180">3분</option>
+            <option value="300">5분</option>
+          </select>
+        </div>
+        <fieldset class="options sub" id="refresh-options" data-needs="autoRefresh">
+          <div class="field item">
+            <div class="text">
+              <label class="title" for="refresh-max-skip">새 글이 없어도 갱신</label>
+              <span class="desc" id="max-skip-desc">댓글 수와 지워진 글도 반영합니다</span>
+            </div>
+            <select id="refresh-max-skip" aria-describedby="max-skip-desc">
+              <option value="0">끔</option>
+              <option value="60">1분</option>
+              <option value="120">2분</option>
+              <option value="300">5분</option>
+              <option value="600">10분</option>
+            </select>
+          </div>
+          <label class="row item">
+            <input type="checkbox" data-key="refreshIndicator">
+            <span class="text"><span class="title">왼쪽 아래에 새로고침 아이콘 표시</span></span>
+          </label>
+        </fieldset>
+      </section>
+
+      <section class="group" id="layout" aria-labelledby="group-layout">
+        <h3 id="group-layout">화면</h3>
+        <label class="row item">
+          <input type="checkbox" data-key="wideLayout">
+          <span class="text"><span class="title strong">창 너비에 맞춰 넓게 보기</span></span>
+        </label>
+        <label class="row item">
+          <input type="checkbox" data-key="hideSubInfo">
+          <span class="text"><span class="title strong">오른쪽 서브 소개·규칙 숨기기</span></span>
+        </label>
+        <!-- 디코딩과 작품 링크가 함께 쓰므로 어느 한쪽에 딸리지 않게 둔다 -->
+        <fieldset class="options" id="color-options" data-needs="enabled productLinks">
+          <div class="field item">
+            <div class="text">
+              <span class="title strong" id="color-title">강조 색상</span>
+              <span class="desc" id="color-desc">디코딩 결과와 작품 링크</span>
+            </div>
+            <div class="swatches" role="radiogroup" aria-labelledby="color-title" aria-describedby="color-desc">
+              <label class="swatch" title="파랑"><input type="radio" name="color" value="blue" aria-label="파랑"><span style="--c: #2563eb"></span></label>
+              <label class="swatch" title="초록"><input type="radio" name="color" value="green" aria-label="초록"><span style="--c: #16a34a"></span></label>
+              <label class="swatch" title="보라"><input type="radio" name="color" value="purple" aria-label="보라"><span style="--c: #7c3aed"></span></label>
+              <label class="swatch" title="주황"><input type="radio" name="color" value="orange" aria-label="주황"><span style="--c: #ea580c"></span></label>
+              <label class="swatch" title="분홍"><input type="radio" name="color" value="pink" aria-label="분홍"><span style="--c: #db2777"></span></label>
+              <label class="swatch" title="회색"><input type="radio" name="color" value="gray" aria-label="회색"><span style="--c: #64748b"></span></label>
+            </div>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="group" aria-labelledby="group-block">
+        <h3 id="group-block">차단</h3>
+        <label class="row item">
+          <input type="checkbox" data-key="blockNoTrace">
+          <span class="text">
+            <span class="title strong">차단 표시도 숨기기</span>
+            <span class="desc">차단한 사용자의 글과 댓글을 흔적 없이 없앱니다</span>
+          </span>
+        </label>
+      </section>
+    </section>
+
+    <section class="panel" id="blocked" aria-labelledby="blocked-title" hidden>
+      <div class="head">
+        <h2 id="blocked-title">차단 <span class="count"></span></h2>
+        <input type="search" class="search" placeholder="닉네임, 사용자 ID 검색" aria-label="차단 목록 검색" autocomplete="off" spellcheck="false" hidden>
+      </div>
+      <p class="empty">코네에서 닉네임을 우클릭해 차단하세요</p>
+      <ul class="users" aria-label="차단한 사용자" hidden></ul>
+    </section>
+
+    <section class="panel" id="memos" aria-labelledby="memos-title" hidden>
+      <div class="head">
+        <h2 id="memos-title">메모 <span class="count"></span></h2>
+        <input type="search" class="search" placeholder="닉네임, 사용자 ID, 메모 검색" aria-label="메모 검색" autocomplete="off" spellcheck="false" hidden>
+      </div>
+      <p class="empty">코네에서 닉네임을 우클릭해 메모하세요</p>
+      <ul class="users" aria-label="메모한 사용자" hidden></ul>
+    </section>
+
+    <section class="panel" id="backup" aria-labelledby="backup-title" hidden>
+      <div class="head"><h2 id="backup-title">백업</h2></div>
+      <div class="group">
+        <div class="field">
+          <div class="text">
+            <span class="title strong">내보내기</span>
+            <span class="desc" id="export-desc">메모와 차단 목록을 파일로 저장합니다. 설정은 들어가지 않습니다</span>
+          </div>
+          <button type="button" class="button" id="export" aria-describedby="export-desc">내보내기</button>
+        </div>
+        <div class="field">
+          <div class="text">
+            <span class="title strong">가져오기</span>
+            <span class="desc" id="import-desc">내보낸 파일을 고르세요. 지금 있는 메모와 차단은 지워지지 않습니다</span>
+          </div>
+          <button type="button" class="button" id="import" aria-describedby="import-desc">파일 고르기</button>
+          <input type="file" id="import-file" accept=".json,application/json" aria-label="백업 파일" hidden>
+        </div>
+      </div>
+      <p class="status" id="backup-status" role="status"></p>
+    </section>
+
+    <section class="panel" id="info" aria-labelledby="info-title" hidden>
+      <div class="head"><h2 id="info-title">정보</h2></div>
+      <div class="group">
+        <p>Kone Helper <span id="version"></span></p>
+        <p class="desc">코네(kone.gg)와 관계없는 비공식 도구입니다</p>
+      </div>
+      <ul class="group links">
+        <li><a href="https://github.com/starark957/kone-helper/releases" target="_blank" rel="noreferrer">버전마다 바뀐 점</a></li>
+        <li><a href="https://github.com/starark957/kone-helper/issues" target="_blank" rel="noreferrer">버그 신고와 기능 제안</a></li>
+        <li><a href="https://github.com/starark957/kone-helper/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">개인정보처리방침</a></li>
+        <li><a href="https://github.com/starark957/kone-helper" target="_blank" rel="noreferrer">소스 코드 (MIT)</a></li>
+        <li><a href="../ui/fonts/OFL.txt" target="_blank">글꼴 라이선스 (SIL OFL 1.1)</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="../lib/browser-api.js"></script>
+  <script src="../lib/settings.js"></script>
+  <script src="../lib/user-entries.js"></script>
+  <script src="../lib/blocklist.js"></script>
+  <script src="../lib/memos.js"></script>
+  <script src="../lib/backup.js"></script>
+  <script src="../ui/settings-ui.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -75,12 +75,15 @@ test('manifest와 package.json의 버전이 같다', () => {
   assert.equal(manifest.version, pkg.version);
 });
 
-test('팝업과 우클릭 메뉴의 이름이 manifest의 이름과 같다', () => {
+test('팝업, 설정 페이지, 우클릭 메뉴의 이름이 manifest의 이름과 같다', () => {
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   const popup = read('src/popup/popup.html');
   assert.equal(manifest.action.default_title, manifest.name);
   assert.equal(popup.match(/<title>(.*?)<\/title>/)[1], manifest.name);
   assert.equal(popup.match(/<h1>(.*?)<\/h1>/)[1], manifest.name);
+  const options = read(manifest.options_ui.page);
+  assert.equal(options.match(/<title>(.*?)<\/title>/)[1], `${manifest.name} 설정`);
+  assert.equal(options.match(/<h1>(.*?)<\/h1>/)[1], manifest.name);
   assert.equal(read('src/content/user-menu.js').match(/el\('div', 'head', '(.*?)'\)/)[1], manifest.name);
 });
 

@@ -59,5 +59,9 @@
       "32": "icons/icon-32.png"
     },
     "default_popup": "src/popup/popup.html"
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
   }
 }

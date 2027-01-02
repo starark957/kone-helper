@@ -84,39 +84,55 @@ test('색상은 정해진 이름만', () => {
   assert.equal(settings.normalize({ color: '#ff0000' }).color, 'blue');
 });
 
-/** 팝업(popup.html)의 드롭다운에 있는 [값, 글자] */
-function popupOptions(id) {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
+/** 설정 페이지(options.html)의 드롭다운에 있는 [값, 글자] */
+function pageOptions(id) {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'options', 'options.html'), 'utf8');
   const [, body] = html.match(new RegExp(`<select [^>]*id="${id}"[^>]*>(.*?)</select>`, 's'));
   return [...body.matchAll(/<option value="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]);
 }
 /** '30초', '5분', '끔'이 뜻하는 초 */
 const secondsOf = (label) => (label === '끔' ? 0 : parseInt(label, 10) * (label.endsWith('분') ? 60 : 1));
 
-test('새로고침 주기는 정해진 값만, 팝업의 목록과 같다', () => {
+test('새로고침 주기는 정해진 값만, 설정 페이지의 목록과 같다', () => {
   for (const n of ['auto', ...settings.REFRESH_SECONDS]) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, n);
   for (const n of [0, 1, -5, 7, '30', 'fast', null, Infinity]) assert.equal(settings.normalize({ refreshSeconds: n }).refreshSeconds, 'auto');
-  const [off, auto, ...options] = popupOptions('refresh-seconds');
+  const [off, auto, ...options] = pageOptions('refresh-seconds');
   assert.deepEqual([off, auto], [['0', '끔'], [settings.REFRESH_AUTO, '자동']]);
   assert.deepEqual(options.map(([value]) => Number(value)), settings.REFRESH_SECONDS);
   for (const [value, label] of options) assert.equal(Number(value), secondsOf(label));
 });
 
-test('새 글이 없어도 갱신하는 시간은 정해진 값만, 팝업의 목록과 같다', () => {
+test('새 글이 없어도 갱신하는 시간은 정해진 값만, 설정 페이지의 목록과 같다', () => {
   for (const n of settings.REFRESH_MAX_SKIPS) assert.equal(settings.normalize({ refreshMaxSkip: n }).refreshMaxSkip, n);
   for (const n of [1, -60, 90, '60', null, false, Infinity]) assert.equal(settings.normalize({ refreshMaxSkip: n }).refreshMaxSkip, 60);
-  const options = popupOptions('refresh-max-skip');
+  const options = pageOptions('refresh-max-skip');
   assert.deepEqual(options.map(([value]) => Number(value)), settings.REFRESH_MAX_SKIPS);
   for (const [value, label] of options) assert.equal(Number(value), secondsOf(label));
 });
 
-test('흐림 정도는 정해진 범위의 정수만, 팝업의 막대와 같다', () => {
+test('흐림 정도는 정해진 범위의 정수만, 설정 페이지의 막대와 같다', () => {
   const { min, max } = settings.BLUR_LEVELS;
   for (let n = min; n <= max; n++) assert.equal(settings.normalize({ productBlurLevel: n }).productBlurLevel, n);
   for (const n of [min - 1, max + 1, 2.5, '3', null, NaN, Infinity]) assert.equal(settings.normalize({ productBlurLevel: n }).productBlurLevel, 5);
-  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'popup', 'popup.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'options', 'options.html'), 'utf8');
   assert.equal(min, 1);
   assert.match(html, new RegExp(`id="blur-level" min="0" max="${max}" step="1"`)); // 0은 끔
+});
+
+test('팝업과 설정 페이지의 스위치는 모두 있는 설정이고, 설정 페이지에서는 모든 설정을 바꿀 수 있다', () => {
+  const read = (...file) => fs.readFileSync(path.join(__dirname, '..', 'src', ...file), 'utf8');
+  const names = (html, attribute) => [...html.matchAll(new RegExp(`${attribute}="([^"]+)"`, 'g'))].flatMap((m) => m[1].split(' '));
+  const [popup, page] = [read('popup', 'popup.html'), read('options', 'options.html')];
+  for (const html of [popup, page]) {
+    for (const key of [...names(html, 'data-key'), ...names(html, 'data-needs')]) {
+      assert.equal(typeof settings.DEFAULTS[key], 'boolean', key);
+    }
+  }
+  // 스위치가 아닌 설정은 options.js가 저장한다
+  const script = read('options', 'options.js');
+  for (const key of Object.keys(settings.DEFAULTS)) {
+    assert.ok(names(page, 'data-key').includes(key) || new RegExp(`save\\(.*\\b${key}\\b|onPick\\(.*\\b${key}\\b`).test(script), key);
+  }
 });
 
 test('예전 개발판이 저장한 키(decodeTitles, linkify, minLength 등)는 버린다', () => {

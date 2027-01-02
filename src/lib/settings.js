@@ -1,20 +1,20 @@
 // 설정 기본값과 읽기·쓰기. 저장소는 chrome.storage.sync.
-// 사용자가 팝업에서 바꾸는 값만 여기에 둔다. 디코딩 기준(최소 길이, 오탐 규칙 등)은 코드(base64.js)에 둔다.
+// 사용자가 팝업이나 설정 페이지에서 바꾸는 값만 여기에 둔다. 디코딩 기준(최소 길이, 오탐 규칙 등)은 코드(base64.js)에 둔다.
 (function (root) {
   'use strict';
 
   /** 강조 색상 이름. 실제 색은 content.css의 [data-b64d-color]에 있다. */
   const COLORS = Object.freeze(['blue', 'green', 'purple', 'orange', 'pink', 'gray']);
 
-  /** 새 글을 확인하는 주기로 고를 수 있는 값(초). 팝업의 목록(popup.html)과 같다. */
+  /** 새 글을 확인하는 주기로 고를 수 있는 값(초). 설정 페이지의 목록(options.html)과 같다. */
   const REFRESH_SECONDS = Object.freeze([5, 10, 30, 60, 180, 300]);
   /** 주기를 글이 올라오는 속도에 맞춘다(article-list.js의 checkSeconds). */
   const REFRESH_AUTO = 'auto';
 
-  /** 새 글이 없어도 목록을 다시 받을 때까지의 시간으로 고를 수 있는 값(초). 0은 끔이다. 팝업의 목록(popup.html)과 같다. */
+  /** 새 글이 없어도 목록을 다시 받을 때까지의 시간으로 고를 수 있는 값(초). 0은 끔이다. 설정 페이지의 목록(options.html)과 같다. */
   const REFRESH_MAX_SKIPS = Object.freeze([0, 60, 120, 300, 600]);
 
-  /** 미리보기 흐림 정도의 범위. 팝업의 막대(popup.html)는 여기에 끔(0)을 더한 것이다. */
+  /** 미리보기 흐림 정도의 범위. 설정 페이지의 막대(options.html)는 여기에 끔(0)을 더한 것이다. */
   const BLUR_LEVELS = Object.freeze({ min: 1, max: 10 });
 
   const DEFAULTS = Object.freeze({
@@ -85,7 +85,7 @@
 
   /**
    * patch에 든 설정만 저장하고, 저장한 뒤의 설정 전체를 돌려준다.
-   * 전체를 다시 쓰면 저장 두 번이 겹칠 때(팝업에서 스위치를 빠르게 연달아 누를 때)
+   * 전체를 다시 쓰면 저장 두 번이 겹칠 때(스위치를 빠르게 연달아 누를 때)
    * 먼저 바꾼 값이 예전 값으로 덮이므로, 바뀐 키만 쓴다.
    */
   async function save(patch) {

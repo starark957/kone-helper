@@ -27,7 +27,7 @@ let extensionId;
 /** @type {import('@playwright/test').Page} */
 let page;
 /** @type {import('@playwright/test').Page} */
-let popup;
+let options;
 
 /** 서버에 있는 글 번호(최신순)와 글마다의 댓글 수, 받은 요청 수, 요청을 받은 시각. fail이면 실패로, delay면 그만큼 늦게, garbage면 읽을 수 없는 형식으로 답한다.
  * every는 글이 올라온 간격(초)이고, embed면 처음 연 화면의 응답을 코네처럼 HTML에 넣는다. */
@@ -98,21 +98,21 @@ test.afterAll(async () => {
 
 test.beforeEach(async () => {
   server = { posts: [14, 13, 12, 11, 10, 9, 8, 7, 6, 5], comments: {}, requests: 0, times: [], fail: null, delay: 0, garbage: false, every: 60, embed: false };
-  popup = await context.newPage();
-  await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html`);
+  options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/src/options/options.html`);
   await set({ refreshSeconds: 10, refreshMaxSkip: 0 });
   page = await context.newPage();
 });
 
 test.afterEach(async () => {
-  await popup.evaluate(() => chrome.storage.sync.clear());
+  await options.evaluate(() => chrome.storage.sync.clear());
   await page.close();
-  await popup.close();
+  await options.close();
 });
 
 const indicator = () => page.locator('.b64d-refresh');
 const items = () => page.locator('#items > div').evaluateAll((els) => els.map((el) => el.dataset.id));
-const set = (values) => popup.evaluate((v) => chrome.storage.sync.set(v), values);
+const set = (values) => options.evaluate((v) => chrome.storage.sync.set(v), values);
 
 async function open(url = LIST_URL) {
   await page.goto(url);
@@ -301,26 +301,25 @@ test('새 글이 없어도 갱신할 때가 되었어도, 닉네임 메뉴가 �
   await expect.poll(async () => (await routedAt()).length).toBe(2);
 });
 
-test('팝업에서 새 글이 없어도 갱신하는 시간을 고르고 끌 수 있다', async () => {
-  await popup.evaluate(() => chrome.storage.sync.remove('refreshMaxSkip'));
-  await popup.bringToFront();
-  await popup.reload();
-  await popup.locator('#tab-general').click();
-  const skip = popup.getByRole('combobox', { name: '새 글이 없어도 갱신' });
+test('설정에서 새 글이 없어도 갱신하는 시간을 고르고 끌 수 있다', async () => {
+  await options.evaluate(() => chrome.storage.sync.remove('refreshMaxSkip'));
+  await options.bringToFront();
+  await options.reload();
+  const skip = options.getByRole('combobox', { name: '새 글이 없어도 갱신' });
   await expect(skip).toHaveValue('60'); // 기본값
   await skip.selectOption('끔');
-  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshMaxSkip'))).toEqual({ refreshMaxSkip: 0 });
+  await expect.poll(() => options.evaluate(() => chrome.storage.sync.get('refreshMaxSkip'))).toEqual({ refreshMaxSkip: 0 });
   await open();
   await settle();
   await page.waitForTimeout(MAX_SKIP_MS * 1.3);
   expect(await routedAt()).toHaveLength(1);
 
   // 이미 지난 시간을 고르면 다음 확인 때 바로 다시 받는다
-  await popup.bringToFront();
+  await options.bringToFront();
   await skip.selectOption('1분');
   await expect.poll(async () => (await routedAt()).length, { timeout: INTERVAL_MS * 4 }).toBe(2);
 
-  await popup.locator('#refresh-seconds').selectOption('끔');
+  await options.locator('#refresh-seconds').selectOption('끔');
   await expect(skip).toBeDisabled();
   await expect(skip).toHaveValue('60');
 });
@@ -353,7 +352,7 @@ test('움직임 줄이기를 켠 사용자에게는 펼치지 않고 바로 보�
   expect(await unfolding()).toBe(0);
 });
 
-test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계속된다', async () => {
+test('설정에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계속된다', async () => {
   await open();
   await expect(indicator()).toBeVisible();
   const box = await indicator().boundingBox();
@@ -363,10 +362,9 @@ test('팝업에서 끄고 켤 수 있고, 표시만 끄면 새로고침은 계�
   await expect(indicator().locator('svg')).toHaveCSS('animation-iteration-count', 'infinite');
   await settle();
 
-  await popup.bringToFront();
-  await popup.locator('#tab-general').click();
-  const interval = popup.getByRole('combobox', { name: '글 목록 자동 새로고침' });
-  const show = popup.locator('input[data-key="refreshIndicator"]');
+  await options.bringToFront();
+  const interval = options.getByRole('combobox', { name: '글 목록 자동 새로고침' });
+  const show = options.locator('input[data-key="refreshIndicator"]');
   await expect(interval).toHaveValue('10');
   await expect(show).toBeChecked();
   await show.click();
@@ -422,17 +420,16 @@ test('왼쪽 메뉴를 펼치면 표시가 맨 아래의 링크를 가리지 않
   expect(await indicator().boundingBox()).toEqual({ ...folded, x: 12 });
 });
 
-test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인에도 바로 적용된다', async () => {
+test('설정에서 고른 주기로 확인하고, 바꾸면 기다리던 확인에도 바로 적용된다', async () => {
   await open();
   await settle();
-  await popup.bringToFront();
-  await popup.reload();
-  await popup.locator('#tab-general').click();
-  const interval = popup.getByRole('combobox', { name: '글 목록 자동 새로고침' });
+  await options.bringToFront();
+  await options.reload();
+  const interval = options.getByRole('combobox', { name: '글 목록 자동 새로고침' });
   await expect(interval).toHaveValue('10');
 
   await interval.selectOption('5분'); // 줄인 시간으로 12초
-  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 300 });
+  await expect.poll(() => options.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 300 });
   await page.waitForTimeout(INTERVAL_MS);
   const requests = server.requests;
   post(15);
@@ -445,11 +442,11 @@ test('팝업에서 고른 주기로 확인하고, 바꾸면 기다리던 확인�
   await page.waitForTimeout(INTERVAL_MS * 5);
   expect(server.requests - from).toBeGreaterThan(5); // 10초라면 많아야 5번
 
-  await popup.reload();
-  await expect(interval).toHaveValue('5'); // 마지막으로 연 탭이 다시 열려 바로 보인다
+  await options.reload();
+  await expect(interval).toHaveValue('5');
   await interval.selectOption('끔');
   // 꺼도 고른 주기는 남긴다
-  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get(['autoRefresh', 'refreshSeconds']))).toEqual({ autoRefresh: false, refreshSeconds: 5 });
+  await expect.poll(() => options.evaluate(() => chrome.storage.sync.get(['autoRefresh', 'refreshSeconds']))).toEqual({ autoRefresh: false, refreshSeconds: 5 });
 });
 
 test('자동 주기: 처음 연 화면부터 글이 드문 게시판은 뜸하게, 잦은 게시판은 자주 확인한다', async () => {
@@ -519,18 +516,17 @@ test('자동 주기: 마우스가 멈추기를 기다리는 동안 다른 목록
 });
 
 test('자동 주기가 기본값이고, 이미 고른 주기는 그대로 둔다', async () => {
-  await popup.locator('#tab-general').click();
-  const picked = popup.locator('#refresh-seconds');
+  const picked = options.locator('#refresh-seconds');
   await expect(picked).toHaveValue('10');
-  await popup.evaluate(() => chrome.storage.sync.remove('refreshSeconds'));
+  await options.evaluate(() => chrome.storage.sync.remove('refreshSeconds'));
   await expect(picked).toHaveValue('auto');
   await expect(picked).toHaveAccessibleDescription('글이 올라오는 속도에 맞춰 10초~3분마다 확인합니다');
   await picked.selectOption('1분');
-  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 60 });
-  await expect(popup.locator('#refresh-desc')).toBeHidden(); // 자동일 때만 맞는 설명이다
+  await expect.poll(() => options.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 60 });
+  await expect(options.locator('#refresh-desc')).toBeHidden(); // 자동일 때만 맞는 설명이다
   await expect(picked).toHaveAccessibleDescription('');
   await picked.selectOption('자동');
-  await expect.poll(() => popup.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 'auto' });
+  await expect.poll(() => options.evaluate(() => chrome.storage.sync.get('refreshSeconds'))).toEqual({ refreshSeconds: 'auto' });
 });
 
 test('자동 디코딩을 꺼도 새로고침은 동작한다', async () => {
