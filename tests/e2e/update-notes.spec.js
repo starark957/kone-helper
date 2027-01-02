@@ -42,6 +42,7 @@ async function update(version) {
   }, extensionId);
   await page.close();
   await expect.poll(() => inExtension(() => chrome.runtime.getManifest().version).catch(() => null)).toBe(version);
+  await expect.poll(pending).toBeDefined(); // 서비스 워커가 갱신을 적을 때까지 기다린다
 }
 
 async function open(url = URL_A) {
@@ -142,7 +143,6 @@ test('여러 탭이 함께 물어도 하나만 받고, 보이지 않는 탭은 �
   await hidden.route(URL_B, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: HTML.replace('<title>코네', '<title>hidden') }));
   await hidden.goto(URL_B);
   await expect(hidden.locator('html')).toHaveAttribute('data-b64d', 'on');
-  // 페이지가 먼저 열리고 갱신이 나중에 적혀도 알아챈다
   await inExtension((notesFrom) => chrome.storage.local.set({ notesFrom }), MIDDLE.version);
   await expectNoCard(hidden);
   expect(await pending()).toBe(MIDDLE.version);
@@ -155,6 +155,15 @@ test('여러 탭이 함께 물어도 하나만 받고, 보이지 않는 탭은 �
   await card(hidden).getByRole('button', { name: '닫기' }).focus();
   await hidden.keyboard.press('Escape');
   await expect(card(hidden)).toHaveCount(0);
+});
+
+test('페이지가 먼저 열리고 갱신이 나중에 적혀도 뜬다', async () => {
+  await update(NEW.version);
+  await inExtension(() => chrome.storage.local.clear());
+  const page = await open();
+  await expectNoCard(page);
+  await inExtension((notesFrom) => chrome.storage.local.set({ notesFrom }), MIDDLE.version);
+  await expect(card(page)).toBeVisible();
 });
 
 test('설정에서 알릴 갱신을 고르고, 끄면 뜨지 않으며 나중에 켜도 지난 갱신은 뜨지 않는다', async () => {
