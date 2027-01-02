@@ -17,6 +17,9 @@
   /** 미리보기 흐림 정도의 범위. 설정 페이지의 막대(options.html)는 여기에 끔(0)을 더한 것이다. */
   const BLUR_LEVELS = Object.freeze({ min: 1, max: 10 });
 
+  /** 갱신한 뒤 바뀐 점을 알리는 정도: 모든 갱신, 기능이 늘어난 갱신만, 끔. 설정 페이지의 목록(options.html)과 같다. */
+  const UPDATE_NOTES = Object.freeze(['all', 'big', 'off']);
+
   const DEFAULTS = Object.freeze({
     /** 자동 디코딩 전체 켜기·끄기 */
     enabled: true,
@@ -60,6 +63,8 @@
     wideLayout: false,
     /** 오른쪽의 서브 소개와 규칙 숨기기 */
     hideSubInfo: false,
+    /** 갱신한 뒤 바뀐 점을 코네에 한 번 띄우기(UPDATE_NOTES) */
+    updateNotes: 'all',
   });
 
   const BOOLEAN_KEYS = Object.keys(DEFAULTS).filter((k) => typeof DEFAULTS[k] === 'boolean');
@@ -72,6 +77,7 @@
     out.color = COLORS.includes(src.color) ? src.color : DEFAULTS.color;
     out.refreshSeconds = src.refreshSeconds === REFRESH_AUTO || REFRESH_SECONDS.includes(src.refreshSeconds) ? src.refreshSeconds : DEFAULTS.refreshSeconds;
     out.refreshMaxSkip = REFRESH_MAX_SKIPS.includes(src.refreshMaxSkip) ? src.refreshMaxSkip : DEFAULTS.refreshMaxSkip;
+    out.updateNotes = UPDATE_NOTES.includes(src.updateNotes) ? src.updateNotes : DEFAULTS.updateNotes;
     const level = src.productBlurLevel;
     const validLevel = Number.isInteger(level) && level >= BLUR_LEVELS.min && level <= BLUR_LEVELS.max;
     out.productBlurLevel = validLevel ? level : DEFAULTS.productBlurLevel;
@@ -105,7 +111,7 @@
     });
   }
 
-  const settings = { COLORS, REFRESH_SECONDS, REFRESH_AUTO, REFRESH_MAX_SKIPS, BLUR_LEVELS, DEFAULTS, normalize, load, save, onChange };
+  const settings = { COLORS, REFRESH_SECONDS, REFRESH_AUTO, REFRESH_MAX_SKIPS, BLUR_LEVELS, UPDATE_NOTES, DEFAULTS, normalize, load, save, onChange };
 
   if (typeof module === 'object' && module.exports) module.exports = settings;
   else root.B64D = Object.assign(root.B64D || {}, { settings });

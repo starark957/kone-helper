@@ -26,8 +26,9 @@
   --b64d-text-color: #eef4ff;
 }
 
-/* 페이지 위에 뜨는 상자(우클릭 메뉴, 원문 말풍선, 품번 미리보기)의 색. 팝업의 색과 같다. */
+/* 페이지 위에 뜨는 상자(우클릭 메뉴, 원문 말풍선, 품번 미리보기, 갱신 안내)의 색. 팝업의 색과 같다. */
 .b64d-menu,
+.b64d-notes,
 .b64d-pop,
 .b64d-preview {
   --b64d-surface: #ffffff;
@@ -37,6 +38,7 @@
 }
 
 :root.dark .b64d-menu,
+:root.dark .b64d-notes,
 :root.dark .b64d-pop,
 :root.dark .b64d-preview {
   --b64d-surface: #22262b;
@@ -964,6 +966,102 @@ a[data-b64d-new-line='below'] {
 
 @media (prefers-reduced-motion: reduce) {
   .b64d-refresh .b64d-ico {
+    animation: none;
+  }
+}
+
+/* ── 갱신 안내(body 끝에 붙는다): 화면 가운데에서 조금 아래에 뜨고, 닫을 때까지 남는다. 메뉴와 말풍선보다는 아래에 깔린다 ── */
+.b64d-notes {
+  position: fixed;
+  right: 0;
+  bottom: 20vh;
+  left: 0;
+  z-index: 2147482500;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: 60vh;
+  margin: 0 auto;
+  padding: 14px 16px;
+  border: 1px solid var(--b64d-surface-line);
+  border-radius: 10px;
+  background: var(--b64d-surface);
+  box-shadow: var(--b64d-surface-shadow);
+  color: var(--b64d-surface-fg);
+  font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  animation: b64d-pop-in 0.2s ease-out;
+}
+
+.b64d-notes .b64d-notes-head {
+  font-weight: 600;
+}
+
+.b64d-notes .b64d-notes-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.b64d-notes .b64d-notes-version {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.b64d-notes .b64d-notes-version:first-child {
+  margin-top: 0;
+}
+
+.b64d-notes .b64d-notes-list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  list-style: disc;
+}
+
+.b64d-notes .b64d-notes-item {
+  margin: 2px 0;
+}
+
+.b64d-notes .b64d-notes-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.b64d-notes .b64d-notes-hint {
+  margin-right: auto;
+  font-size: 12px;
+  color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.b64d-notes .b64d-notes-btn {
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--b64d-surface-line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.b64d-notes .b64d-notes-btn:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.b64d-notes .b64d-notes-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .b64d-notes {
     animation: none;
   }
 }

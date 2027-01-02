@@ -310,6 +310,24 @@ select:disabled {
 }
 
 /* 정보 */
+
+/* 바뀐 점의 글은 버전마다 늘어나 글꼴 파일에 없는 글자가 섞일 수 있으므로 시스템 글꼴로 보인다 */
+#notes :is(h4, ul) {
+  margin: 0;
+  font: 13px/1.6 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+}
+
+#notes h4 {
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+#notes ul {
+  padding-left: 18px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 .links {
   display: grid;
   justify-items: start;

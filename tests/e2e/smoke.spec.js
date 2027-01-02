@@ -202,6 +202,7 @@ test('설정 페이지: 왼쪽 메뉴로 화면을 바꾸고, 주소로 바로 �
     await options.goBack();
     await expect(current).toHaveText('정보');
     await expect(options.locator('#version')).toHaveText(`v${MANIFEST.version}`);
+    await expect(options.locator('#notes h4').first()).toHaveText(MANIFEST.version);
     for (const link of await options.locator('#info a').all()) await expect(link).toHaveAttribute('href', /^(https:\/\/github\.com\/starark957\/kone-helper|\.\.\/ui\/fonts\/OFL\.txt$)/);
 
     // 주소로 열면 그 화면이 맨 위부터 보이고, 모르는 이름이면 설정이 나온다
@@ -232,7 +233,7 @@ test('설정 페이지: 검색하면 맞는 설정과 그 위의 기능만 남�
     const search = options.getByRole('searchbox', { name: '설정 검색' });
     const shown = () => options.locator('#settings .item:visible').evaluateAll((els) => els.map((el) => el.querySelector('.title').textContent));
     const all = await shown();
-    expect(all).toHaveLength(15);
+    expect(all).toHaveLength(16);
     await expect(options.locator('#refresh-desc')).toBeVisible(); // 설정을 다 읽었다
 
     const cases = [

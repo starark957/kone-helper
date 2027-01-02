@@ -1,11 +1,12 @@
 // 서비스 워커: 콘텐츠 스크립트가 물어본 다운로드 링크를 그 사이트에 확인한다.
 // 페이지 쪽 스크립트는 호스트 권한이 있는 사이트(kio.ac 등)의 응답도 읽을 수 없어서 여기서 요청한다.
+// 확장이 갱신된 것을 알아채고, 바뀐 점을 코네 탭 하나에만 넘기는 일도 한다.
 'use strict';
 
-importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js');
+importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js', 'lib/release-notes.js');
 
 (function (root) {
-  const { api, settings, linkCheck } = root.B64D;
+  const { api, settings, linkCheck, releaseNotes } = root.B64D;
 
   /** 결과를 다시 쓰는 시간. 만료된 링크는 되살아나는 일이 드물어 길게 둔다. */
   const KEEP_MS = { alive: 10 * 60_000, dead: 6 * 60 * 60_000, unknown: 60_000 };
@@ -57,7 +58,35 @@ importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js');
     return pending.get(job);
   }
 
-  api.onMessage((message, sender) =>
-    message?.type === 'link-state' ? stateOf(String(message.url), !sender.tab?.incognito) : undefined,
-  );
+  // notesFrom: 아직 알리지 않은 갱신의 이전 버전. 알리고 나면 지운다.
+
+  /** 앞의 갱신을 알리기 전에 또 갱신되면 처음의 버전을 남겨, 그사이에 바뀐 점을 모두 알린다. */
+  async function rememberUpdate(previousVersion) {
+    if (releaseNotes.compare(previousVersion, api.version()) >= 0) return; // 개발 중에 다시 불러왔거나 버전을 내렸다
+    const { notesFrom } = await api.localGet('notesFrom');
+    if (!notesFrom) await api.localSet({ notesFrom: previousVersion });
+  }
+
+  async function takeNotes() {
+    const { notesFrom } = await api.localGet('notesFrom');
+    if (!notesFrom) return [];
+    const { updateNotes } = await settings.load();
+    await api.localRemove('notesFrom');
+    return releaseNotes.toShow(updateNotes, notesFrom, api.version());
+  }
+
+  /** 여러 탭이 함께 물어도 한 탭만 받게 차례로 답한다. */
+  let taking = Promise.resolve();
+  function takeNotesOnce() {
+    const taken = taking.then(takeNotes);
+    taking = taken.catch(() => {});
+    return taken;
+  }
+
+  api.onUpdated(rememberUpdate);
+  api.onMessage((message, sender) => {
+    if (message?.type === 'link-state') return stateOf(String(message.url), !sender.tab?.incognito);
+    if (message?.type === 'take-notes') return takeNotesOnce();
+    return undefined;
+  });
 })(globalThis);

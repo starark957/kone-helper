@@ -37,6 +37,33 @@
       return ext.storage.session.set(values);
     },
 
+    /** 이 브라우저에만 두는 저장소. 동기화하지 않는다. */
+    localGet(key) {
+      return ext.storage.local.get(key);
+    },
+
+    localSet(values) {
+      return ext.storage.local.set(values);
+    },
+
+    localRemove(key) {
+      return ext.storage.local.remove(key);
+    },
+
+    /** 이 브라우저에만 두는 저장소에 key가 저장되면 cb를 부른다. */
+    onLocalSet(key, cb) {
+      ext.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes[key]?.newValue !== undefined) cb();
+      });
+    },
+
+    /** 확장이 갱신되면 cb(이전 버전)를 부른다. 처음 설치했을 때나 브라우저만 갱신됐을 때는 부르지 않는다. */
+    onUpdated(cb) {
+      ext.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
+        if (reason === 'update' && previousVersion) cb(previousVersion);
+      });
+    },
+
     /** 서비스 워커에 묻고 답을 기다린다. */
     sendMessage(message) {
       return ext.runtime.sendMessage(message);

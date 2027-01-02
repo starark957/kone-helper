@@ -26,6 +26,7 @@ const DEFAULTS = {
   refreshIndicator: true,
   wideLayout: false,
   hideSubInfo: false,
+  updateNotes: 'all',
 };
 
 test('빈 값이면 기본값 (1.0.0과 같은 동작)', () => {
@@ -60,6 +61,7 @@ test('저장된 값이 기본값보다 우선', () => {
     refreshIndicator: false,
     wideLayout: true,
     hideSubInfo: true,
+    updateNotes: 'off',
   };
   assert.deepEqual(settings.normalize(saved), saved);
 });
@@ -108,6 +110,12 @@ test('새 글이 없어도 갱신하는 시간은 정해진 값만, 설정 페�
   const options = pageOptions('refresh-max-skip');
   assert.deepEqual(options.map(([value]) => Number(value)), settings.REFRESH_MAX_SKIPS);
   for (const [value, label] of options) assert.equal(Number(value), secondsOf(label));
+});
+
+test('갱신 알림은 정해진 값만, 설정 페이지의 목록과 같다', () => {
+  for (const level of settings.UPDATE_NOTES) assert.equal(settings.normalize({ updateNotes: level }).updateNotes, level);
+  for (const level of [true, false, '', 'none', null]) assert.equal(settings.normalize({ updateNotes: level }).updateNotes, 'all');
+  assert.deepEqual(pageOptions('update-notes').map(([value]) => value), [...settings.UPDATE_NOTES].reverse());
 });
 
 test('흐림 정도는 정해진 범위의 정수만, 설정 페이지의 막대와 같다', () => {
