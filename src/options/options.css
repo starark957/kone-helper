@@ -1,4 +1,10 @@
 /* 설정 페이지. 글꼴과 색, 설정 한 줄의 모양은 ../ui/base.css에 있다 */
+
+/* 스크롤바가 있는 화면과 없는 화면을 오갈 때 내용이 옆으로 움직이지 않게 자리를 늘 비워 둔다 */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   display: grid;
   grid-template-columns: 200px minmax(0, 640px);

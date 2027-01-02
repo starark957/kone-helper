@@ -213,6 +213,18 @@ test('설정 페이지: 왼쪽 메뉴로 화면을 바꾸고, 주소로 바로 �
       expect(await options.evaluate(() => scrollY)).toBe(0);
     }
 
+    // 스크롤바가 있는 화면(설정)과 없는 화면(백업)을 오가도 내용이 옆으로 움직이지 않는다
+    await options.setViewportSize({ width: 1280, height: 800 });
+    const lefts = [];
+    for (const id of ['settings', 'backup']) {
+      await options.locator(`nav a[href="#${id}"]`).click();
+      await expect(options.locator(`#${id}`)).toBeVisible();
+      expect(await options.evaluate(() => document.documentElement.scrollHeight > innerHeight), id).toBe(id === 'settings');
+      lefts.push((await options.locator('main').boundingBox()).x);
+    }
+    expect(lefts[0]).toBe(lefts[1]);
+    await options.locator('nav a[href="#settings"]').click();
+
     for (const [name, width] of [['wide', 1100], ['narrow', 480]]) {
       await options.setViewportSize({ width, height: 900 });
       expect(await options.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true);
@@ -244,6 +256,8 @@ test('설정 페이지: 검색하면 맞는 설정과 그 위의 기능만 남�
       ['화면', ['창 너비에 맞춰 넓게 보기', '오른쪽 서브 소개·규칙 숨기기', '강조 색상']], // 묶음의 제목
       [' BASE64 ', ['자동 디코딩', '짧은 Base64도 풀기 (16자 미만)']],
       ['댓글 수'.normalize('NFD'), ['글 목록 자동 새로고침', '새 글이 없어도 갱신']], // 설명
+      ['업데이트', ['업데이트 알림']],
+      ['갱신', ['글 목록 자동 새로고침', '새 글이 없어도 갱신']], // 확장의 업데이트와 섞이지 않는다
       ['없는 설정', []],
     ];
     for (const [query, expected] of cases) {

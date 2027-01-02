@@ -14,13 +14,22 @@
     return node;
   }
 
+  /** 설정 페이지를 연다. 페이지에서는 직접 열 수 없어 서비스 워커에 맡긴다. */
+  async function openSettings() {
+    try {
+      await api.sendMessage({ type: 'open-options' });
+    } catch {
+      // 안내가 떠 있는 동안 확장이 꺼지거나 또 업데이트되면 페이지를 새로고침할 때까지 열 수 없다
+    }
+  }
+
   /** @param {Array<{ version: string, items: string[] }>} notes 새 버전이 앞에 온다 */
   function show(notes) {
     const box = document.createElement('section');
     box.className = CLASS;
     // 읽던 글을 막지 않게 초점을 가져오지 않는다
     box.setAttribute('role', 'dialog');
-    box.setAttribute('aria-label', 'Kone Helper 갱신 안내');
+    box.setAttribute('aria-label', 'Kone Helper 업데이트 안내');
 
     const body = el('div', 'body');
     for (const { version, items } of notes) {
@@ -37,10 +46,15 @@
     const close = el('button', 'btn', '닫기');
     close.type = 'button';
     close.addEventListener('click', () => box.remove());
+    const settings = el('button', 'link', '설정에서 끌 수 있습니다');
+    settings.type = 'button';
+    settings.addEventListener('click', (e) => {
+      if (e.isTrusted) openSettings(); // 페이지의 스크립트가 대신 눌러 설정 페이지를 열지 못하게 한다
+    });
     const foot = el('div', 'foot');
-    foot.append(el('span', 'hint', '확장 설정에서 끌 수 있습니다'), more, close);
+    foot.append(settings, more, close);
 
-    box.append(el('div', 'head', `Kone Helper가 ${notes[0].version} 버전으로 갱신되었습니다`), body, foot);
+    box.append(el('div', 'head', `Kone Helper가 ${notes[0].version} 버전으로 업데이트되었습니다`), body, foot);
     box.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') box.remove();
     });

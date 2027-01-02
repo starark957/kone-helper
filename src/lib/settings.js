@@ -17,7 +17,7 @@
   /** 미리보기 흐림 정도의 범위. 설정 페이지의 막대(options.html)는 여기에 끔(0)을 더한 것이다. */
   const BLUR_LEVELS = Object.freeze({ min: 1, max: 10 });
 
-  /** 갱신한 뒤 바뀐 점을 알리는 정도: 모든 갱신, 기능이 늘어난 갱신만, 끔. 설정 페이지의 목록(options.html)과 같다. */
+  /** 갱신한 뒤 바뀐 점을 알리는 정도: 모든 업데이트, 기능이 늘어난 것만, 끔. 설정 페이지의 목록(options.html)과 같다. */
   const UPDATE_NOTES = Object.freeze(['all', 'big', 'off']);
 
   const DEFAULTS = Object.freeze({
