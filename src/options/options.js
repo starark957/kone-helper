@@ -76,10 +76,10 @@
   const settingsEmpty = document.getElementById('settings-empty');
   const groups = [...document.querySelectorAll('#settings .group')];
 
-  /** 설정과 그 위의 기능들. 딸린 설정을 묶은 <fieldset> 바로 앞의 .item이 위의 기능이다. */
+  /** 설정과 그 위의 기능들. 들여 쓴 묶음(.sub)과 그 안의 <fieldset>은 바로 앞의 .item에 딸린 것이다. */
   function withParents(item) {
-    const parent = item.closest('fieldset')?.previousElementSibling;
-    return parent?.matches('.item') ? [item, ...withParents(parent)] : [item];
+    const box = item.closest('fieldset');
+    return box?.closest('.sub') ? [item, ...withParents(box.previousElementSibling)] : [item];
   }
 
   /**
@@ -157,6 +157,11 @@
       return li;
     }
 
+    /** 마지막 항목을 지워도 적던 검색어는 지울 수 있게 남긴다. 지우고 나서도 쓰고 있는 칸은 없애지 않는다(초점이 사라진다). */
+    function showSearch() {
+      search.hidden = users.length === 0 && !search.value && document.activeElement !== search;
+    }
+
     function render() {
       const list = users.filter(matches);
       const focused = [...ul.querySelectorAll('button')].indexOf(document.activeElement);
@@ -166,8 +171,7 @@
       empty.textContent = users.length > 0 ? NO_RESULT : emptyText;
       ul.hidden = list.length === 0;
       ul.replaceChildren(...list.map(rowOf));
-      // 마지막 항목을 지워도 적던 검색어는 지울 수 있게 남긴다. 지우고 나서도 쓰고 있는 칸은 없애지 않는다(초점이 사라진다).
-      search.hidden = users.length === 0 && !search.value && document.activeElement !== search;
+      showSearch();
       if (focused < 0) return;
       // 다시 그리면 초점이 사라지므로 돌려준다. 지운 줄이면 그 자리에 온 줄, 남은 줄이 없으면 메뉴로 옮긴다.
       const buttons = [...ul.querySelectorAll('button')];
@@ -183,6 +187,7 @@
     }
 
     search.addEventListener('input', render);
+    search.addEventListener('blur', showSearch);
     store.onChange(setUsers); // 읽는 동안 바뀐 것을 놓치지 않게 먼저 듣기 시작한다
     store.load().then(setUsers);
   }

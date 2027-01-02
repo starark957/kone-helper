@@ -145,6 +145,13 @@ test('확장이 로드되고, 팝업에서 기능을 켜고 끄고 설정 페이
   await expect.poll(stored).toEqual({ refreshSeconds: 30, autoRefresh: false });
   await row('글 목록 자동 새로고침').click();
   await expect.poll(stored).toEqual({ refreshSeconds: 30, autoRefresh: true });
+  // 작품 링크를 켜면 DLsite에 접속하게 되는 때(미리보기를 켜 둔 때)에만 그것을 알린다
+  const notice = row('작품 링크').locator('.desc');
+  await expect(notice).toBeHidden();
+  await popup.evaluate(() => chrome.storage.sync.set({ productPreview: true, productLinks: false }));
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveText('커서를 올리면 DLsite에서 이미지를 받습니다');
+  await expect(row('작품 링크').locator('input')).toHaveAccessibleName(/^작품 링크/);
   // 자동 디코딩을 끄면 딸린 링크 만료 표시만 막힌다
   await row('자동 디코딩').click();
   await expect(popup.locator('input:disabled')).toHaveCount(1);
@@ -229,6 +236,8 @@ test('설정 페이지: 검색하면 맞는 설정과 그 위의 기능만 남�
     const cases = [
       ['흐림', ['작품 링크 (RJ·VJ·BJ)', '미리보기', '흐림']], // 딸린 설정이 맞으면 그 위의 기능까지
       ['작품 링크 (', ['작품 링크 (RJ·VJ·BJ)', '미리보기', '흐림']], // 기능이 맞으면 딸린 설정까지
+      ['강조 색상', ['강조 색상']], // 다른 기능에 딸리지 않은 설정
+      ['서브 소개', ['오른쪽 서브 소개·규칙 숨기기']],
       ['화면', ['창 너비에 맞춰 넓게 보기', '오른쪽 서브 소개·규칙 숨기기', '강조 색상']], // 묶음의 제목
       [' BASE64 ', ['자동 디코딩', '짧은 Base64도 풀기 (16자 미만)']],
       ['댓글 수'.normalize('NFD'), ['글 목록 자동 새로고침', '새 글이 없어도 갱신']], // 설명
@@ -1301,6 +1310,7 @@ test.describe('사용자 차단·메모', () => {
     await options.bringToFront();
     for (const [name, text] of [['memos', '코네에서 닉네임을 우클릭해 메모하세요'], ['blocked', '코네에서 닉네임을 우클릭해 차단하세요']]) {
       await openPanel(name);
+      await expect(options.locator(`#${name} .empty`)).toBeVisible();
       await expect(options.locator(`#${name} .empty`)).toHaveText(text);
       await expect(options.locator(`#${name} ul`)).toBeHidden();
       await expect(options.locator(`#${name} .search`)).toBeHidden(); // 찾을 것이 없으면 칸도 없다
@@ -1318,6 +1328,7 @@ test.describe('사용자 차단·메모', () => {
       await expect(options.locator(`#${name} h2`)).toHaveText(`${name === 'memos' ? '메모' : '차단'} 40`);
       await expect(options.locator(`#${name} .empty`)).toBeHidden();
       await expect(options.locator(`#${name} li`)).toHaveCount(40);
+      expect(await options.locator(`#${name} ul`).evaluate((ul) => ul.scrollHeight - ul.clientHeight)).toBe(0); // 목록 안에서 스크롤하지 않는다
       const last = options.locator(`#${name} li`).last();
       await last.scrollIntoViewIfNeeded();
       await expect(last).toBeInViewport({ ratio: 1 });
@@ -1325,7 +1336,7 @@ test.describe('사용자 차단·메모', () => {
     }
     await options.screenshot({ path: test.info().outputPath('memos.png') });
     await openPanel('blocked'); // 다른 화면은 맨 위부터 보인다
-    expect(await options.evaluate(() => scrollY)).toBe(0);
+    await expect.poll(() => options.evaluate(() => scrollY)).toBe(0);
   });
 
   test('기능을 끄면 딸린 설정은 흐려지지만, 외부에 접속한다는 안내는 흐려지지 않는다', async () => {
@@ -1358,6 +1369,8 @@ test.describe('사용자 차단·메모', () => {
     await search('blocked').fill('FAKE_A');
     await expect(titles('blocked')).toHaveText(['가짜하나']);
     await expect(titles('memos')).toHaveText(['가짜하나', '가짜둘']); // 다른 화면의 목록은 그대로다
+    await search('blocked').fill('가짜셋');
+    await expect(titles('blocked')).toHaveText(['가짜셋']);
 
     await openPanel('memos');
     await search('memos').fill(' good ');
@@ -1378,6 +1391,9 @@ test.describe('사용자 차단·메모', () => {
     await expect(options.locator('#memos .empty')).toHaveText('코네에서 닉네임을 우클릭해 메모하세요');
     await search('memos').fill('');
     await expect(search('memos')).toBeFocused();
+    await openPanel('blocked'); // 칸에서 나가면 찾을 것이 없는 칸은 없앤다
+    await openPanel('memos');
+    await expect(search('memos')).toBeHidden();
   });
 
   test('키보드로 지우면 초점이 다음 줄로 가고, 다 지우면 메뉴로 간다', async () => {
