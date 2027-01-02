@@ -7,9 +7,9 @@ const linkCheck = require('../src/lib/link-check.js');
 const root = path.join(__dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 
-test('Manifest V3, 권한은 storage, 우클릭 메뉴와 링크를 확인할 사이트뿐', () => {
+test('Manifest V3, 권한은 storage와 링크를 확인할 사이트뿐', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ['storage', 'contextMenus']); // contextMenus는 경고가 없는 권한이다
+  assert.deepEqual(manifest.permissions, ['storage']);
   // 이 목록이 늘면 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼진다
   assert.equal(manifest.optional_permissions, undefined);
   assert.equal(manifest.optional_host_permissions, undefined);
@@ -84,7 +84,7 @@ test('팝업, 설정 페이지, 우클릭 메뉴의 이름이 manifest의 이름
   const options = read(manifest.options_ui.page);
   assert.equal(options.match(/<title>(.*?)<\/title>/)[1], `${manifest.name} 설정`);
   assert.equal(options.match(/<h1>(.*?)<\/h1>/)[1], manifest.name);
-  assert.equal(read('src/content/user-menu.js').match(/el\('div', 'head', '(.*?)'\)/)[1], manifest.name);
+  assert.equal(read('src/content/context-menu.js').match(/el\('div', 'head', '(.*?)'\)/)[1], manifest.name);
 });
 
 test('browser-api.js가 콘텐츠 스크립트 중 가장 먼저 로드된다', () => {

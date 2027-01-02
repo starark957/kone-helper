@@ -20,7 +20,7 @@
   - 이때 작품 번호가 전달되고, 보통의 웹 접속처럼 IP 주소와 브라우저 정보도 그 서버에 보입니다. 코네(kone.gg)에서 보낸 요청이라는 것은 전달되지만, 쿠키와 보고 있던 글의 주소는 보내지 않습니다.
   - 개발자의 서버는 거치지 않으며, 확장 프로그램은 받은 이미지를 따로 저장하지 않습니다. 브라우저의 캐시에는 남을 수 있습니다.
   - 설정에서 미리보기 이미지나 작품 링크를 끄면 접속하지 않습니다. 작품 링크를 누르면 보통의 링크처럼 DLsite의 작품 페이지가 열립니다.
-- **이미지 검색:** 코네의 이미지를 우클릭하고 **이미지 검색** 메뉴에서 사이트(Google 렌즈, Bing, Yandex, SauceNAO, ascii2d)를 골랐을 때만, 그 이미지의 주소를 넣은 검색 페이지를 새 탭에서 엽니다. 고르기 전에는 아무것도 보내지 않습니다.
+- **이미지 검색:** 코네의 이미지를 우클릭하면 나오는 메뉴에서 사이트(Google 렌즈, Bing, Yandex, SauceNAO, ascii2d)를 골랐을 때만, 그 이미지의 주소를 넣은 검색 페이지를 새 탭에서 엽니다. 고르기 전에는 아무것도 보내지 않습니다.
   - 고른 사이트에 이미지의 주소가 전달되고, 그 사이트는 이 주소로 이미지를 받아 갑니다. 직접 그 사이트를 열 때처럼 IP 주소와 브라우저 정보, 그 사이트의 쿠키(로그인 정보 포함)도 전달됩니다. 보고 있던 글의 주소는 보내지 않습니다.
   - 코네의 이미지 주소는 10분이 지나면 열리지 않습니다. 페이지를 연 지 오래되었으면 새 주소를 얻으려고 보고 있는 페이지를 코네에 한 번 다시 요청합니다. 직접 새로고침할 때와 같은 정보가 코네에만 전달됩니다.
   - 개발자의 서버는 거치지 않으며, 확장 프로그램은 검색한 이미지를 기록하지 않습니다. 고른 사이트가 받은 이미지를 어떻게 다루는지는 그 사이트의 방침을 따릅니다.
@@ -51,7 +51,7 @@
   - The server receives the product code and, as with any web request, your IP address and browser information. It can tell that the request came from Kone (kone.gg), but cookies and the address of the post you are viewing are not sent.
   - Nothing passes through the developer's servers, and the extension does not store the image. It may remain in the browser's cache.
   - No connection is made while the preview image or product code links are turned off in the settings. Clicking a product code opens the DLsite product page like any ordinary link.
-- **Image search:** Only when you right-click an image on Kone and choose a site (Google Lens, Bing, Yandex, SauceNAO or ascii2d) from the "이미지 검색" (Image search) menu, the extension opens that site's search page with the address of the image in a new tab. Nothing is sent before you choose.
+- **Image search:** Only when you right-click an image on Kone and choose a site (Google Lens, Bing, Yandex, SauceNAO or ascii2d) from the menu that appears, the extension opens that site's search page with the address of the image in a new tab. Nothing is sent before you choose.
   - The site you choose receives the address of the image and uses it to fetch the image. As when you open the site yourself, it also receives your IP address, browser information and its own cookies (including your login there). The address of the post you are viewing is not sent.
   - Image addresses on Kone stop working after 10 minutes. If the page has been open for a while, the extension requests the page you are viewing from Kone once more to get a new address. Only Kone receives this request, with the same information as when you refresh the page yourself.
   - Nothing passes through the developer's servers, and the extension keeps no record of the images you search for. How the chosen site handles the image is governed by its own policy.

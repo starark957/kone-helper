@@ -1,29 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SITES, menuItems, searchUrl, isExpired, findFresh } = require('../src/lib/image-search.js');
+const { SITES, canSearch, searchUrl, isExpired, findFresh } = require('../src/lib/image-search.js');
 
 // 코네 이미지 주소의 모양: 서명에 %2B, %3D가 들어 있다
 const IMAGE = 'https://gimel.mittere.io/0123abcd?v=1700000000-ab%2Bcd%2Fef%3D';
 
-test('메뉴는 코네의 이미지에만 나오고, 사이트마다 항목이 하나씩 있다', () => {
-  const [parent, ...items] = menuItems();
-  assert.equal(parent.title, '이미지 검색');
-  assert.deepEqual(items.map((item) => item.title), ['Google 렌즈', 'Bing', 'Yandex', 'SauceNAO', 'ascii2d']);
-  assert.equal(new Set([parent, ...items].map((item) => item.id)).size, SITES.length + 1);
-  for (const item of items) assert.equal(item.parentId, parent.id);
-  for (const item of [parent, ...items]) {
-    assert.deepEqual(item.contexts, ['image']);
-    assert.deepEqual(item.documentUrlPatterns, ['https://kone.gg/*']);
-    assert.deepEqual(item.targetUrlPatterns, ['https://*/*']);
-  }
-});
-
 test('고른 사이트에 이미지 주소를 서명까지 그대로 넘긴다', () => {
   // 2027-01-02에 쓰던 주소. 사이트가 바꾸면 여기도 함께 고친다
-  const parts = Object.fromEntries(menuItems().slice(1).map((item) => {
-    const url = new URL(searchUrl(item.id, IMAGE));
+  const parts = Object.fromEntries(SITES.map((site) => {
+    const url = new URL(searchUrl(site, IMAGE));
     assert.equal(url.hash, '');
-    return [item.title, [url.origin + url.pathname, Object.fromEntries(url.searchParams)]];
+    return [site.name, [url.origin + url.pathname, Object.fromEntries(url.searchParams)]];
   }));
   assert.deepEqual(parts, {
     'Google 렌즈': ['https://lens.google.com/uploadbyurl', { url: IMAGE }],
@@ -34,12 +21,10 @@ test('고른 사이트에 이미지 주소를 서명까지 그대로 넘긴다',
   });
 });
 
-test('이 메뉴가 아니거나 밖에서 열 수 없는 이미지면 아무 데도 보내지 않는다', () => {
-  const [parent, first] = menuItems();
-  assert.equal(searchUrl(parent.id, IMAGE), null);
-  assert.equal(searchUrl('image-search:없는곳', IMAGE), null);
+test('밖에서 열 수 없는 이미지는 검색하지 않는다', () => {
+  assert.equal(canSearch(IMAGE), true);
   for (const src of [undefined, '', 'data:image/png;base64,AAAA', 'blob:https://kone.gg/1', 'http://example.com/a.png']) {
-    assert.equal(searchUrl(first.id, src), null);
+    assert.equal(canSearch(src), false);
   }
 });
 

@@ -64,38 +64,9 @@
       });
     },
 
-    /** 확장이 설치·갱신되거나 브라우저가 켜지면 cb를 부른다. */
-    onReady(cb) {
-      ext.runtime.onInstalled.addListener(() => cb());
-      ext.runtime.onStartup.addListener(() => cb());
-    },
-
-    /** 우클릭 메뉴를 items로 바꾼다. 우클릭 메뉴가 없는 브라우저(휴대폰)에서는 아무 일도 하지 않는다. */
-    async setMenu(items) {
-      if (!ext.contextMenus) return;
-      await ext.contextMenus.removeAll();
-      for (const item of items) ext.contextMenus.create(item);
-    },
-
-    /** 이 확장의 우클릭 메뉴를 누르면 cb(항목 id, 이미지 주소, 탭)를 부른다. */
-    onMenuClick(cb) {
-      ext.contextMenus?.onClicked.addListener((info, tab) => cb(info.menuItemId, info.srcUrl, tab));
-    },
-
-    /** url을 tab의 바로 오른쪽 새 탭에서 연다. 그사이 tab이 닫혔거나 다른 창으로 갔으면 원래 창의 끝에 연다. */
-    openBeside(url, tab) {
-      const { windowId } = tab;
-      return ext.tabs.create({ url, windowId, index: tab.index + 1, openerTabId: tab.id }).catch(() => ext.tabs.create({ url, windowId }));
-    },
-
     /** 서비스 워커에 묻고 답을 기다린다. */
     sendMessage(message) {
       return ext.runtime.sendMessage(message);
-    },
-
-    /** 탭의 콘텐츠 스크립트에 묻고 답을 기다린다. 답할 스크립트가 없으면 오류가 난다. */
-    askTab(tab, message) {
-      return ext.tabs.sendMessage(tab.id, message);
     },
 
     /** 이 확장의 다른 스크립트가 보낸 메시지를 받는다. cb가 돌려준 Promise의 값으로 답한다(undefined면 답하지 않음). */

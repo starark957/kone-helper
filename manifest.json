@@ -9,7 +9,7 @@
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
-  "permissions": ["storage", "contextMenus"],
+  "permissions": ["storage"],
   "host_permissions": ["https://kio.ac/*", "https://mypikpak.com/*", "https://www.terabox.com/*"],
   "background": {
     "service_worker": "src/background.js"
@@ -43,12 +43,13 @@
         "src/content/users.js",
         "src/content/blocker.js",
         "src/content/memo-view.js",
+        "src/content/context-menu.js",
         "src/content/user-menu.js",
+        "src/content/image-menu.js",
         "src/content/link-status.js",
         "src/content/product-preview.js",
         "src/content/auto-refresh.js",
         "src/content/update-notes.js",
-        "src/content/image-address.js",
         "src/content/content.js"
       ],
       "css": ["src/content/content.css"],

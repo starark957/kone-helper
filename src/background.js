@@ -1,13 +1,12 @@
 // 서비스 워커: 콘텐츠 스크립트가 물어본 다운로드 링크를 그 사이트에 확인한다.
 // 페이지 쪽 스크립트는 호스트 권한이 있는 사이트(kio.ac 등)의 응답도 읽을 수 없어서 여기서 요청한다.
 // 확장이 갱신된 것을 알아채고, 바뀐 점을 코네 탭 하나에만 넘기는 일도 한다.
-// 코네의 이미지를 우클릭했을 때의 이미지 검색 메뉴도 여기서 만든다.
 'use strict';
 
-importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js', 'lib/release-notes.js', 'lib/image-search.js');
+importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js', 'lib/release-notes.js');
 
 (function (root) {
-  const { api, settings, linkCheck, releaseNotes, imageSearch } = root.B64D;
+  const { api, settings, linkCheck, releaseNotes } = root.B64D;
 
   /** 결과를 다시 쓰는 시간. 만료된 링크는 되살아나는 일이 드물어 길게 둔다. */
   const KEEP_MS = { alive: 10 * 60_000, dead: 6 * 60 * 60_000, unknown: 60_000 };
@@ -84,25 +83,6 @@ importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js', 'lib
     return taken;
   }
 
-  /** 설정을 빠르게 껐다 켜도 지우고 만드는 일이 섞이지 않게 차례로 한다. */
-  let menuReady = Promise.resolve();
-  function updateMenu() {
-    menuReady = menuReady.then(async () => {
-      const { imageSearch: on } = await settings.load();
-      await api.setMenu(on ? imageSearch.menuItems() : []);
-    }).catch(() => {});
-  }
-
-  async function searchImage(menuItemId, src, tab) {
-    if (!imageSearch.searchUrl(menuItemId, src)) return;
-    // 새 주소를 받지 못하면 원래 주소로라도 연다
-    const fresh = imageSearch.isExpired(src) ? await api.askTab(tab, { type: 'fresh-image', src }).catch(() => null) : null;
-    await api.openBeside(imageSearch.searchUrl(menuItemId, fresh ?? src), tab);
-  }
-
-  api.onReady(updateMenu);
-  settings.onChange(updateMenu);
-  api.onMenuClick(searchImage);
   api.onUpdated(rememberUpdate);
   api.onMessage((message, sender) => {
     if (message?.type === 'link-state') return stateOf(String(message.url), !sender.tab?.incognito);

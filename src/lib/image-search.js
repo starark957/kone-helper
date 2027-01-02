@@ -1,4 +1,4 @@
-// 이미지 검색: 우클릭 메뉴의 항목과, 이미지 주소를 검색 사이트에 넘기는 주소를 만든다.
+// 이미지 검색: 검색 사이트의 목록과, 이미지 주소를 사이트에 넘기는 주소.
 // 코네의 이미지 주소는 ?v=<만든 시각>-<서명>이 붙어 있고, 만든 지 10분이 지나면 열리지 않는다.
 (function (root) {
   'use strict';
@@ -12,24 +12,14 @@
     { id: 'ascii2d', name: 'ascii2d', prefix: 'https://ascii2d.net/search/url/' },
   ]);
 
-  const PARENT = 'image-search';
-  /** 검색 사이트가 받아 갈 수 있는 이미지 주소. data:나 blob:은 이 브라우저에서만 열린다. */
-  const IMAGES = 'https://*/*';
-
-  /** 우클릭 메뉴의 항목(contextMenus.create의 인자). 위 항목이 아래 항목보다 앞에 온다. */
-  function menuItems() {
-    const where = { contexts: ['image'], documentUrlPatterns: ['https://kone.gg/*'], targetUrlPatterns: [IMAGES] };
-    return [
-      { id: PARENT, title: '이미지 검색', ...where },
-      ...SITES.map((site) => ({ id: `${PARENT}:${site.id}`, parentId: PARENT, title: site.name, ...where })),
-    ];
+  /** 검색 사이트가 받아 갈 수 있는 이미지인지. data:나 blob:은 이 브라우저에서만 열린다. */
+  function canSearch(src) {
+    return /^https:\/\//i.test(src ?? '');
   }
 
-  /** 메뉴에서 고른 사이트의 검색 주소. 이 메뉴가 아니거나 넘길 수 없는 이미지면 null이다. */
-  function searchUrl(menuItemId, src) {
-    const site = SITES.find(({ id }) => menuItemId === `${PARENT}:${id}`);
-    if (!site || !/^https:\/\//i.test(src ?? '')) return null;
-    return site.prefix + encodeURIComponent(src); // 코네 이미지 주소의 서명(?v=)까지 한 덩어리로 넘긴다
+  /** site에서 이미지를 찾는 주소. 코네 이미지 주소의 서명(?v=)까지 한 덩어리로 넘긴다. */
+  function searchUrl(site, src) {
+    return site.prefix + encodeURIComponent(src);
   }
 
   /** 검색 사이트가 이미지를 받아 갈 시간을 남기고 바꾼다. */
@@ -51,7 +41,7 @@
     return best?.url ?? null;
   }
 
-  const imageSearch = { SITES, menuItems, searchUrl, isExpired, findFresh };
+  const imageSearch = { SITES, canSearch, searchUrl, isExpired, findFresh };
 
   if (typeof module === 'object' && module.exports) module.exports = imageSearch;
   else root.B64D = Object.assign(root.B64D || {}, { imageSearch });
