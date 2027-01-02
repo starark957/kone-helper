@@ -1,6 +1,6 @@
 // 서비스 워커: 콘텐츠 스크립트가 물어본 다운로드 링크를 그 사이트에 확인한다.
 // 페이지 쪽 스크립트는 호스트 권한이 있는 사이트(kio.ac 등)의 응답도 읽을 수 없어서 여기서 요청한다.
-// 확장이 갱신된 것을 알아채고, 바뀐 점을 코네 탭 하나에만 넘기는 일도 한다.
+// 확장이 갱신된 것을 알아채고 바뀐 점을 코네 탭 하나에만 넘기는 일과, 그 안내에서 설정 페이지를 여는 일도 한다.
 'use strict';
 
 importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js', 'lib/release-notes.js');
@@ -87,6 +87,7 @@ importScripts('lib/browser-api.js', 'lib/settings.js', 'lib/link-check.js', 'lib
   api.onMessage((message, sender) => {
     if (message?.type === 'link-state') return stateOf(String(message.url), !sender.tab?.incognito);
     if (message?.type === 'take-notes') return takeNotesOnce();
+    if (message?.type === 'open-options') return api.openOptions();
     return undefined;
   });
 })(globalThis);

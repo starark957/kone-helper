@@ -1,4 +1,4 @@
-// 갱신 안내: 확장의 사본을 예전 버전으로 불러온 뒤 manifest의 버전을 올리고 다시 불러와, 브라우저가 진짜로 갱신하게 한다.
+// 업데이트 안내: 확장의 사본을 예전 버전으로 불러온 뒤 manifest의 버전을 올리고 다시 불러와, 브라우저가 진짜로 갱신하게 한다.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -51,7 +51,7 @@ async function open(url = URL_A) {
   await expect(page.locator('html')).toHaveAttribute('data-b64d', 'on');
   return page;
 }
-const card = (page) => page.getByRole('dialog', { name: 'Kone Helper 갱신 안내' });
+const card = (page) => page.getByRole('dialog', { name: 'Kone Helper 업데이트 안내' });
 /** 안내가 늦게 떠도 놓치지 않게 조금 기다려 본다. */
 async function expectNoCard(page) {
   await page.waitForTimeout(500);
@@ -97,7 +97,7 @@ test('처음 설치하면 뜨지 않고, 갱신하면 건너뛴 버전까지 한
 
   const page = await open();
   await expect(card(page)).toBeVisible();
-  await expect(card(page).locator('.b64d-notes-head')).toHaveText(`Kone Helper가 ${NEW.version} 버전으로 갱신되었습니다`);
+  await expect(card(page).locator('.b64d-notes-head')).toHaveText(`Kone Helper가 ${NEW.version} 버전으로 업데이트되었습니다`);
   await expect(card(page).locator('.b64d-notes-version')).toHaveText([NEW.version, MIDDLE.version]);
   await expect(card(page).locator('li')).toHaveText([...NEW.items, ...MIDDLE.items]);
   await expect(card(page).getByRole('link', { name: '자세히' })).toHaveAttribute('href', `https://github.com/starark957/kone-helper/releases/tag/v${NEW.version}`);
@@ -157,6 +157,23 @@ test('여러 탭이 함께 물어도 하나만 받고, 보이지 않는 탭은 �
   await expect(card(hidden)).toHaveCount(0);
 });
 
+test('안내에서 설정 페이지를 열어 끌 수 있고, 안내는 닫을 때까지 남는다', async () => {
+  await update(NEW.version);
+  const page = await open();
+  const link = card(page).getByRole('button', { name: '설정에서 끌 수 있습니다' });
+  const count = context.pages().length;
+  await link.evaluate((button) => button.click()); // 페이지의 스크립트가 누른 것
+  await page.waitForTimeout(500);
+  expect(context.pages()).toHaveLength(count);
+
+  const opened = context.waitForEvent('page');
+  await link.click();
+  const options = await opened;
+  await expect(options).toHaveURL(`chrome-extension://${extensionId}/src/options/options.html`);
+  await expect(options.getByRole('combobox', { name: '업데이트 알림' })).toBeVisible();
+  await expect(card(page)).toBeVisible();
+});
+
 test('페이지가 먼저 열리고 갱신이 나중에 적혀도 뜬다', async () => {
   await update(NEW.version);
   await inExtension(() => chrome.storage.local.clear());
@@ -170,9 +187,9 @@ test('설정에서 알릴 갱신을 고르고, 끄면 뜨지 않으며 나중에
   await update(NEW.version);
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/src/options/options.html`);
-  const level = options.getByRole('combobox', { name: '갱신 알림' });
+  const level = options.getByRole('combobox', { name: '업데이트 알림' });
   await expect(level).toHaveValue('all');
-  await expect(level.locator('option')).toHaveText(['끔', '큰 갱신만', '모든 갱신']);
+  await expect(level.locator('option')).toHaveText(['끔', '큰 업데이트만', '모든 업데이트']);
   await level.selectOption('끔');
   await expect.poll(() => options.evaluate(() => chrome.storage.sync.get(null))).toEqual({ updateNotes: 'off' });
 
@@ -180,7 +197,7 @@ test('설정에서 알릴 갱신을 고르고, 끄면 뜨지 않으며 나중에
   await expectNoCard(page);
   await expect.poll(pending).toBeUndefined();
   await options.bringToFront();
-  await level.selectOption('모든 갱신');
+  await level.selectOption('모든 업데이트');
   await expect.poll(() => options.evaluate(() => chrome.storage.sync.get(null))).toEqual({ updateNotes: 'all' });
   await page.reload();
   await expectNoCard(page);

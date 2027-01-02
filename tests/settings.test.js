@@ -114,7 +114,7 @@ test('새 글이 없어도 갱신하는 시간은 정해진 값만, 설정 페�
   for (const [value, label] of options) assert.equal(Number(value), secondsOf(label));
 });
 
-test('갱신 알림은 정해진 값만, 설정 페이지의 목록과 같다', () => {
+test('업데이트 알림은 정해진 값만, 설정 페이지의 목록과 같다', () => {
   for (const level of settings.UPDATE_NOTES) assert.equal(settings.normalize({ updateNotes: level }).updateNotes, level);
   for (const level of [true, false, '', 'none', null]) assert.equal(settings.normalize({ updateNotes: level }).updateNotes, 'all');
   assert.deepEqual(pageOptions('update-notes').map(([value]) => value), [...settings.UPDATE_NOTES].reverse());
