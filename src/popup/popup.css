@@ -1,55 +1,14 @@
-/*
- * Pretendard JP(SIL OFL 1.1, fonts/OFL.txt)에서 팝업에 쓰는 글자만 남긴 가변 폰트.
- * 수정본이라 OFL에 따라 이름을 "Popup Sans"로 바꿨다. 만드는 법: scripts/subset-font.py
- */
-@font-face {
-  font-family: 'Popup Sans';
-  src: url('fonts/popup-sans.woff2') format('woff2');
-  font-weight: 45 930;
-  font-display: block;
-}
-
-:root {
-  --bg: #ffffff;
-  --fg: #1f2328;
-  --muted: #59636e;
-  --line: #d8dee4;
-  --edge: #8c959f; /* 버튼과 입력 칸의 테두리. 배경과의 명암비가 3을 넘게 한다 */
-  --accent: #2563eb;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17191c;
-    --fg: #e6edf3;
-    --muted: #9198a1;
-    --line: #30363d;
-    --edge: #6e7681;
-    --accent: #4c8dff;
-  }
-}
-
-* {
-  box-sizing: border-box;
-}
-
+/* 팝업. 글꼴과 색, 설정 한 줄의 모양은 ../ui/base.css에 있다 */
 body {
-  display: flex;
-  flex-direction: column;
-  width: 360px;
-  max-height: 600px; /* Chrome 팝업의 최대 높이. 넘치면 팝업이 아니라 목록 안에서 스크롤한다 */
-  margin: 0;
-  padding: 12px 16px 4px;
-  background: var(--bg);
-  color: var(--fg);
-  font: 14px/1.5 'Popup Sans', system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+  width: 320px;
+  padding: 12px 16px 0;
 }
 
 .top {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-bottom: 10px;
 }
 
 .top img {
@@ -69,414 +28,50 @@ h1 {
   font-size: 12px;
 }
 
-/* 탭 */
-.tabs {
-  display: flex;
+.gear {
+  display: grid;
   flex: none;
-  gap: 20px;
-  margin: 6px -16px 0;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.tabs button {
-  margin: 0 0 -1px;
-  padding: 7px 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -5px; /* 아이콘의 오른쪽 끝을 아래와 맞춘다 */
+  padding: 0;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 6px;
   background: none;
   color: var(--muted);
+  cursor: pointer;
+}
+
+.gear:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+main {
+  margin: 0 -16px;
+  padding: 8px 16px;
+  border-block: 1px solid var(--line);
+}
+
+.more {
+  display: flex;
+  justify-content: space-between;
+  width: calc(100% + 32px);
+  margin: 0 -16px;
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
-.tabs button:hover {
-  color: var(--fg);
+.more:hover {
+  background: var(--hover);
 }
 
-.tabs button[aria-selected='true'] {
-  border-bottom-color: var(--accent);
-  color: var(--fg);
-}
-
-main,
-[role='tabpanel'] {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-[role='tabpanel'][hidden] {
-  display: none;
-}
-
-/* 묶음은 상자 없이 가로줄로만 나눈다 */
-.group {
-  margin: 0 -16px;
-  padding: 9px 16px;
-}
-
-.group + .group {
-  border-top: 1px solid var(--line);
-}
-
-/* 기능의 이름(.strong)은 굵은 글자, 딸린 설정(.title)은 얇은 글자, 설명(.desc)은 작은 회색 글자로 구분한다 */
-.group-title {
-  margin: 0 0 2px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.field .group-title {
-  margin: 0;
-}
-
-.text {
-  display: grid;
-  min-width: 0;
-}
-
-.title {
-  font-weight: 500;
-}
-
-.strong {
-  font-weight: 700;
-}
-
-.count {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.desc {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  word-break: keep-all;
-}
-
-/* 켜고 끄는 것은 왼쪽 체크박스 */
-.row {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  gap: 10px;
-  padding: 4px 0;
-  cursor: pointer;
-}
-
-input[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  margin: 2.5px 0 0;
-  accent-color: #2563eb; /* 두 테마 모두 흰 체크 표시가 잘 보이는 파랑 */
-  cursor: inherit;
-}
-
-/* 이름은 왼쪽, 고르는 것은 오른쪽 */
-.field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 34px;
-}
-
-/* 딸린 설정은 위 기능의 이름에 맞춰 들여 쓴다 */
-.options {
-  min-width: 0;
-  border: 0;
-}
-
-.options:not(.group) {
-  margin: 0;
-  padding: 0;
-}
-
-.options.sub {
-  padding-left: 26px;
-}
-
-/* 막힌 설정은 흐리게 한다. 설명은 켜기 전에도 읽어야 하므로(외부 접속 안내) 그대로 둔다. */
-.options:disabled :is(input:not([type='radio']), select, output, .title, .swatch) {
-  opacity: 0.5;
-}
-
-.options:disabled :is(.row, .areas label, .swatch) {
-  cursor: default;
-}
-
-/* 디코딩 범위: 체크박스 네 개를 한 줄에 둔다 */
-.areas {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 0 8px;
-}
-
-.areas label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-}
-
-.areas input {
-  margin: 0;
-}
-
-/* 하나를 고르는 것. 화살표는 두 테마에서 모두 보이는 회색이다 */
-select {
-  flex: none;
-  height: 28px;
-  padding: 0 26px 0 10px;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  appearance: none;
-  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23808891' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;
-  color: inherit;
-  font: 13px/1.5 'Popup Sans', system-ui, sans-serif;
-  cursor: pointer;
-}
-
-select:hover:enabled {
-  border-color: var(--fg);
-}
-
-select:disabled {
-  cursor: default;
-}
-
-/* 흐림: 막대와 숫자 */
-.level {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.level input {
-  width: 150px;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: inherit;
-}
-
-.level output {
-  width: 18px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-/* 강조 색상: 동그란 견본 중 하나를 고른다 */
-.swatches {
-  display: flex;
-  gap: 4px;
-  margin-right: -5px; /* 견본의 오른쪽 끝을 다른 것과 맞춘다 */
-}
-
-.swatch {
-  position: relative;
-  width: 24px;
-  height: 24px;
-  cursor: pointer;
-}
-
-.swatch span {
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: var(--c);
-  pointer-events: none;
-}
-
-.swatch input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: inherit;
-}
-
-.swatch input:checked + span {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg);
-}
-
-/* 키보드로 옮겨 왔을 때의 테두리 */
-:is(.tabs button, .row input, .areas input, .level input, select, .users button, .backup button):focus-visible,
-.swatch:has(:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.tabs button:focus-visible,
-.level input:focus-visible,
-.swatch:has(:focus-visible) {
-  border-radius: 4px;
-}
-
-/* 메모와 차단: 목록이 길면 팝업의 남은 높이를 나눠 갖고 그 안에서 스크롤한다 */
-#users .group {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  min-height: 0;
-}
-
-#users .group > :not(.users) {
-  flex: none;
-}
-
-/*
- * 줄이는 양은 원래 높이에 비례해서, 한쪽이 아주 길면 네댓 명인 쪽이 없어질 만큼 줄어든다.
- * 제목, '차단 표시도 숨기기', 목록 두세 줄이 들어갈 높이는 남긴다.
- */
-#users .group:has(#memos:not([hidden], .is-short)) {
-  min-height: 134px;
-}
-
-#users .group:has(#blocked:not([hidden], .is-short)) {
-  min-height: 164px;
-}
-
-#users:not(.is-empty) #users-hint,
-#users.is-empty :is(#memos-group, #blocked-group .group-title, #blocked-empty) {
-  display: none;
-}
-
-#users-hint {
-  margin: 0 -16px;
-  padding: 12px 16px;
-}
-
-/* 비었거나 두세 명뿐인 목록은 다른 목록이 길어도 줄이지 않는다 */
-#users .group:has(.is-short),
-#users .backup {
-  flex: none;
-}
-
-.users.is-short {
-  max-height: 124px;
-}
-
-/* 사용자 | 메모나 ID | 버튼 */
-.users li {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 5px 16px;
-}
-
-.users-empty {
-  padding: 2px 0;
-}
-
-/*
- * 닉네임과 메모에는 어떤 글자든 올 수 있다. 팝업 글꼴은 팝업 문구의 글자만 들어 있어서 한 이름 안에서도 글꼴이 섞이므로,
- * 사용자가 적은 글은 시스템 글꼴로 통일한다.
- */
-.users {
-  min-height: 0;
-  overflow-y: auto;
-  margin: 0 -16px;
-  padding: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
-  list-style: none;
-}
-
-/* 누구에게 무엇을 적었는지 끝까지 읽을 수 있게 줄을 바꾼다 */
-.users .title,
-.users .desc {
-  overflow-wrap: anywhere;
-  word-break: keep-all;
-}
-
-.users .title {
-  font-size: 13px;
-}
-
-#memos .desc {
-  color: inherit;
-  font-size: 13px;
-}
-
-.users button,
-.backup button {
-  flex: none;
-  padding: 3px 10px;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  background: var(--bg);
-  color: inherit;
-  font: 12.5px/1.5 'Popup Sans', system-ui, sans-serif;
-  cursor: pointer;
-}
-
-/* 줄마다 되풀이되는 버튼은 가리킬 때만 테두리를 보인다. 글자의 오른쪽 끝을 다른 것과 맞춘다. */
-.users button {
-  margin-right: -10px;
-  border-color: transparent;
-  color: var(--muted);
-}
-
-.backup button:hover:enabled,
-.users button:is(:hover, :focus-visible) {
-  border-color: var(--fg);
-  color: var(--fg);
-}
-
-.backup button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.buttons {
-  display: flex;
-  flex: none;
-  gap: 6px;
-}
-
-/* 검색: 닉네임을 적는 칸이라 목록과 같은 시스템 글꼴을 쓴다 */
-.search {
-  flex: none;
-  width: 100%;
-  margin: 10px 0;
-  padding: 6px 10px;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  background: var(--bg);
-  color: inherit;
-  font: 13px/1.5 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
-}
-
-.search::placeholder {
-  color: var(--muted);
-  opacity: 1;
-}
-
-.search:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
-/* 백업 파일을 고르려고 탭으로 열었을 때(popup.js) */
-.is-page body {
-  margin: 0 auto;
-}
-
-.search[hidden],
-.users[hidden],
-.users-empty[hidden] {
-  display: none;
-}
-
-.users .dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 5px;
-  border-radius: 50%;
+.more:focus-visible {
+  outline-offset: -2px;
 }

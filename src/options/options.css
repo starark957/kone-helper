@@ -1,0 +1,356 @@
+/* 설정 페이지. 글꼴과 색, 설정 한 줄의 모양은 ../ui/base.css에 있다 */
+body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 640px);
+  justify-content: center;
+  gap: 48px;
+  padding: 0 24px;
+}
+
+/* 왼쪽 메뉴 */
+.side {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  padding-top: 32px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 20px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+nav {
+  display: grid;
+  gap: 2px;
+}
+
+nav a {
+  padding: 7px 12px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+nav a[aria-current] {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+/* 오른쪽 화면 */
+main {
+  padding: 32px 0 64px;
+}
+
+/* 주소의 #이름으로 열 때 브라우저가 화면을 이 위치로 내리지 않게 한다 */
+.panel {
+  scroll-margin-top: 100vh;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+  margin-bottom: 16px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.count {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+h3 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 묶음은 상자 없이 가로줄로만 나눈다 */
+.group {
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.group p {
+  margin: 0;
+}
+
+.empty,
+.status {
+  margin: 0;
+  color: var(--muted);
+}
+
+.empty:not(:empty) {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* 이름은 왼쪽, 고르는 것은 오른쪽 */
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 38px;
+  padding: 4px 0;
+}
+
+/* 디코딩할 곳 */
+.areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.areas label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.areas input {
+  margin: 0;
+}
+
+/* 하나를 고르는 것. 화살표는 두 테마에서 모두 보이는 회색이다 */
+select {
+  flex: none;
+  height: 30px;
+  padding: 0 26px 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  appearance: none;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23808891' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;
+  color: inherit;
+  font: 13px/1.5 'Popup Sans', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+select:hover:enabled {
+  border-color: var(--fg);
+}
+
+select:disabled {
+  cursor: default;
+}
+
+/* 흐림: 막대와 숫자 */
+.level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.level input {
+  width: 180px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+
+.level output {
+  width: 18px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* 강조 색상: 동그란 견본 중 하나를 고른다 */
+.swatches {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-right: -5px; /* 견본의 오른쪽 끝을 다른 것과 맞춘다 */
+}
+
+.swatch {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+}
+
+.swatch span {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--c);
+  pointer-events: none;
+}
+
+.swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.swatch input:checked + span {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg);
+}
+
+/* 견본의 입력 칸은 투명해서 테두리를 바깥에 그린다 */
+.swatch:has(:focus-visible) {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.button {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: 13px/1.5 'Popup Sans', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.button:hover:enabled {
+  border-color: var(--fg);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 검색: 닉네임도 적는 칸이라 목록과 같은 시스템 글꼴을 쓴다 */
+.search {
+  width: 260px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: 13px/1.5 system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+}
+
+.search::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.search:focus-visible {
+  outline-offset: -1px;
+}
+
+/*
+ * 차단과 메모. 닉네임과 메모에는 어떤 글자든 올 수 있다. 화면의 글꼴은 화면 문구의 글자만 들어 있어서 한 이름 안에서도
+ * 글꼴이 섞이므로, 사용자가 적은 글은 시스템 글꼴로 통일한다.
+ */
+.users {
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+  list-style: none;
+}
+
+/* 사용자 | 메모나 ID | 버튼 */
+.users li {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* 누구에게 무엇을 적었는지 끝까지 읽을 수 있게 줄을 바꾼다 */
+.users :is(.title, .desc) {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.users .desc {
+  font-size: 13px;
+}
+
+#memos .desc {
+  color: inherit;
+}
+
+.users .dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+
+/* 정보 */
+.links {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  list-style: none;
+}
+
+.links a {
+  color: var(--accent);
+}
+
+/* 창이 좁으면 메뉴를 위에 가로로 둔다 */
+@media (max-width: 760px) {
+  body {
+    display: block;
+    padding: 0 16px;
+  }
+
+  .side {
+    z-index: 1;
+    margin: 0 -16px;
+    padding: 12px 16px 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .brand {
+    padding: 0 0 8px;
+  }
+
+  nav {
+    display: flex;
+    margin-left: -12px;
+  }
+
+  main {
+    padding-top: 16px;
+  }
+
+  .users li {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+}

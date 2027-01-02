@@ -1,0 +1,115 @@
+/* 팝업과 설정 페이지가 함께 쓰는 모양: 글꼴, 색, 설정 한 줄 */
+
+/*
+ * Pretendard JP(SIL OFL 1.1, fonts/OFL.txt)에서 팝업과 설정 페이지에 쓰는 글자만 남긴 가변 폰트.
+ * 수정본이라 OFL에 따라 이름을 "Popup Sans"로 바꿨다. 만드는 법: scripts/subset-font.py
+ */
+@font-face {
+  font-family: 'Popup Sans';
+  src: url('fonts/popup-sans.woff2') format('woff2');
+  font-weight: 45 930;
+  font-display: block;
+}
+
+:root {
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --line: #d8dee4;
+  --edge: #8c959f; /* 버튼과 입력 칸의 테두리. 배경과의 명암비가 3을 넘게 한다 */
+  --accent: #2563eb;
+  --hover: #f3f5f7;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17191c;
+    --fg: #e6edf3;
+    --muted: #9198a1;
+    --line: #30363d;
+    --edge: #6e7681;
+    --accent: #4c8dff;
+    --hover: #23272c;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.5 'Popup Sans', system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+}
+
+/* 기능의 이름(.strong)은 굵은 글자, 딸린 설정(.title)은 얇은 글자, 설명(.desc)은 작은 회색 글자로 구분한다 */
+.text {
+  display: grid;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 500;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  word-break: keep-all;
+}
+
+/* 켜고 끄는 것은 왼쪽 체크박스 */
+.row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 2.5px 0 0;
+  accent-color: #2563eb; /* 두 테마 모두 흰 체크 표시가 잘 보이는 파랑 */
+  cursor: inherit;
+}
+
+/* 딸린 설정은 위 기능의 이름에 맞춰 들여 쓴다 */
+.options {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options.sub {
+  padding-left: 26px;
+}
+
+/* 막힌 설정은 흐리게 한다. 설명은 켜기 전에도 읽어야 하므로(외부 접속 안내) 그대로 둔다. */
+.options:disabled :is(input:not([type='radio']), select, output, .title, .swatch) {
+  opacity: 0.5;
+}
+
+.options:disabled :is(.row, .areas label, .swatch) {
+  cursor: default;
+}
+
+/* 키보드로 옮겨 왔을 때의 테두리 */
+:is(a, button, select, input):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

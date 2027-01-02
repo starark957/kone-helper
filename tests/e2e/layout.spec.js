@@ -63,7 +63,7 @@ const html = (hydrated) => `<!doctype html><html lang="ko" class="dark"><head><m
 let ctx;
 /** @type {import('@playwright/test').Page} */
 let page;
-let popupUrl;
+let optionsUrl;
 let hydrated = true;
 
 const width = (id) => page.locator(`#${id}`).evaluate((el) => Math.round(el.getBoundingClientRect().width));
@@ -84,7 +84,7 @@ test.beforeAll(async () => {
     return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
   });
   const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
-  popupUrl = `chrome-extension://${new URL(worker.url()).hostname}/src/popup/popup.html`;
+  optionsUrl = `chrome-extension://${new URL(worker.url()).hostname}/src/options/options.html`;
 });
 
 test.afterAll(async () => {
@@ -201,15 +201,14 @@ test('본문의 오른쪽이 아닌 칸은 숨기지 않는다', async () => {
   await expect(page.locator('#other')).toBeVisible();
 });
 
-test('팝업의 목록·화면 탭에서 켜고 끈다', async () => {
-  const popup = await ctx.newPage();
+test('설정 페이지에서 켜고 끈다', async () => {
+  const options = await ctx.newPage();
   try {
-    await popup.goto(popupUrl);
-    await popup.getByRole('tab', { name: '목록·화면' }).click();
-    const rows = popup.locator('#layout label.row');
+    await options.goto(optionsUrl);
+    const rows = options.locator('#layout label.row');
     await expect(rows.locator('.title')).toHaveText(['창 너비에 맞춰 넓게 보기', '오른쪽 서브 소개·규칙 숨기기']);
     for (const input of await rows.locator('input').all()) await expect(input).not.toBeChecked();
-    await popup.screenshot({ path: test.info().outputPath('popup.png') });
+    await options.screenshot({ path: test.info().outputPath('options.png') });
 
     await rows.nth(0).click();
     await expect.poll(() => width('frame')).toBe(1900 - 256);
@@ -220,6 +219,6 @@ test('팝업의 목록·화면 탭에서 켜고 끈다', async () => {
     await expect.poll(() => width('frame')).toBe(1280);
     await expect(page.locator('#side')).toBeVisible();
   } finally {
-    await popup.close();
+    await options.close();
   }
 });

@@ -1,4 +1,4 @@
-"""팝업용 폰트를 만든다: Pretendard JP 가변 폰트에서 팝업에 쓰는 글자만 남긴다.
+"""팝업과 설정 페이지의 폰트를 만든다: Pretendard JP 가변 폰트에서 그 화면에 쓰는 글자만 남긴다.
 
 원본은 항상 Pretendard JP를 쓴다(한글·영문에 더해 한자·일본어 글자도 들어 있어서,
 문구에 한자가 들어가도 같은 폰트에서 가져온다).
@@ -8,11 +8,11 @@
 
 원본: https://github.com/orioncactus/pretendard v1.3.9의
 packages/pretendard-jp/dist/web/variable/woff2/PretendardJPVariable.woff2
-(라이선스: packages/pretendard-jp/dist/LICENSE.txt → src/popup/fonts/OFL.txt)
+(라이선스: packages/pretendard-jp/dist/LICENSE.txt → src/ui/fonts/OFL.txt)
 
 Pretendard JP는 SIL Open Font License 1.1이고 "Pretendard JP"가 예약 글꼴 이름이다.
 글자를 줄인 것은 수정본이므로 글꼴 이름을 바꿔서 저장한다(OFL 3항).
-팝업 문구를 바꾸면 이 스크립트를 다시 돌려야 새 글자가 들어간다.
+팝업이나 설정 페이지의 문구를 바꾸면 이 스크립트를 다시 돌려야 새 글자가 들어간다.
 """
 import re
 import sys
@@ -22,8 +22,14 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCES = [ROOT / 'src/popup/popup.html', ROOT / 'src/popup/popup.js']
-OUT = ROOT / 'src/popup/fonts/popup-sans.woff2'
+SOURCES = [
+    ROOT / 'src/popup/popup.html',
+    ROOT / 'src/options/options.html',
+    ROOT / 'src/options/options.js',
+    ROOT / 'src/ui/settings-ui.js',
+    ROOT / 'src/lib/backup.js',  # 가져오지 못한 까닭
+]
+OUT = ROOT / 'src/ui/fonts/popup-sans.woff2'
 NEW_FAMILY = 'Popup Sans'  # 예약 이름(Pretendard JP) 대신 쓰는 이름
 NEW_PS = 'PopupSans'
 

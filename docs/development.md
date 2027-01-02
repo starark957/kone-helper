@@ -24,7 +24,7 @@
   - 같은 버전은 스토어에 다시 올릴 수 없으니, 게시 전에 `manifest.json`·`package.json` 버전을 올렸는지 확인합니다.
   - 처음 한 번 하는 Google Cloud·개발자 대시보드 설정은 [store-cd-setup.md](store-cd-setup.md)에 있습니다.
 - **테스트:** Node.js 20 이상에서 `npm test` (`node --test`).
-  - **E2E 스모크:** `npm run test:e2e` (Playwright). 저장소를 확장으로 로드한 헤드 모드 Chromium에서 팝업과 게시물·댓글 디코딩을 확인합니다. 외부 사이트에는 접속하지 않습니다. 브라우저는 `npx playwright install chromium`, 화면이 없는 Linux에서는 `xvfb-run -a npm run test:e2e`.
+  - **E2E 스모크:** `npm run test:e2e` (Playwright). 저장소를 확장으로 로드한 헤드 모드 Chromium에서 팝업, 설정 페이지, 게시물·댓글 디코딩 등을 확인합니다. 외부 사이트에는 접속하지 않습니다. 브라우저는 `npx playwright install chromium`, 화면이 없는 Linux에서는 `xvfb-run -a npm run test:e2e`.
 - **화면 확인:** 저장소 폴더에서 `python -m http.server 5173`을 실행하고 `http://localhost:5173/tests/fixtures/` 아래 페이지를 엽니다. 확장 없이 코네 구조를 본뜬 페이지에서 콘텐츠 스크립트를 돌려 볼 수 있습니다(가짜 chrome API 사용).
   - `kone-post.html`: 게시물
   - `kone-list.html`: 글 목록
@@ -47,7 +47,7 @@
   - 맨 위의 글이 보일 때 목록 위에서 마우스를 움직이고 있으면, 3초 동안 멈출 때까지 미룹니다. 아래로 내려 읽는 중에는 브라우저가 보던 자리를 지키므로 미루지 않습니다.
   - 글 화면 아래의 목록에서는 돌지 않습니다. 라우터가 읽던 글과 댓글까지 다시 받기 때문입니다.
   - E2E(`tests/e2e/auto-refresh.spec.js`)는 확장을 임시 폴더에 복사해 1초의 길이(`SECOND_MS`)만 줄여서 엽니다.
-- **링크 만료 표시:** 사이트별 주소 해석과 판단 규칙은 `src/lib/link-check.js`에 있습니다. `src/content/link-status.js`가 화면에 들어온 카드를 서비스 워커(`src/background.js`)에 묻고, 서비스 워커가 사이트에 요청합니다. 팝업에서 끄면(`linkStatus`) 콘텐츠 스크립트는 묻지 않고, 서비스 워커도 요청하지 않습니다.
+- **링크 만료 표시:** 사이트별 주소 해석과 판단 규칙은 `src/lib/link-check.js`에 있습니다. `src/content/link-status.js`가 화면에 들어온 카드를 서비스 워커(`src/background.js`)에 묻고, 서비스 워커가 사이트에 요청합니다. 설정에서 끄면(`linkStatus`) 콘텐츠 스크립트는 묻지 않고, 서비스 워커도 요청하지 않습니다.
   - 확실한 응답만 유효·만료로 보고, 나머지(차단 화면, 오류, 모르는 형식)는 표시하지 않습니다. 사이트가 응답 형식을 바꾸면 표시가 사라질 뿐 잘못 표시하지 않게 하려는 것입니다.
   - 요청은 링크에서 뽑은 ID로 만든 정해진 주소로만 보냅니다. 페이지에 적힌 주소를 그대로 요청하지 않습니다.
   - kio.ac, PikPak, TeraBox는 응답을 다른 사이트에 열어 두지 않아 호스트 권한이 필요합니다. 기본으로 동작해야 하는 기능이라 필수 권한(`host_permissions`)으로 둡니다. 사이트를 더해 이 목록이 늘면, 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼집니다.
@@ -62,13 +62,17 @@
   - README의 GIF는 `node scripts/store-shots.js --frames <빈 폴더>`로 프레임을 찍고 `python scripts/make-gifs.py <그 폴더>`로 묶어 만듭니다(Pillow 필요). 기능마다 하나씩이고, 뒤에 이름을 적으면(`… --frames <빈 폴더> users`) 그것만 만듭니다. 장면의 순서는 `store-shots.js`의 `GIFS`에 있습니다.
 - **아이콘:** `scripts/icons.html`을 브라우저로 열어 다시 그릴 수 있습니다(결과는 `icons/`).
 - **백업 파일:** 만들고 읽는 규칙은 `src/lib/backup.js`에 있습니다. 예전 버전이 읽을 수 없게 형식을 바꿀 때만 `FORMAT`을 올립니다.
-  - 파일을 고르는 창이 뜨면 팝업이 닫히는 브라우저가 있어서, 가져오기는 팝업과 같은 화면을 탭(`popup.html?page#users`)으로 열어 거기서 합니다. `window.open`으로 연 탭에서는 `chrome.storage`를 쓸 수 없어서(2026-12-28, Playwright Chromium에서 확인) `chrome.tabs.create`로 엽니다.
-- **팝업:** 기능이 늘어도 한눈에 보이도록 다음 규칙으로 설정을 더합니다.
-  - 기능 하나는 한 줄이고, 딸린 설정은 그 기능 아래에 들여 씁니다. 기능을 끄면 딸린 설정은 숨기지 않고 흐리게 막습니다.
+  - 파일을 고르는 창이 뜨면 팝업이 닫히는 브라우저가 있어서, 가져오기는 탭으로 열리는 설정 페이지에 둡니다.
+- **팝업과 설정 페이지:** 팝업(`src/popup/`)에는 기능마다 켜고 끄는 것만 두고, 나머지 설정과 차단·메모 목록, 백업은 설정 페이지(`src/options/`, manifest의 `options_ui`)에 둡니다. 함께 쓰는 모양과 동작은 `src/ui/`에 있습니다.
+  - 켜고 끄는 입력 칸에는 `data-key`(설정 이름)를, 딸린 설정을 묶은 `<fieldset>`에는 `data-needs`(하나라도 켜져 있어야 하는 설정 이름들)를 적습니다. 저장하고 다시 그리고 막는 일은 `src/ui/settings-ui.js`가 합니다.
+  - 기능이 새로 생기면 설정 페이지에는 모든 설정을, 팝업에는 켜고 끄는 한 줄만 더합니다.
+  - 딸린 설정은 그 기능 아래에 들여 씁니다. 기능을 끄면 딸린 설정은 숨기지 않고 흐리게 막습니다.
   - 켜고 끄는 것은 체크박스, 여럿 중 하나를 고르는 것은 드롭다운(`<select>`)으로 만듭니다.
-  - 설명은 외부 사이트에 접속하거나 이름만으로 알 수 없는 동작에만 붙입니다. 외부 접속 안내는 기능이 꺼져 있어도 흐리게 하지 않습니다.
-  - 마지막으로 연 탭은 팝업의 `localStorage`에 둡니다. 주소에 `#users`가 있으면 그 탭이 먼저입니다.
-- **팝업 폰트:** Pretendard JP에서 팝업에 쓰는 글자만 남긴 가변 폰트 `src/popup/fonts/popup-sans.woff2`(약 90KB)입니다.
+  - 설명은 외부 사이트에 접속하거나 이름만으로 알 수 없는 동작에만 붙입니다. 외부 접속 안내는 기능이 꺼져 있어도 흐리게 하지 않고, 팝업에서 그 기능을 켤 수 있으면 팝업에도 적습니다.
+- **설정 페이지의 메뉴와 검색:** 주소의 `#이름`과 id가 같은 화면(`.panel`)을 보입니다. 그래서 뒤로 가기와 `options.html#blocked` 같은 주소가 그대로 동작합니다.
+  - 설정 하나는 `.item`이고, 검색은 그 안의 `.title`과 `.desc`, 묶음의 제목(`h3`)에서 찾습니다.
+  - 딸린 설정은 위 기능의 `.item` 바로 뒤에 오는 들여 쓴 묶음(`<fieldset class="options sub">`)에 넣습니다. 검색 결과에 기능과 딸린 설정을 함께 보이는 데 이 순서를 씁니다.
+- **팝업과 설정 페이지의 폰트:** Pretendard JP에서 두 화면에 쓰는 글자만 남긴 가변 폰트 `src/ui/fonts/popup-sans.woff2`(약 90KB)입니다.
   - 사용자가 적은 글(닉네임, 메모, 검색어)은 이 폰트에 없는 글자가 섞일 수 있어 시스템 글꼴로 보입니다.
   - OFL에 따라 수정본 이름은 "Popup Sans"입니다.
-  - 팝업 문구를 바꾸면 `python scripts/subset-font.py <PretendardJPVariable.woff2>`로 다시 만듭니다(fonttools, brotli 필요).
+  - 두 화면의 문구를 바꾸면 `python scripts/subset-font.py <PretendardJPVariable.woff2>`로 다시 만듭니다(fonttools, brotli 필요).

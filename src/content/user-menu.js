@@ -58,7 +58,7 @@
   function saveErrorText(error) {
     if (!api.isConnected()) return '확장 프로그램이 업데이트되어 저장하지 못했습니다. 페이지를 새로고침하고 다시 해 보세요.';
     if (api.isStorageFull(error)) {
-      return '저장 공간이 가득 차서 저장하지 못했습니다. 확장 팝업에서 쓰지 않는 차단이나 메모를 지우고 다시 해 보세요.';
+      return '저장 공간이 가득 차서 저장하지 못했습니다. 확장 설정에서 쓰지 않는 차단이나 메모를 지우고 다시 해 보세요.';
     }
     return `저장하지 못했습니다. 잠시 뒤에 다시 해 보세요.\n(${error?.message ?? error})`;
   }
@@ -196,7 +196,7 @@
       close();
       trySave(() => blocklist.add(user.id, user.nick));
     });
-    btn.title = '해제는 확장 팝업에서 합니다';
+    btn.title = '해제는 확장 설정에서 합니다';
     box.append(btn);
     // 메모를 적을 때 페이지의 단축키가 눌리지 않게 한다
     for (const type of ['keydown', 'keypress', 'keyup']) box.addEventListener(type, (e) => e.stopPropagation());
