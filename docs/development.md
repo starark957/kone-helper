@@ -69,7 +69,7 @@
   - 브라우저의 메뉴에 항목을 더하는 `contextMenus` 권한은 쓰지 않습니다. 새 탭은 `window.open`으로 열며, 누른 지 5초가 지나면 브라우저가 막으므로 새 주소는 3초까지만 기다립니다.
   - 비슷한 확장 Search by Image는 GPL-3.0이라 MIT인 이 저장소에 코드를 가져오지 않습니다.
 - **화면 너비:** `src/content/layout.js`가 설정에 맞춰 `<html>`에 속성만 붙이고, 모양은 `content.css`의 "화면 너비"에 있습니다. 좁은 화면이 먼저 보였다가 넓어지지 않게 `document_start`에 실행하므로, `browser-api.js`와 `settings.js`도 그때 불러와 다른 콘텐츠 스크립트가 이어서 씁니다.
-- **스토어 자료:** 등록 문구와 개인정보 답변은 `store/listing.md`에 있습니다. 스크린샷과 홍보 타일은 `node scripts/store-shots.js`로 `store/images/`에 다시 만듭니다. 헤드리스 Chrome·Edge를 쓰고, 브라우저를 못 찾으면 `BROWSER` 환경 변수로 경로를 지정합니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 먼저 쓰고, 설치돼 있지 않으면 맑은 고딕을 씁니다.
+- **스토어 자료:** 등록 문구와 개인정보 답변은 `store/listing.md`에 있고, Edge 추가 기능에 낼 때 다른 점과 첫 제출 순서는 `store/listing-edge.md`에 있습니다. 스크린샷과 홍보 타일은 `node scripts/store-shots.js`로 `store/images/`에 다시 만듭니다. 헤드리스 Chrome·Edge를 쓰고, 브라우저를 못 찾으면 `BROWSER` 환경 변수로 경로를 지정합니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 먼저 쓰고, 설치돼 있지 않으면 맑은 고딕을 씁니다.
   - README의 GIF는 `node scripts/store-shots.js --frames <빈 폴더>`로 프레임을 찍고 `python scripts/make-gifs.py <그 폴더>`로 묶어 만듭니다(Pillow 필요). 기능마다 하나씩이고, 뒤에 이름을 적으면(`… --frames <빈 폴더> users`) 그것만 만듭니다. 장면의 순서는 `store-shots.js`의 `GIFS`에 있습니다.
 - **아이콘:** `scripts/icons.html`을 브라우저로 열어 다시 그릴 수 있습니다(결과는 `icons/`).
 - **백업 파일:** 만들고 읽는 규칙은 `src/lib/backup.js`에 있습니다. 예전 버전이 읽을 수 없게 형식을 바꿀 때만 `FORMAT`을 올립니다.
