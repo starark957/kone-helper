@@ -145,8 +145,10 @@ test('확장이 로드되고, 팝업에서 기능을 켜고 끄고 설정 페이
   await expect.poll(stored).toEqual({ refreshSeconds: 30, autoRefresh: false });
   await row('글 목록 자동 새로고침').click();
   await expect.poll(stored).toEqual({ refreshSeconds: 30, autoRefresh: true });
-  // 작품 링크를 켜면 DLsite에 접속하게 되는 때(미리보기를 켜 둔 때)에만 그것을 알린다
+  // 작품 링크를 켜면 DLsite에 접속하게 되는 때(미리보기를 끄지 않은 때)에만 그것을 알린다
   const notice = row('작품 링크').locator('.desc');
+  await expect(notice).toBeVisible();
+  await popup.evaluate(() => chrome.storage.sync.set({ productPreview: false }));
   await expect(notice).toBeHidden();
   await popup.evaluate(() => chrome.storage.sync.set({ productPreview: true, productLinks: false }));
   await expect(notice).toBeVisible();
