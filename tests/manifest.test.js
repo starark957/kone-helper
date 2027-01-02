@@ -84,7 +84,7 @@ test('팝업, 설정 페이지, 우클릭 메뉴의 이름이 manifest의 이름
   const options = read(manifest.options_ui.page);
   assert.equal(options.match(/<title>(.*?)<\/title>/)[1], `${manifest.name} 설정`);
   assert.equal(options.match(/<h1>(.*?)<\/h1>/)[1], manifest.name);
-  assert.equal(read('src/content/user-menu.js').match(/el\('div', 'head', '(.*?)'\)/)[1], manifest.name);
+  assert.equal(read('src/content/context-menu.js').match(/el\('div', 'head', '(.*?)'\)/)[1], manifest.name);
 });
 
 test('browser-api.js가 콘텐츠 스크립트 중 가장 먼저 로드된다', () => {
