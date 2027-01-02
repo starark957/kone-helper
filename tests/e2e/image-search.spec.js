@@ -46,15 +46,15 @@ const menu = () => worker.evaluate(async (ids) => {
 }, IDS);
 
 /** 코네 탭에서 메뉴를 누른 것처럼 한다. */
-const pick = (menuItemId, srcUrl) => worker.evaluate(async (info) => {
+const pick = (menuItemId, srcUrl, changes = {}) => worker.evaluate(async ([info, changed]) => {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  chrome.contextMenus.onClicked.dispatch(info, tab);
-}, { menuItemId, srcUrl });
+  chrome.contextMenus.onClicked.dispatch(info, { ...tab, ...changed });
+}, [{ menuItemId, srcUrl }, changes]);
 
-/** 메뉴에서 사이트를 고르고, 열린 검색 탭을 돌려준다. */
-async function search(menuItemId, srcUrl) {
+/** 메뉴에서 사이트를 고르고, 열린 검색 탭을 돌려준다. changes: 누른 탭의 정보 중 바꿀 것 */
+async function search(menuItemId, srcUrl, changes) {
   const opened = context.waitForEvent('page');
-  await pick(menuItemId, srcUrl);
+  await pick(menuItemId, srcUrl, changes);
   const tab = await opened;
   await tab.waitForURL((url) => url.protocol === 'https:'); // 처음에는 about:blank다
   return tab;
@@ -95,6 +95,14 @@ test('만료된 이미지 주소는 코네에서 새로 받고, 받지 못하면
   await page.bringToFront();
   const notFound = await search('image-search:google', old);
   expect(new URL(notFound.url()).searchParams.get('url')).toBe(old);
+});
+
+test('새 주소를 기다리는 동안 보던 탭이 닫혀도 검색 탭을 연다', async () => {
+  const page = await context.newPage();
+  await page.goto('https://kone.gg/s/test/a');
+  const src = image(11 * 60);
+  const tab = await search('image-search:bing', src, { id: 999_999_999 }); // 없는 탭
+  expect(new URL(tab.url()).searchParams.get('q')).toBe(`imgurl:${src}`);
 });
 
 test('밖에서 열 수 없는 이미지는 검색하지 않는다', async () => {

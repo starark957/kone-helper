@@ -8,7 +8,8 @@
 
   /** 보고 있는 페이지를 코네에서 다시 받아 같은 이미지의 새 주소를 찾는다. 찾지 못하면 null이다. */
   async function refresh(src) {
-    const res = await fetch(root.location.href, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    // 코네가 다른 곳으로 넘기면 따라가지 않는다
+    const res = await fetch(root.location.href, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
     return res.ok ? imageSearch.findFresh(await res.text(), src) : null;
   }
 

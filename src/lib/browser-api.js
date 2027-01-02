@@ -82,9 +82,10 @@
       ext.contextMenus?.onClicked.addListener((info, tab) => cb(info.menuItemId, info.srcUrl, tab));
     },
 
-    /** url을 tab의 바로 오른쪽 새 탭에서 연다. */
+    /** url을 tab의 바로 오른쪽 새 탭에서 연다. 그사이 tab이 닫혔거나 다른 창으로 갔으면 원래 창의 끝에 연다. */
     openBeside(url, tab) {
-      return ext.tabs.create({ url, windowId: tab.windowId, index: tab.index + 1, openerTabId: tab.id });
+      const { windowId } = tab;
+      return ext.tabs.create({ url, windowId, index: tab.index + 1, openerTabId: tab.id }).catch(() => ext.tabs.create({ url, windowId }));
     },
 
     /** 서비스 워커에 묻고 답을 기다린다. */

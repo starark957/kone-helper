@@ -35,16 +35,20 @@
   /** 검색 사이트가 이미지를 받아 갈 시간을 남기고 바꾼다. */
   const KEEP_MS = 9 * 60_000;
 
-  /** 이미지 주소가 만료되었거나 곧 만료되는지. 만든 시각이 없는 주소는 만료되지 않는 것으로 본다. */
+  /** 이미지 주소가 만료되었거나 곧 만료되는지. 코네의 이미지 주소와 모양이 다르면(다른 값이 더 붙은 것도) 만료되지 않는 것으로 본다. */
   function isExpired(src, now = Date.now()) {
-    const made = /[?&]v=(\d{10})-/.exec(src ?? '')?.[1];
+    const made = /^[^?#]+\?v=(\d{10})-[^&#]+$/.exec(src ?? '')?.[1];
     return made !== undefined && now - Number(made) * 1000 > KEEP_MS;
   }
 
-  /** 새로 받은 페이지(html)에서 같은 이미지의 새 주소를 찾는다. 없으면 null이다. */
+  /** 새로 받은 페이지(html)에서 같은 이미지의 새 주소를 찾는다. 글에 예전 주소가 적혀 있을 수 있어 가장 최근 것을 고른다. 없으면 null이다. */
   function findFresh(html, src) {
     const base = src.split('?')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`${base}\\?v=\\d{10}-[\\w%.~+/=-]+`).exec(html)?.[0] ?? null;
+    let best = null;
+    for (const [url, made] of html.matchAll(new RegExp(`${base}\\?v=(\\d{10})-[\\w%.~+/=-]+`, 'g'))) {
+      if (!best || made > best.made) best = { url, made };
+    }
+    return best?.url ?? null;
   }
 
   const imageSearch = { SITES, menuItems, searchUrl, isExpired, findFresh };

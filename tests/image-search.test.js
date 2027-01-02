@@ -19,18 +19,19 @@ test('메뉴는 코네의 이미지에만 나오고, 사이트마다 항목이 �
 });
 
 test('고른 사이트에 이미지 주소를 서명까지 그대로 넘긴다', () => {
-  const urls = Object.fromEntries(menuItems().slice(1).map((item) => [item.title, new URL(searchUrl(item.id, IMAGE))]));
-  assert.equal(urls['Google 렌즈'].origin, 'https://lens.google.com');
-  assert.equal(urls['Google 렌즈'].searchParams.get('url'), IMAGE);
-  assert.equal(urls.Bing.origin, 'https://www.bing.com');
-  assert.equal(urls.Bing.searchParams.get('q'), `imgurl:${IMAGE}`);
-  assert.equal(urls.Yandex.origin, 'https://yandex.com');
-  assert.equal(urls.Yandex.searchParams.get('url'), IMAGE);
-  assert.equal(urls.SauceNAO.origin, 'https://saucenao.com');
-  assert.equal(urls.SauceNAO.searchParams.get('url'), IMAGE);
-  assert.equal(urls.ascii2d.origin, 'https://ascii2d.net');
-  assert.equal(decodeURIComponent(urls.ascii2d.pathname.replace('/search/url/', '')), IMAGE);
-  for (const url of Object.values(urls)) assert.equal(url.hash, '');
+  // 2027-01-02에 쓰던 주소. 사이트가 바꾸면 여기도 함께 고친다
+  const parts = Object.fromEntries(menuItems().slice(1).map((item) => {
+    const url = new URL(searchUrl(item.id, IMAGE));
+    assert.equal(url.hash, '');
+    return [item.title, [url.origin + url.pathname, Object.fromEntries(url.searchParams)]];
+  }));
+  assert.deepEqual(parts, {
+    'Google 렌즈': ['https://lens.google.com/uploadbyurl', { url: IMAGE }],
+    Bing: ['https://www.bing.com/images/search', { view: 'detailv2', iss: 'sbi', form: 'SBIIDP', sbisrc: 'UrlPaste', q: `imgurl:${IMAGE}` }],
+    Yandex: ['https://yandex.com/images/search', { rpt: 'imageview', url: IMAGE }],
+    SauceNAO: ['https://saucenao.com/search.php', { url: IMAGE }],
+    ascii2d: [`https://ascii2d.net/search/url/${encodeURIComponent(IMAGE)}`, {}],
+  });
 });
 
 test('이 메뉴가 아니거나 밖에서 열 수 없는 이미지면 아무 데도 보내지 않는다', () => {
@@ -47,8 +48,8 @@ test('만든 지 9분이 지난 코네 이미지 주소만 새로 받는다', ()
   assert.equal(isExpired(IMAGE, made), false);
   assert.equal(isExpired(IMAGE, made + 9 * 60_000), false);
   assert.equal(isExpired(IMAGE, made + 9 * 60_000 + 1), true);
-  // 만든 시각이 없는 주소(서브와 프로필의 아이콘 등)
-  for (const src of ['https://api.kone.gg/v1/sub/1/icon?v=1700000000000000000', 'https://example.com/a.png', undefined]) {
+  // 만든 시각이 없거나(서브와 프로필의 아이콘) 다른 값이 더 붙은 주소
+  for (const src of [`${IMAGE}&id=2`, 'https://api.kone.gg/v1/sub/1/icon?v=1700000000000000000', 'https://example.com/a.png', undefined]) {
     assert.equal(isExpired(src, made + 9e9), false);
   }
 });
@@ -58,6 +59,7 @@ test('새로 받은 페이지에서 같은 이미지의 새 주소를 찾는다'
   const other = fresh.replace('0123abcd', '0123abcdef');
   assert.equal(findFresh(`<img src="${other}" alt=""><img src="${fresh}" alt="">`, IMAGE), fresh);
   assert.equal(findFresh(`{url:"${fresh}",width:1}`, IMAGE), fresh);
+  assert.equal(findFresh(`<p>${IMAGE}</p><img src="${fresh}"><p>${IMAGE}</p>`, IMAGE), fresh); // 글에 적힌 예전 주소
   assert.equal(findFresh(`<img src="${other}">`, IMAGE), null);
   assert.equal(findFresh(fresh.replace('gimel.', 'gimelx'), IMAGE), null); // 주소의 점은 아무 글자나 뜻하지 않는다
   assert.equal(findFresh('', IMAGE), null);
