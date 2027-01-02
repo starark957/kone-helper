@@ -182,6 +182,21 @@
           </span>
         </label>
       </section>
+
+      <section class="group" aria-labelledby="group-update">
+        <h3 id="group-update">갱신</h3>
+        <div class="field item">
+          <div class="text">
+            <label class="title strong" for="update-notes">갱신 알림</label>
+            <span class="desc" id="update-notes-desc">확장이 갱신되면 코네에서 바뀐 점을 한 번 보여 줍니다</span>
+          </div>
+          <select id="update-notes" aria-describedby="update-notes-desc">
+            <option value="off">끔</option>
+            <option value="big">큰 갱신만</option>
+            <option value="all">모든 갱신</option>
+          </select>
+        </div>
+      </section>
     </section>
 
     <section class="panel" id="blocked" aria-labelledby="blocked-title" hidden>
@@ -230,8 +245,12 @@
         <p>Kone Helper <span id="version"></span></p>
         <p class="desc">코네(kone.gg)와 관계없는 비공식 도구입니다</p>
       </div>
+      <!-- 내용은 src/lib/release-notes.js에서 온다 -->
+      <section class="group" id="notes" aria-labelledby="notes-title">
+        <h3 id="notes-title">바뀐 점</h3>
+      </section>
       <ul class="group links">
-        <li><a href="https://github.com/starark957/kone-helper/releases" target="_blank" rel="noreferrer">버전마다 바뀐 점</a></li>
+        <li><a href="https://github.com/starark957/kone-helper/releases" target="_blank" rel="noreferrer">모든 버전의 자세한 변경 사항</a></li>
         <li><a href="https://github.com/starark957/kone-helper/issues" target="_blank" rel="noreferrer">버그 신고와 기능 제안</a></li>
         <li><a href="https://github.com/starark957/kone-helper/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">개인정보처리방침</a></li>
         <li><a href="https://github.com/starark957/kone-helper" target="_blank" rel="noreferrer">소스 코드 (MIT)</a></li>
@@ -246,6 +265,7 @@
   <script src="../lib/blocklist.js"></script>
   <script src="../lib/memos.js"></script>
   <script src="../lib/backup.js"></script>
+  <script src="../lib/release-notes.js"></script>
   <script src="../ui/settings-ui.js"></script>
   <script src="options.js"></script>
 </body>

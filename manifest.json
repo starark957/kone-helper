@@ -46,6 +46,7 @@
         "src/content/link-status.js",
         "src/content/product-preview.js",
         "src/content/auto-refresh.js",
+        "src/content/update-notes.js",
         "src/content/content.js"
       ],
       "css": ["src/content/content.css"],

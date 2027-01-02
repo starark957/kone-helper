@@ -28,6 +28,7 @@
           for (const l of storageListeners) l(changes, 'sync');
         },
       },
+      local: { get: async () => ({}) }, // 알릴 갱신이 없다
       onChanged: {
         addListener: (l) => storageListeners.add(l),
         removeListener: (l) => storageListeners.delete(l),

@@ -1,8 +1,8 @@
-// 설정 페이지: 모든 설정과 그 검색, 차단·메모 목록, 백업.
+// 설정 페이지: 모든 설정과 그 검색, 차단·메모 목록, 백업, 바뀐 점.
 (function (root) {
   'use strict';
 
-  const { api, blocklist, memos, backup, ui } = root.B64D;
+  const { api, blocklist, memos, backup, releaseNotes, ui } = root.B64D;
 
   /** 대소문자와 한글의 저장 방식(자모 분리)이 달라도 찾게 한다. */
   const fold = (text) => text.normalize('NFC').toLowerCase();
@@ -33,6 +33,7 @@
   const refreshSeconds = document.getElementById('refresh-seconds');
   const refreshDesc = document.getElementById('refresh-desc');
   const maxSkip = document.getElementById('refresh-max-skip');
+  const updateNotes = document.getElementById('update-notes');
   const colors = [...document.querySelectorAll('input[name="color"]')];
 
   /** 흐림 막대의 맨 왼쪽(0)은 끔이다. 화면 낭독기도 숫자 대신 그렇게 읽게 한다. */
@@ -52,6 +53,7 @@
     if (refreshDesc.hidden) refreshSeconds.removeAttribute('aria-describedby'); // 숨긴 설명도 화면 낭독기는 읽는다
     else refreshSeconds.setAttribute('aria-describedby', refreshDesc.id);
     maxSkip.value = String(s.refreshMaxSkip);
+    updateNotes.value = s.updateNotes;
   }
 
   function installSettings() {
@@ -68,6 +70,7 @@
     onPick(preview, (size) => (size === 'off' ? { productPreview: false } : { productPreview: true, productFullSize: size === 'full' }));
     onPick(refreshSeconds, (value) => (value === '0' ? { autoRefresh: false } : { autoRefresh: true, refreshSeconds: value === 'auto' ? value : Number(value) }));
     onPick(maxSkip, (seconds) => ({ refreshMaxSkip: Number(seconds) }));
+    onPick(updateNotes, (level) => ({ updateNotes: level }));
   }
 
   // 설정 검색
@@ -241,9 +244,27 @@
     });
   }
 
+  // 정보
+
+  function renderNotes() {
+    const box = document.getElementById('notes');
+    for (const { version, items } of releaseNotes.NOTES) {
+      const title = document.createElement('h4');
+      title.textContent = version;
+      const list = document.createElement('ul');
+      for (const text of items) {
+        const li = document.createElement('li');
+        li.textContent = text;
+        list.append(li);
+      }
+      box.append(title, list);
+    }
+  }
+
   root.addEventListener('hashchange', showPanel);
   showPanel();
   ui.showVersion();
+  renderNotes();
   installSettings();
   settingsSearch.addEventListener('input', filterSettings);
   for (const list of LISTS) installList(list);

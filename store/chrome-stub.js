@@ -25,6 +25,7 @@
           for (const l of listeners) l(changes, 'sync');
         },
       },
+      local: { get: async () => ({}) }, // 알릴 갱신이 없다
       onChanged: { addListener: (l) => listeners.add(l), removeListener: (l) => listeners.delete(l) },
     },
     runtime: {
