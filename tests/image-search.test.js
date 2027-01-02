@@ -47,5 +47,6 @@ test('새로 받은 페이지에서 같은 이미지의 새 주소를 찾는다'
   assert.equal(findFresh(`<p>${IMAGE}</p><img src="${fresh}"><p>${IMAGE}</p>`, IMAGE), fresh); // 글에 적힌 예전 주소
   assert.equal(findFresh(`<img src="${other}">`, IMAGE), null);
   assert.equal(findFresh(fresh.replace('gimel.', 'gimelx'), IMAGE), null); // 주소의 점은 아무 글자나 뜻하지 않는다
+  assert.equal(findFresh(`<p>${IMAGE.replace('1700000000', '1699999999')} ${IMAGE}</p>`, IMAGE), null); // 더 예전 주소로 바꾸지 않는다
   assert.equal(findFresh('', IMAGE), null);
 });

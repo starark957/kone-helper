@@ -5,8 +5,10 @@
   const { replacer } = root.B64D;
 
   const CLASS = 'b64d-menu';
-  /** 메뉴에서 페이지로 퍼지지 않게 하는 이벤트. 메모를 적을 때의 단축키나, 메뉴를 누를 때 이미지를 크게 본 창이 닫히는 것을 막는다. */
-  const PRIVATE_EVENTS = ['keydown', 'keypress', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend', 'wheel'];
+  /** 메뉴에서 페이지로 퍼지지 않게 하는 이벤트. 메모를 적을 때 페이지의 단축키가 눌리지 않게 한다. */
+  const KEY_EVENTS = ['keydown', 'keypress', 'keyup'];
+  /** 이미지를 크게 본 창 안에서는 누르는 것도 막는다. 창이 닫히거나 이미지가 넘어갈 수 있다. */
+  const POINTER_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend', 'wheel'];
 
   /**
    * 메뉴가 나오는 것들. 앞에 등록한 것이 먼저다.
@@ -65,11 +67,12 @@
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', source.label);
     box.append(el('div', 'head', 'Kone Helper'));
-    for (const type of PRIVATE_EVENTS) box.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+    // 이미지를 크게 본 창(모달 <dialog>)은 늘 페이지의 맨 위에 있고 바깥을 누를 수 없게 하므로, 메뉴를 그 안에 넣는다
+    const dialog = target.closest('dialog');
+    for (const type of dialog ? [...KEY_EVENTS, ...POINTER_EVENTS] : KEY_EVENTS) box.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
     menu = { box, source, subject, editing: false };
     source.fill(menu, x, y);
-    // 이미지를 크게 본 창(모달 <dialog>)은 늘 페이지의 맨 위에 있고 바깥을 누를 수 없게 하므로, 메뉴를 그 안에 넣는다
-    (target.closest('dialog') ?? document.body).append(box);
+    (dialog ?? document.body).append(box);
     place(box, x, y);
     box.querySelector('button').focus({ preventScroll: true });
   }

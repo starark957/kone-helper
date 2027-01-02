@@ -18,6 +18,7 @@
     // 코네의 다른 화면으로 가는 링크(프로필 사진, 갤러리 보기의 글)에서는 브라우저의 링크 메뉴를 바로 쓰게 둔다
     if (target.closest('a[href]')?.origin === root.location.origin) return null;
     if (target.offsetWidth < MIN_SIZE || target.offsetHeight < MIN_SIZE) return null;
+    if (!target.naturalWidth) return null; // 불러오지 못한 이미지는 주소가 이미지의 것이 아닐 수 있다
     const src = target.currentSrc || target.src;
     return imageSearch.canSearch(src) ? { img: target, src } : null;
   }
@@ -42,7 +43,11 @@
 
   function fill({ box, subject }) {
     box.append(el('div', 'name', '이미지 검색'));
-    for (const site of imageSearch.SITES) box.append(item(site.id, null, site.name, '', () => search(site, subject.src)));
+    for (const site of imageSearch.SITES) {
+      box.append(item(site.id, null, site.name, '', (e) => {
+        if (e.isTrusted) search(site, subject.src); // 페이지의 스크립트가 대신 누른 것은 사용자가 고른 것이 아니다
+      }));
+    }
   }
 
   function setOptions(s) {
@@ -52,8 +57,8 @@
   contextMenu.add({
     label: '이미지 메뉴',
     at,
-    // 메뉴가 열린 동안 페이지가 요소를 새로 만들 수 있어 주소도 비교한다
-    isSame: (a, b) => a.img === b.img || (!a.img.isConnected && a.src === b.src),
+    // 메뉴가 열린 동안 페이지가 요소를 새로 만들거나 다른 이미지로 다시 쓸 수 있어 주소도 비교한다
+    isSame: (a, b) => a.src === b.src && (a.img === b.img || !a.img.isConnected),
     fill,
   });
 

@@ -99,6 +99,17 @@ test('첫 번째 우클릭은 확장의 메뉴, 이어서 한 번 더 누르면 
   expect(await native(page)).toEqual([]);
   await page.keyboard.press('Escape');
 
+  // 메뉴가 열린 동안 같은 요소가 다른 이미지로 바뀌면 그 이미지의 첫 번째 우클릭이다
+  await rightClick(page, 'b');
+  await page.locator('#b').evaluate(async (el) => {
+    el.src = 'https://images.test/changed';
+    await el.decode();
+  });
+  await rightClick(page, 'b', { position: { x: 2, y: 2 } });
+  await expect(menu).toBeVisible();
+  expect(await native(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+
   // Shift를 누르면 처음부터 브라우저 메뉴
   await rightClick(page, 'a', { modifiers: ['Shift'] });
   await expect(menu).toHaveCount(0);
@@ -131,6 +142,13 @@ test('만료된 이미지 주소는 코네에서 새로 받고, 받지 못하면
   const fresh = image(0, 'new%2Bsign%3D');
   const page = await openPost(img('a', old));
   body = `<button>${img('a', fresh)}</button>`;
+  // 사이트를 고르기 전에는 아무 데도 묻지 않는다. 페이지의 스크립트가 누른 것도 고른 것이 아니다
+  const before = koneRequests;
+  await rightClick(page, 'a');
+  await menuOf(page).getByRole('button').first().evaluate((el) => el.click());
+  await page.waitForTimeout(300);
+  expect([koneRequests, visits]).toEqual([before, []]);
+  await page.keyboard.press('Escape');
   const found = await search(page, 'a', 'Google 렌즈');
   expect(new URL(found.url()).searchParams.get('url')).toBe(fresh);
 
@@ -169,11 +187,11 @@ test('이미지를 크게 본 창(모달)에서도 메뉴를 쓸 수 있고, 메
   await expect(viewer).toBeHidden();
 });
 
-test('아이콘, 코네의 다른 화면으로 가는 링크, 밖에서 열 수 없는 이미지는 가로채지 않는다', async () => {
+test('아이콘, 코네의 다른 화면으로 가는 링크, 불러오지 못했거나 밖에서 열 수 없는 이미지는 가로채지 않는다', async () => {
   const data = `data:image/png;base64,${PNG.toString('base64')}`;
-  const page = await openPost(`${img('icon', 'https://images.test/icon', 20)}<a href="/s/test/b">${img('thumbnail', image())}</a>${img('data', data)}
+  const page = await openPost(`${img('icon', 'https://images.test/icon', 20)}<a href="/s/test/b">${img('thumbnail', image())}</a>${img('data', data)}${img('broken', '#')}
     <p id="text">본문</p><a href="https://example.com/">${img('linked', 'https://images.test/linked')}</a>`);
-  for (const id of ['icon', 'thumbnail', 'data', 'text']) {
+  for (const id of ['icon', 'thumbnail', 'data', 'broken', 'text']) {
     await rightClick(page, id);
     expect(await native(page)).toEqual([id]);
   }
