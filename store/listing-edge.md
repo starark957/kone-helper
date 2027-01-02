@@ -5,12 +5,15 @@
 
 ## 1. 첫 제출 순서
 
-첫 제출은 손으로 합니다. 이 제출을 마쳐야 자동 제출에 필요한 제품 ID가 생깁니다.
+첫 제출은 손으로 합니다. 업데이트 API는 이미 있는 확장만 갱신할 수 있습니다.
+
+문구가 이미지 검색과 설정 페이지까지 설명하므로 1.6.1은 올리지 않고, 그다음에 게시한 버전부터 올립니다.
 
 1. Partner Center에서 Microsoft Edge 확장 개발자로 등록합니다.
-2. Chrome 웹 스토어에 게시된 버전의 zip을 받습니다. 그 버전을 `main`에 반영했을 때 돈 Actions `release` 실행의 artifact `kone-base64-decoder-<버전>`입니다(90일 보관). artifact를 내려받으면 zip 안에 zip이 들어 있으니 한 번 풀어 안쪽의 zip을 올립니다.
-3. 새 확장을 만들어 zip을 올리고, 아래 2~6을 차례로 채웁니다.
-4. 게시(Publish)를 누르면 심사가 시작됩니다. 영업일 기준 최대 7일이 걸립니다.
+2. Chrome 웹 스토어에 올라간 zip을 받습니다. 그 버전의 Release를 게시했을 때 돈 Actions `store` 실행의 artifact `store-zip`입니다(90일 보관). 내려받은 파일을 한 번 풀어 안에 든 `kone-base64-decoder-<버전>.zip`을 올립니다.
+3. 새 확장을 만들어 zip을 올리고, 아래 2~5를 차례로 채웁니다.
+4. 스토어 등록정보에서 모든 언어의 상태가 완료(Complete)인지 보고 게시(Publish)를 누릅니다. 심사 참고 사항을 적는 화면이 열립니다.
+5. 아래 6을 붙여 넣고 게시를 한 번 더 누르면 심사가 시작됩니다. 영업일 기준 최대 7일이 걸립니다.
 
 ## 2. 공개 범위 (Availability)
 
@@ -33,7 +36,7 @@
 
 ## 5. 스토어 등록정보 (Store listings)
 
-manifest에 `default_locale`이 없어 언어가 자동으로 잡히지 않을 수 있습니다. 목록에 한국어가 없으면 언어 추가에서 고릅니다.
+manifest에 `default_locale`이 없어 언어가 자동으로 잡히지 않을 수 있습니다. 목록에 한국어가 없으면 언어 추가에서 고르고, 다른 언어가 들어 있으면 지웁니다. 지울 수 없으면 그 언어의 설명과 로고도 채워야 게시할 수 있습니다.
 
 - **이름, 짧은 설명:** manifest에서 자동으로 들어갑니다.
 - **설명(250~10,000자):** listing.md의 설명을 복사합니다. Edge는 등록 문구에 다른 브라우저 이름을 적지 못하게 하므로([정책](https://learn.microsoft.com/en-us/legal/microsoft-edge/extensions/developer-policies) 1.1.2), 문구를 고칠 때 Chrome 같은 이름을 넣지 않습니다.
@@ -49,9 +52,9 @@ manifest에 `default_locale`이 없어 언어가 자동으로 잡히지 않을 �
 No login or test account is needed. The extension runs only on kone.gg, a Korean community site. The interface is in Korean.
 
 How to test
-1. Open a post in https://kone.gg/s/test-lab. Base64 text is decoded in place, and decoded file links show whether the file still exists. The host permissions for kio.ac, mypikpak.com and www.terabox.com are used only for this check.
-2. Open https://kone.gg/s/all and keep it open. New posts appear above a red line.
-3. Right-click a nickname to block the user or add a note. Right-click an image to search for it on a site you choose. Right-click the same place again for the browser's own menu.
+1. Open https://kone.gg/s/test-lab/cfps2sHqm2NjH09IckYQib. Base64 text is decoded in place, and the decoded pixeldrain.com link is shown as expired (만료됨). A link whose state cannot be confirmed gets no label. The host permissions for kio.ac, mypikpak.com and www.terabox.com are used only for this check.
+2. Open https://kone.gg/s/all and keep the tab in front without moving the mouse over the list. When new posts are written, they appear above a red line, usually within a few minutes.
+3. Right-click a nickname to block the user or add a note. Right-click a picture in the body of a post (not an icon, a profile picture or a thumbnail) to search for it on a site you choose. Right-click the same place again for the browser's own menu.
 4. Click the toolbar icon to turn features on or off. The gear opens all settings.
 
 Mature content
@@ -66,5 +69,5 @@ The extension is marked Mature. Product codes that users write in posts (such as
 ## 8. 통과한 뒤
 
 - [ ] README에 Edge 설치 주소를 넣고, Chrome 웹 스토어에서 받아 Edge에서 쓰던 사람을 위한 안내를 적습니다. 스토어마다 확장 ID가 달라 저장한 것이 이어지지 않습니다. 메모와 차단은 **백업**으로 옮기고, 설정은 다시 고릅니다. 둘 다 켜 두면 같은 기능이 두 번 동작하므로 예전 것은 지웁니다.
-- [ ] 다음 버전부터 `store.yml`에서 [업데이트 API](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)로 자동 제출할지 정합니다. 제품 ID와 API 키가 필요하고, 키는 만료되므로 그때마다 바꿔야 합니다.
+- [ ] 다음 버전부터 `store.yml`에서 [업데이트 API](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/api/using-addons-api)로 자동 제출할지 정합니다. 제품 ID, 클라이언트 ID, API 키가 필요하고, 키는 만료되므로 그때마다 바꿔야 합니다.
 - [ ] 자동 제출을 붙이기 전에는 새 버전을 낼 때마다 Partner Center에도 zip을 직접 올립니다.
