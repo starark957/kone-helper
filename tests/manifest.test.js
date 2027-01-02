@@ -7,9 +7,9 @@ const linkCheck = require('../src/lib/link-check.js');
 const root = path.join(__dirname, '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 
-test('Manifest V3, 권한은 storage와 링크를 확인할 사이트뿐', () => {
+test('Manifest V3, 권한은 storage, 우클릭 메뉴와 링크를 확인할 사이트뿐', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ['storage']);
+  assert.deepEqual(manifest.permissions, ['storage', 'contextMenus']); // contextMenus는 경고가 없는 권한이다
   // 이 목록이 늘면 갱신할 때 기존 사용자의 확장이 새 권한을 수락할 때까지 꺼진다
   assert.equal(manifest.optional_permissions, undefined);
   assert.equal(manifest.optional_host_permissions, undefined);

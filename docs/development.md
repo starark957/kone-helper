@@ -58,6 +58,13 @@
   - 매장(`home`, `maniax`, `girls`, `books` 등)은 품번만으로 알 수 없어 `home` 주소로 보내면 DLsite가 맞는 매장으로 옮겨 줍니다(2026-12-30 확인). AI 작품 매장(`aix`)의 작품 하나는 한국에서 DLsite 첫 화면으로 옮겨졌습니다.
   - 미리보기 이미지(`src/content/product-preview.js`)의 주소도 품번만으로 만듭니다(2026-12-30에 RJ·VJ·BJ 작품 15개로 확인). DLsite가 주소 규칙을 바꾸면 미리보기만 뜨지 않습니다. 이미지는 `<img>`로 불러서 호스트 권한이 필요 없습니다.
   - 작품의 연령 등급은 DLsite에 따로 물어야 알 수 있고 호스트 권한이 필요해서, 성인 작품을 가려내지 않습니다.
+- **이미지 검색:** 서비스 워커가 코네의 이미지에만 나오는 우클릭 메뉴(`contextMenus`)를 만들고, 고른 사이트의 검색 페이지를 새 탭에서 엽니다. 사이트 목록과 주소는 `src/lib/image-search.js`에 있습니다.
+  - 이미지를 올리지 않고 주소만 넘기므로 호스트 권한이 필요 없습니다. 코네의 이미지 서버(`gimel.mittere.io`)는 쿠키나 Referer 없이도 이미지를 주지만, 주소의 서명(`?v=시각-값`)이 없거나 다르면 403으로 답합니다.
+  - 서명은 만든 지 10분이 지나면 만료됩니다(2027-01-02에 514초에는 열리고 635초에는 403인 것을 확인). 9분이 지난 주소면 콘텐츠 스크립트(`src/content/image-address.js`)가 보고 있는 페이지를 다시 받아 같은 이미지의 새 주소를 찾습니다. 찾지 못하면 원래 주소로 엽니다.
+  - 공개 글의 이미지 주소로 확인한 결과(2027-01-02)입니다. Bing, Yandex, ascii2d는 이미지를 받아 결과를 보였습니다. Google 렌즈는 이미지를 받았지만 로봇 검사가 떠서 결과는 보지 못했고, SauceNAO는 봇 차단에 막혀 확인하지 못했습니다.
+  - iqdb는 이미지 형식을 알아보지 못해 넣지 않았습니다.
+  - 메뉴는 브라우저가 기억하지만, 설치·갱신하거나 브라우저를 켤 때와 설정이 바뀔 때마다 지우고 다시 만듭니다. 휴대폰 브라우저처럼 `contextMenus`가 없으면 만들지 않습니다.
+  - 비슷한 확장 Search by Image는 GPL-3.0이라 MIT인 이 저장소에 코드를 가져오지 않습니다.
 - **화면 너비:** `src/content/layout.js`가 설정에 맞춰 `<html>`에 속성만 붙이고, 모양은 `content.css`의 "화면 너비"에 있습니다. 좁은 화면이 먼저 보였다가 넓어지지 않게 `document_start`에 실행하므로, `browser-api.js`와 `settings.js`도 그때 불러와 다른 콘텐츠 스크립트가 이어서 씁니다.
 - **스토어 자료:** 등록 문구와 개인정보 답변은 `store/listing.md`에 있습니다. 스크린샷과 홍보 타일은 `node scripts/store-shots.js`로 `store/images/`에 다시 만듭니다. 헤드리스 Chrome·Edge를 쓰고, 브라우저를 못 찾으면 `BROWSER` 환경 변수로 경로를 지정합니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)를 먼저 쓰고, 설치돼 있지 않으면 맑은 고딕을 씁니다.
   - README의 GIF는 `node scripts/store-shots.js --frames <빈 폴더>`로 프레임을 찍고 `python scripts/make-gifs.py <그 폴더>`로 묶어 만듭니다(Pillow 필요). 기능마다 하나씩이고, 뒤에 이름을 적으면(`… --frames <빈 폴더> users`) 그것만 만듭니다. 장면의 순서는 `store-shots.js`의 `GIFS`에 있습니다.

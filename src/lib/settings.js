@@ -51,6 +51,8 @@
     productBlur: false,
     /** 흐림 정도(BLUR_LEVELS) */
     productBlurLevel: 5,
+    /** 코네의 이미지를 우클릭하면 이미지 검색 메뉴를 보이기. 사이트를 골라야 이미지 주소가 나간다 */
+    imageSearch: true,
     /** 글 목록을 주기마다 확인해 새 글을 자동으로 보여 주기 */
     autoRefresh: true,
     /** 새 글을 확인하는 주기(초) 또는 REFRESH_AUTO */

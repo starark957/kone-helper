@@ -126,10 +126,10 @@ test('확장이 로드되고, 팝업에서 기능을 켜고 끄고 설정 페이
   await expect(popup.locator('#version')).toHaveText(`v${MANIFEST.version}`);
   const row = (name) => popup.locator('label.row', { hasText: name });
   await expect(popup.locator('.title')).toHaveText([
-    '자동 디코딩', '링크 만료 표시', '작품 링크 (RJ·VJ·BJ)', '글 목록 자동 새로고침', '창 너비에 맞춰 넓게 보기', '오른쪽 서브 소개·규칙 숨기기',
+    '자동 디코딩', '링크 만료 표시', '작품 링크 (RJ·VJ·BJ)', '우클릭으로 이미지 검색', '글 목록 자동 새로고침', '창 너비에 맞춰 넓게 보기', '오른쪽 서브 소개·규칙 숨기기',
   ]);
   const checked = () => popup.locator('input').evaluateAll((els) => els.map((el) => el.checked));
-  await expect.poll(checked).toEqual([true, true, true, true, false, false]);
+  await expect.poll(checked).toEqual([true, true, true, true, true, false, false]);
   // 링크 만료 표시가 외부 사이트에 접속한다는 것을 팝업에서도 알린다
   await expect(row('링크 만료 표시').locator('.desc')).toHaveText('링크 사이트에 접속해 만료 여부를 확인합니다');
   expect(await popup.evaluate(() => [document.body.offsetWidth, document.body.offsetHeight <= 600])).toEqual([320, true]); // Chrome 팝업의 최대 높이
@@ -159,7 +159,7 @@ test('확장이 로드되고, 팝업에서 기능을 켜고 끄고 설정 페이
   await expect(popup.locator('input:disabled')).toHaveCount(1);
   await expect(popup.locator('[data-key="linkStatus"]')).toBeDisabled();
   await popup.evaluate(() => chrome.storage.sync.clear());
-  await expect.poll(checked).toEqual([true, true, true, true, false, false]);
+  await expect.poll(checked).toEqual([true, true, true, true, true, false, false]);
 
   // 톱니와 아래의 줄이 같은 설정 페이지를 열고, 이미 열려 있으면 새로 열지 않는다
   const [options] = await Promise.all([context.waitForEvent('page'), popup.getByRole('button', { name: '설정', exact: true }).click()]);
@@ -233,7 +233,7 @@ test('설정 페이지: 검색하면 맞는 설정과 그 위의 기능만 남�
     const search = options.getByRole('searchbox', { name: '설정 검색' });
     const shown = () => options.locator('#settings .item:visible').evaluateAll((els) => els.map((el) => el.querySelector('.title').textContent));
     const all = await shown();
-    expect(all).toHaveLength(16);
+    expect(all).toHaveLength(17);
     await expect(options.locator('#refresh-desc')).toBeVisible(); // 설정을 다 읽었다
 
     const cases = [
