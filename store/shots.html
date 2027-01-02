@@ -201,7 +201,6 @@
 
       // 표지 그림은 이 화면을 위해 그린 것이다. 실제 작품의 이미지는 쓰지 않는다. GIF에서 줄무늬가 생기지 않게 단색으로 칠한다.
       products: () => {
-        chrome.storage.sync.set({ productPreview: true }); // 기본은 꺼짐
         const cover = (sky, ground, title, art) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="560" height="420">
           <rect width="560" height="420" fill="${sky}"/>${art}<path d="M0 330q140-50 280-14t280-18v122H0z" fill="${ground}"/>
           <text x="280" y="386" fill="#fff" font-family="Pretendard, sans-serif" font-size="44" font-weight="600" text-anchor="middle">${title}</text></svg>`)}`;

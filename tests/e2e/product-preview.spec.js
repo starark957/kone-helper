@@ -99,7 +99,6 @@ test.beforeEach(async () => {
   requests = [];
   picture = PNG;
   await clear();
-  await set({ productPreview: true }); // 기본은 꺼짐
   page = await ctx.newPage();
   await page.goto(POST_URL);
   await expect(link('v-one')).toHaveCount(1);
@@ -301,7 +300,7 @@ test('키보드로 옮겨 와도 뜨고, Esc, 스크롤, 누르기, 링크가 �
   await expect(box()).toHaveCount(0);
 });
 
-test('설정: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐림을 고르며, 끄면 이미지를 받지 않으며, 꺼진 설정에 딸린 것은 막힌다', async () => {
+test('설정: 처음부터 켜져 있고, 미리보기의 크기와 흐림을 고르며, 끄면 이미지를 받지 않고, 꺼진 설정에 딸린 것은 막힌다', async () => {
   const options = await ctx.newPage();
   const stored = () => options.evaluate(() => chrome.storage.sync.get(null));
   try {
@@ -313,11 +312,24 @@ test('설정: 처음에는 꺼져 있고, 켜서 미리보기의 크기와 흐�
     await expect(preview).toHaveAccessibleDescription('커서를 올리면 DLsite에서 이미지를 받습니다');
     const level = options.locator('#blur-level');
     const shown = options.locator('#blur-level-value');
-    // 켜기 전에는 커서를 올려도 이미지를 받지 않는다. 품번은 그대로 링크다
-    await expect(preview).toHaveValue('off');
-    await expect(level).toBeDisabled();
+    // 고른 적이 없으면 작게 보인다
+    await expect(preview).toHaveValue('small');
+    await expect(level).toBeEnabled();
+    expect(await stored()).toEqual({});
     await page.bringToFront();
     await page.reload(); // 저장된 설정 없이 페이지를 처음 열 때를 본다
+    await link('v-one').hover();
+    await expect(box()).toBeVisible();
+    await away();
+
+    // 직접 끈 것은 페이지를 새로 열어도 남고, 커서를 올려도 이미지를 받지 않는다. 품번은 그대로 링크다
+    await options.bringToFront();
+    await preview.selectOption('끔');
+    await expect.poll(stored).toEqual({ productPreview: false });
+    await expect(level).toBeDisabled();
+    await page.bringToFront();
+    requests = [];
+    await page.reload();
     await expect(link('v-one')).toHaveCount(1);
     for (const a of [link('v-one'), page.locator('#v-url a'), page.locator('#v-card a')]) {
       await a.hover();

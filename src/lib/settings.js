@@ -40,8 +40,8 @@
     blockNoTrace: false,
     /** 본문·제목·댓글의 DLsite 품번(RJ·VJ·BJ)을 작품 페이지 링크로 바꾸기 */
     productLinks: true,
-    /** 품번 링크에 커서를 올리면 DLsite 이미지 서버에서 대표 이미지를 받아 미리 보이기. 성인 작품의 이미지도 나오므로 사용자가 켤 때만 한다 */
-    productPreview: false,
+    /** 품번 링크에 커서를 올리면 DLsite 이미지 서버에서 대표 이미지를 받아 미리 보이기. 성인 작품의 이미지도 나온다 */
+    productPreview: true,
     /** 미리보기 이미지를 줄이지 않고 원본 크기로 보이기 */
     productFullSize: false,
     /** 미리보기 이미지를 흐리게 보이기 */
